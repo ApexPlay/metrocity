@@ -215,7 +215,7 @@ test('Thrifty Builders and Public Works lower prices, and Night Crew doubles the
   assert.equal(priceOf(night, 'house'), 2 * (BUILDINGS.house.cost - 5));
 });
 
-test('Volunteer Brigade reaches 1 tile farther, for homes of either city', () => {
+test('Volunteer Brigade reaches 1 tile farther and adds 2 people, for homes of either city', () => {
   for (const [service, distance] of [['fire', 3], ['police', 3], ['post', 3], ['watertower', 4]]) {
     const layout = (owner) => town([[ROW - 1, 10, service, owner], [ROW - 1, 10 + distance, 'house', 0], [ROW - 1, 10 - distance, 'house', 1],
       [ROW - 1, 11 + distance, 'house', 0]]);
@@ -223,8 +223,8 @@ test('Volunteer Brigade reaches 1 tile farther, for homes of either city', () =>
     const far = at(ROW - 1, 11 + distance);
     const base = layout(0);
     const wide = own(base, 'volunteers');
-    assert.equal(homeSize(wide, near), homeSize(base, near) + 1, service);
-    assert.equal(homeSize(wide, at(ROW - 1, 10 - distance)), homeSize(base, at(ROW - 1, 10 - distance)) + 1, service);
+    assert.equal(homeSize(wide, near), homeSize(base, near) + 2, service);
+    assert.equal(homeSize(wide, at(ROW - 1, 10 - distance)), homeSize(base, at(ROW - 1, 10 - distance)) + 2, service);
     assert.equal(homeSize(wide, far), homeSize(base, far), service);
     const rival = own(layout(1), 'volunteers');
     assert.equal(homeSize(rival, near), homeSize(layout(1), near), service);
@@ -232,7 +232,7 @@ test('Volunteer Brigade reaches 1 tile farther, for homes of either city', () =>
   }
   const three = town([[ROW - 1, 10, 'house', 0], [ROW - 1, 13, 'fire', 0], [ROW - 1, 7, 'police', 0], [ROW - 2, 13, 'post', 0]]);
   const alone = town([[ROW - 1, 10, 'house', 0]]);
-  assert.equal(homeSize(own(three, 'volunteers'), at(ROW - 1, 10)), homeSize(alone, at(ROW - 1, 10)) + 2);
+  assert.equal(homeSize(own(three, 'volunteers'), at(ROW - 1, 10)), homeSize(alone, at(ROW - 1, 10)) + 4);
 });
 
 test('Festival Town makes music and movies add 3 people', () => {
@@ -279,12 +279,12 @@ test('the build preview shows the new time, price and reach', () => {
   const layout = town([[ROW - 1, 10, 'house', 0]]);
   const site = at(ROW - 1, 13);
   const wide = own(layout, 'volunteers');
-  const line = 'Your homes nearby: +1 person';
+  const line = 'Your homes nearby: +2 people';
   assert.ok(buildPreview(wide, 'fire', site).lines.includes(line));
   assert.ok(!buildPreview(layout, 'fire', site).lines.includes(line));
   const built = must(act(wide, 'fire', site));
   const finished = { ...built, tiles: built.tiles.map((tile) => tile && { type: tile.type, owner: tile.owner }) };
-  assert.equal(homeSize(finished, at(ROW - 1, 10)), homeSize(wide, at(ROW - 1, 10)) + 1);
+  assert.equal(homeSize(finished, at(ROW - 1, 10)), homeSize(wide, at(ROW - 1, 10)) + 2);
 });
 
 test('the new upgrades are saved, and a save without them loads', () => {
