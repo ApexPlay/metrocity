@@ -90,13 +90,24 @@ export const isPark = (tile) => kindOf(tile?.type) === 'park';
 // level: the city level that opens it. fork: a city picks only one upgrade of each fork.
 // costs: new prices for things to build. jobs, people: more of them in that kind of building.
 // harm: people its factories take from a home nearby. builds: more builds every turn.
+// sooner: months saved on every build. off: dollars off every new building; offKind: off some of them.
+// range: tiles more its services reach. boost: more people from that kind of building, for any home in reach.
+// grind: yearly pay per farm ground. supply: yearly mine bonus per factory. card: a shorter title for the card.
 // prices: an upgrade that can be bought again, one price a step. endless: only in a game with no last year.
 export const UPGRADES = {
   paving: { name: 'Better Paving', level: 1, cost: 75, costs: { road: 5 }, help: 'Your roads and bridges cost $5 instead of $10.' },
+  quick: { name: 'Quick Crews', level: 1, cost: 60, fork: 'crews', sooner: 2, short: 'Done 2 months sooner', help: 'Your new buildings are ready 2 months sooner, but never in under 1 month.' },
+  thrifty: { name: 'Thrifty Builders', level: 1, cost: 60, fork: 'crews', off: 5, short: '$5 off buildings', help: 'Your new buildings cost $5 less. Roads and Level Up stay the same.' },
   gardens: { name: 'Garden Homes', level: 2, cost: 75, fork: 'homes', people: { house: 1 }, short: '+1 person a house', help: 'Your houses have room for 1 more person.' },
   busy: { name: 'Busy Shops', level: 2, cost: 75, fork: 'homes', jobs: { shop: 2 }, short: '+2 jobs a shop', help: 'Your shops and markets have 2 more jobs.' },
+  volunteers: { name: 'Volunteer Brigade', card: 'Volunteers', level: 2, cost: 90, fork: 'services', range: { fire: 1, police: 1, post: 1, watertower: 1 }, short: 'Services reach +1 tile', help: 'Your fire station, police station, post office and water tower reach 1 tile farther.' },
+  works: { name: 'Public Works', level: 2, cost: 90, fork: 'services', offKind: { fire: 40, police: 40, post: 40, watertower: 40 }, short: '$40 off services', help: 'Your fire station, police station, post office and water tower cost $40 less.' },
   clean: { name: 'Clean Factories', level: 3, cost: 100, fork: 'factory', harm: 1, short: 'Take 1 person, not 2', help: 'Your factories take 1 person, not 2, from homes nearby.' },
   shifts: { name: 'Big Shifts', level: 3, cost: 100, fork: 'factory', jobs: { factory: 3 }, short: '+3 jobs a factory', help: 'Your factories have 3 more jobs.' },
+  festival: { name: 'Festival Town', level: 3, cost: 120, fork: 'visitors', boost: { bandstand: 1, cinema: 1 }, short: 'Music, movies: +2', help: 'Your bandstands and movie theaters add 2 people to homes nearby, not 1.' },
+  tourist: { name: 'Tourist Trail', level: 3, cost: 120, fork: 'visitors', jobs: { dock: 4, station: 4 }, short: '+4 jobs dock, train', help: 'Your river docks and train stations have 4 more jobs.' },
+  grain: { name: 'Grain Exchange', level: 3, cost: 120, fork: 'trade', grind: 8, short: 'Wheat pays $8, not $5', help: 'Your mills earn $8 a year from each farm, not $5.' },
+  refinery: { name: 'Ore Refinery', level: 3, cost: 120, fork: 'trade', supply: 90, short: 'Mine bonus $90', help: 'Your factories earn $90 a year from the mines, not $60.' },
   rooftop: { name: 'Rooftop Homes', level: 4, cost: 150, fork: 'tall', people: { apartment: 2 }, short: '+2 people in each', help: 'Your apartments have room for 2 more people.' },
   night: { name: 'Night Crew', level: 4, cost: 150, fork: 'tall', builds: 1, short: '4th build at 2x price', help: 'One more build every turn, the last one at double price. Roads still don\'t use a build.' },
   guild: { name: "Builders' Guild", level: 4, cost: 1000, prices: [1000, 2000, 4000], endless: true, builds: 1, short: '+1 build every turn', help: 'One more build every turn. It has 3 steps.' },
@@ -108,6 +119,23 @@ const owns = (state, player, id) => Boolean(state.upgrades[player]?.includes(id)
 function bonus(state, player, field, kind) {
   return (state.upgrades[player] ?? []).reduce((sum, id) => sum + (UPGRADES[id][field]?.[kind] ?? 0), 0);
 }
+
+// The months a new building of this type takes, for this city.
+export function monthsOf(state, type, player = state.current) {
+  return quicker(state, player, BUILDINGS[type].months);
+}
+
+// A build of this many months, after Quick Crews. It never takes under 1 month.
+function quicker(state, player, months) {
+  const sooner = (state.upgrades[player] ?? []).reduce((sum, id) => sum + (UPGRADES[id].sooner ?? 0), 0);
+  return months && sooner ? Math.max(1, months - sooner) : months;
+}
+
+// What this player's mills earn a year from one farm.
+export const grindPay = (state, player) => Math.max(GRIND_PAY, ...(state.upgrades[player] ?? []).map((id) => UPGRADES[id].grind ?? 0));
+
+// What the mines earn this player a year for each factory they supply.
+export const supplyBonus = (state, player) => Math.max(SUPPLY_BONUS, ...(state.upgrades[player] ?? []).map((id) => UPGRADES[id].supply ?? 0));
 
 // The jobs in a building of this type, in this city.
 export function jobsOf(state, type, player) {
@@ -404,13 +432,21 @@ function spreadWither(state, changed, index, monthPart) {
 
 // The tiles around this one where a building of this type changes homes.
 // A water wheel, cafe and bakery only reach the tiles they touch; a bandstand, movie theater and water tower reach furthest.
-export function reach(type, index) {
+export function reach(type, index, extra = 0) {
   const kind = kindOf(type);
   if (['waterwheel', 'cafe', 'bakery'].includes(kind)) return neighbors(index);
-  if (['bandstand', 'cinema', 'watertower'].includes(kind)) return around(index, FAR_RANGE);
+  if (['bandstand', 'cinema', 'watertower'].includes(kind)) return around(index, FAR_RANGE + extra);
   if (!['park', 'factory', ...CIVIC, 'windmill', 'fire', 'police', 'post'].includes(kind)) return [];
-  return around(index, EFFECT_RANGE);
+  return around(index, EFFECT_RANGE + extra);
 }
+
+// The reach of a building that belongs to this city: its services may reach farther.
+export function reachOf(state, type, index, owner) {
+  return reach(type, index, bonus(state, owner, 'range', kindOf(type)));
+}
+
+// The most any upgrade adds to a service's reach.
+const WIDEST = Math.max(...Object.values(UPGRADES).flatMap(({ range }) => Object.values(range ?? {})));
 
 // Every tile up to `range` steps away, corners too.
 function around(index, range) {
@@ -426,18 +462,23 @@ function around(index, range) {
 }
 
 // The working buildings of this kind that reach a tile: upgraded ones too, but no parks that have withered.
+// The building's own city decides how far a service reaches.
 function nearby(state, index, kind) {
-  return reach(kind, index)
-    .filter((n) => wither(state, n) < 1)
-    .map((n) => working(state, state.tiles[n]))
-    .filter((type) => type && kindOf(type) === kind);
+  const service = SERVICES.includes(kind);
+  return reach(kind, index, service ? WIDEST : 0).filter((n) => {
+    const type = wither(state, n) < 1 && working(state, state.tiles[n]);
+    return type && kindOf(type) === kind && (!service || reachOf(state, kind, n, state.tiles[n].owner).includes(index));
+  });
 }
 
-const countNearby = (state, index, kind) => nearby(state, index, kind).length;
+export const countNearby = (state, index, kind) => nearby(state, index, kind).length;
 
 // People added by the best parks, mills, cafes or bandstands in reach, up to a limit. Kinds given together share it.
 function millBoost(state, index, ...kinds) {
-  return best(kinds.flatMap((kind) => nearby(state, index, kind)).map((type) => BUILDINGS[type].boost));
+  return best(kinds.flatMap((kind) => nearby(state, index, kind)).map((n) => {
+    const type = working(state, state.tiles[n]);
+    return BUILDINGS[type].boost + bonus(state, state.tiles[n].owner, 'boost', kindOf(type));
+  }));
 }
 
 // Only the strongest few of one kind count.
@@ -503,7 +544,7 @@ export function grinding(state, player) {
   const farms = output(state, 'farm');
   const mills = state.tiles
     .filter((tile) => tile?.owner === player && MILLS.includes(kindOf(working(state, tile)))).length;
-  return { farms, mills, income: farms * mills * GRIND_PAY };
+  return { farms, mills, income: farms * mills * grindPay(state, player) };
 }
 
 // Better paid jobs fill up first.
@@ -545,7 +586,7 @@ function tally(state, player) {
   const money = [{ label: 'Taxes from homes', amount: people * TAX_PER_PERSON }];
   for (const [name, amount] of pay) money.push({ label: `Pay from ${name} jobs`, amount });
   money.push(
-    { label: 'Mine bonus', amount: supply(state, player).supplied * SUPPLY_BONUS },
+    { label: 'Mine bonus', amount: supply(state, player).supplied * supplyBonus(state, player) },
     { label: 'Grinding wheat', amount: grinding(state, player).income },
     { label: ev ? ev.title : 'Event bonus', amount: eventBonus },
   );
@@ -572,7 +613,10 @@ export function costOf(tool, owned = []) {
   if (tool === 'clear') return CLEAR_COST;
   if (tool === 'levelup') return LEVEL_UP_COST;
   const upgrade = owned.find((id) => UPGRADES[id].costs?.[tool] !== undefined);
-  return upgrade ? UPGRADES[upgrade].costs[tool] : BUILDINGS[tool].cost;
+  const cost = upgrade ? UPGRADES[upgrade].costs[tool] : BUILDINGS[tool].cost;
+  if (tool === 'road') return cost;
+  const off = owned.reduce((sum, id) => sum + (UPGRADES[id].off ?? 0) + (UPGRADES[id].offKind?.[tool] ?? 0), 0);
+  return off ? Math.max(10, cost - off) : cost;
 }
 
 // Night Crew adds a build, and the last one of the turn costs double.
@@ -820,7 +864,7 @@ export function act(state, tool, index, monthPart = 0) {
   const type = from ? NEXT_LEVEL[from] : tool;
   tiles[index] = clearing ? null : { type, owner: tool === 'road' ? null : state.current };
   if (from) tiles[index].from = from;
-  const months = BUILDINGS[type]?.months;
+  const months = BUILDINGS[type] && monthsOf(state, type);
   if (months) {
     // Buildings open on the first of a month, so the month they start in counts as one.
     const now = monthsPlayed(state);
@@ -937,7 +981,7 @@ export function upgradeHouse(state, index, monthPart = 0) {
   if (state.money[state.current] < price) return { ok: false, reason: `Upgrading costs $${price}.` };
   const tiles = state.tiles.slice();
   const now = monthsPlayed(state);
-  const extraMonths = Math.max(1, BUILDINGS.apartment.months - BUILDINGS.house.months);
+  const extraMonths = quicker(state, state.current, Math.max(1, BUILDINGS.apartment.months - BUILDINGS.house.months));
   tiles[index] = { type: 'apartment', owner: state.current, start: now + monthPart, ready: now + extraMonths };
   const money = state.money.slice();
   money[state.current] -= price;
