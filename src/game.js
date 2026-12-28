@@ -100,7 +100,7 @@ export const UPGRADES = {
   thrifty: { name: 'Thrifty Builders', level: 1, cost: 60, fork: 'crews', off: 5, short: '$5 off buildings', help: 'Your new buildings cost $5 less. Roads and Level Up stay the same.' },
   gardens: { name: 'Garden Homes', level: 2, cost: 75, fork: 'homes', people: { house: 1 }, short: '+1 person a house', help: 'Your houses have room for 1 more person.' },
   busy: { name: 'Busy Shops', level: 2, cost: 75, fork: 'homes', jobs: { shop: 2 }, short: '+2 jobs a shop', help: 'Your shops and markets have 2 more jobs.' },
-  volunteers: { name: 'Volunteer Brigade', card: 'Volunteers', level: 2, cost: 90, fork: 'services', range: { fire: 1, police: 1, post: 1, watertower: 1 }, short: 'Services reach +1 tile', help: 'Your fire station, police station, post office and water tower reach 1 tile farther.' },
+  volunteers: { name: 'Volunteer Brigade', card: 'Volunteers', level: 2, cost: 90, fork: 'services', range: { fire: 1, police: 1, post: 1, watertower: 1 }, boost: { fire: 1, police: 1, post: 1, watertower: 1 }, short: '+1 reach, 2 people', help: 'Your fire station, police station, post office and water tower reach 1 tile farther and add 2 people to homes nearby, not 1.' },
   works: { name: 'Public Works', level: 2, cost: 90, fork: 'services', offKind: { fire: 40, police: 40, post: 40, watertower: 40 }, short: '$40 off services', help: 'Your fire station, police station, post office and water tower cost $40 less.' },
   clean: { name: 'Clean Factories', level: 3, cost: 100, fork: 'factory', harm: 1, short: 'Take 1 person, not 2', help: 'Your factories take 1 person, not 2, from homes nearby.' },
   shifts: { name: 'Big Shifts', level: 3, cost: 100, fork: 'factory', jobs: { factory: 3 }, short: '+3 jobs a factory', help: 'Your factories have 3 more jobs.' },
@@ -204,7 +204,7 @@ const HOME_SWING = 2;
 export const CIVIC = ['school', 'library', 'clinic', 'townhall'];
 const CIVIC_BOOST = 1;
 const MAX_EFFECTS = 2;
-// Each kind of town service near a home adds one person, up to SERVICE_MAX together. A second one of a kind adds nothing.
+// Each kind of town service near a home adds one person, up to SERVICE_MAX together. A second one of a kind adds nothing. Volunteer Brigade doubles what each kind adds.
 export const SERVICES = ['fire', 'police', 'post', 'watertower'];
 const SERVICE_MAX = 2;
 const TAX_PER_PERSON = 2;
@@ -499,7 +499,10 @@ export function homeSize(state, index) {
   const tile = state.tiles[index];
   if (!isHome(tile)) return 0;
   const civic = CIVIC.reduce((sum, kind) => sum + Math.min(MAX_EFFECTS, countNearby(state, index, kind)), 0);
-  const services = Math.min(SERVICE_MAX, SERVICES.filter((kind) => countNearby(state, index, kind) > 0).length);
+  // Each kind of service counts once, for the most it adds, and only SERVICE_MAX kinds count.
+  const services = SERVICES.map((kind) => Math.max(0, ...nearby(state, index, kind)
+    .map((n) => 1 + bonus(state, state.tiles[n].owner, 'boost', kind))))
+    .sort((x, y) => y - x).slice(0, SERVICE_MAX).reduce((sum, amount) => sum + amount, 0);
   return Math.max(0, BUILDINGS[tile.type].people + bonus(state, tile.owner, 'people', tile.type)
     + millBoost(state, index, 'park') - factoryHarm(state, index)
     + civic * CIVIC_BOOST + millBoost(state, index, 'windmill') + millBoost(state, index, 'waterwheel')
