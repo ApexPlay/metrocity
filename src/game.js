@@ -104,7 +104,7 @@ export const UPGRADES = {
   works: { name: 'Public Works', level: 2, cost: 90, fork: 'services', offKind: { fire: 40, police: 40, post: 40, watertower: 40 }, short: '$40 off services', help: 'Your fire station, police station, post office and water tower cost $40 less.' },
   clean: { name: 'Clean Factories', level: 3, cost: 100, fork: 'factory', harm: 1, short: 'Take 1 person, not 2', help: 'Your factories take 1 person, not 2, from homes nearby.' },
   shifts: { name: 'Big Shifts', level: 3, cost: 100, fork: 'factory', jobs: { factory: 3 }, short: '+3 jobs a factory', help: 'Your factories have 3 more jobs.' },
-  festival: { name: 'Festival Town', level: 3, cost: 120, fork: 'visitors', boost: { bandstand: 1, cinema: 1 }, short: 'Music, movies: +2', help: 'Your bandstands and movie theaters add 2 people to homes nearby, not 1.' },
+  festival: { name: 'Festival Town', level: 3, cost: 120, fork: 'visitors', boost: { bandstand: 2, cinema: 2 }, short: 'Music, movies: +3', help: 'Your bandstands and movie theaters add 3 people to homes nearby, not 1.' },
   tourist: { name: 'Tourist Trail', level: 3, cost: 120, fork: 'visitors', jobs: { dock: 4, station: 4 }, short: '+4 jobs dock, train', help: 'Your river docks and train stations have 4 more jobs.' },
   grain: { name: 'Grain Exchange', level: 3, cost: 120, fork: 'trade', grind: 8, short: 'Wheat pays $8, not $5', help: 'Your mills earn $8 a year from each farm, not $5.' },
   refinery: { name: 'Ore Refinery', level: 3, cost: 120, fork: 'trade', supply: 90, short: 'Mine bonus $90', help: 'Your factories earn $90 a year from the mines, not $60.' },

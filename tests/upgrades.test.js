@@ -235,18 +235,18 @@ test('Volunteer Brigade reaches 1 tile farther, for homes of either city', () =>
   assert.equal(homeSize(own(three, 'volunteers'), at(ROW - 1, 10)), homeSize(alone, at(ROW - 1, 10)) + 2);
 });
 
-test('Festival Town makes music and movies add 2 people', () => {
+test('Festival Town makes music and movies add 3 people', () => {
   const house = at(ROW - 1, 10);
   const plain = homeSize(town([[ROW - 1, 10, 'house', 0]]), house);
   const one = town([[ROW - 1, 10, 'house', 0], [ROW - 1, 12, 'bandstand', 0]]);
   assert.equal(homeSize(one, house), plain + 1);
-  assert.equal(homeSize(own(one, 'festival'), house), plain + 2);
+  assert.equal(homeSize(own(one, 'festival'), house), plain + 3);
   const three = town([[ROW - 1, 10, 'house', 0], [ROW - 1, 12, 'bandstand', 0], [ROW - 1, 8, 'cinema', 0], [ROW - 2, 12, 'bandstand', 0]]);
-  assert.equal(homeSize(own(three, 'festival'), house), plain + 4);
+  assert.equal(homeSize(own(three, 'festival'), house), plain + 6);
   const rival = town([[ROW - 1, 10, 'house', 0], [ROW - 1, 12, 'bandstand', 1]]);
   assert.equal(homeSize(own(rival, 'festival'), house), plain + 1);
   const mixed = town([[ROW - 1, 10, 'house', 0], [ROW - 1, 12, 'bandstand', 0], [ROW - 1, 8, 'cinema', 1]]);
-  assert.equal(homeSize(own(mixed, 'festival'), house), plain + 3);
+  assert.equal(homeSize(own(mixed, 'festival'), house), plain + 4);
 });
 
 test('Tourist Trail adds 4 jobs to the owner\'s docks and train stations', () => {
