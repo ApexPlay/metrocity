@@ -1,7 +1,7 @@
 // What the Mayor and the townspeople say. Everything here is worked out from the real state of the game: no text
 // promises an effect the rules do not have. No browser needed, so all of it is tested.
 import {
-  BUILDINGS, CITY_LEVELS, CIVIC, COLS, ENDLESS_GOALS, SERVICES, STAR_GOALS, cityLevel, demand, isHome, isPark, kindOf, reach,
+  BUILDINGS, CITY_LEVELS, CIVIC, COLS, ENDLESS_GOALS, SERVICES, STAR_GOALS, cityLevel, demand, isHome, isPark, kindOf, countNearby, reachOf,
   residents, stats, whenFinished, wither, working,
 } from './game.js';
 import { MAX_WALKS, commutesCached, route } from './streets.js';
@@ -65,9 +65,6 @@ export function nextGoal(state, player) {
 }
 
 const mine = (state, player) => state.tiles.flatMap((tile, index) => (tile?.owner === player && working(state, tile) ? [index] : []));
-// Working buildings of a kind that reach this tile, without withered parks.
-const near = (state, index, kind) => reach(kind, index).filter((n) => kindOf(working(state, state.tiles[n])) === kind && wither(state, n) < 1).length;
-
 // What a townsperson says in the yearly report. `pick` is any number, such as the year: the same one gives the same quote.
 export function quoteFor(state, player, pick = state.year) {
   const { people, jobs } = stats(state, player);
@@ -78,8 +75,8 @@ export function quoteFor(state, player, pick = state.year) {
   if (people > jobs + 4) lines.push('Wish there were more places to work.', 'Still looking for a job. Maybe next year!');
   if (jobs > people) lines.push('We could use more hands at work.');
   if (people === jobs) lines.push('Everybody on my street has a job.');
-  if (own.some((index) => isHome(state.tiles[index]) && near(state, index, 'park'))) lines.push('Love having a park close to home.');
-  if (own.some((index) => isHome(state.tiles[index]) && near(state, index, 'factory'))) lines.push('The factory is a bit close to my house.');
+  if (own.some((index) => isHome(state.tiles[index]) && countNearby(state, index, 'park'))) lines.push('Love having a park close to home.');
+  if (own.some((index) => isHome(state.tiles[index]) && countNearby(state, index, 'factory'))) lines.push('The factory is a bit close to my house.');
   if (own.some((index) => isPark(state.tiles[index]) && wither(state, index) === 1)) lines.push('Our poor park has withered.');
   if (has('library')) lines.push('I borrowed three books from the library.');
   if (has('clinic')) lines.push('Good to have a clinic in town.');
@@ -113,9 +110,9 @@ export function neighbourLine(state, index) {
   const kind = kindOf(type);
   const walks = commutesCached(state);
   if (isHome(tile)) {
-    const likes = ['park', ...CIVIC, ...SERVICES].filter((k) => near(state, index, k)).map(the);
+    const likes = ['park', ...CIVIC, ...SERVICES].filter((k) => countNearby(state, index, k)).map(the);
     const parts = [];
-    if (near(state, index, 'factory')) parts.push('Too close to a Factory');
+    if (countNearby(state, index, 'factory')) parts.push('Too close to a Factory');
     if (likes.length) parts.push(`Close to ${likes.slice(0, 2).join(' and ')}`);
     const trip = walks.find((walk) => walk.home === index);
     const walk = trip && walkOf(state, index, trip.work);
@@ -124,7 +121,7 @@ export function neighbourLine(state, index) {
   }
   if (kind === 'park' || CIVIC.includes(kind) || SERVICES.includes(kind)) {
     if (wither(state, index) === 1) return '';
-    const homes = reach(kind, index).filter((n) => residents(state, n) > 0).length;
+    const homes = reachOf(state, kind, index, tile.owner).filter((n) => residents(state, n) > 0).length;
     return homes ? `${plural(homes, 'home')} close enough to enjoy it.` : 'No homes close enough to enjoy it yet.';
   }
   // The list of walks stops at MAX_WALKS, so in a big city a missing worker proves nothing.

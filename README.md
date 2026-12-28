@@ -60,8 +60,12 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 
   | Pick one | City level | Cost | Effect |
   | --- | --- | --- | --- |
+  | Quick Crews or Thrifty Builders | 1 | $60 | Buildings finish 2 months sooner (1 month at least), or new buildings cost $5 less |
   | Garden Homes or Busy Shops | 2 | $75 | Houses +1 person, or shops and markets +2 jobs |
+  | Volunteer Brigade or Public Works | 2 | $90 | Town services reach 1 tile farther, or cost $40 less |
   | Clean Factories or Big Shifts | 3 | $100 | Factories take 1 person (not 2) from homes nearby, or +3 jobs |
+  | Festival Town or Tourist Trail | 3 | $120 | Bandstands and movie theaters add 2 people (not 1), or river docks and train stations get +4 jobs |
+  | Grain Exchange or Ore Refinery | 3 | $120 | Grinding wheat pays $8 (not $5) a farm, or the mine bonus is $90 (not $60) a factory |
   | Rooftop Homes or Night Crew | 4 | $150 | Apartments +2 people, or a 4th build each turn at double price |
   | Builders' Guild (no last year only) | 4 | $1000, $2000, $4000 | Each step is 1 more build every turn |
 - Build a road across the river to place a bridge. Buildings cannot sit on water.

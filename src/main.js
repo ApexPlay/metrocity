@@ -3,9 +3,9 @@
 
 import { firstRoads, layoutOf } from './maps.js';
 import {
-  BUILDINGS, CITY_LEVELS, CLEAR_COST, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, SUPPLY_BONUS, UNLOCKS, UPGRADES, usesBuild,
-  buildsPerTurn, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
-  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, isWater, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, reach, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
+  BUILDINGS, CITY_LEVELS, CLEAR_COST, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
+  buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
+  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, isWater, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
 } from './game.js';
 import {
   ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture,
@@ -329,6 +329,14 @@ const upgradeIcon = (id) => ({
   rooftop: () => picture('apartment', undefined, 4, 'front', 'rooftop'),
   night: () => picture('night'),
   guild: () => picture('guild'),
+  quick: () => picture('house'),
+  thrifty: () => picture('shop'),
+  volunteers: () => picture('fire'),
+  works: () => picture('watertower'),
+  festival: () => picture('bandstand'),
+  tourist: () => picture('dock'),
+  grain: () => picture('windmill'),
+  refinery: () => picture('factory'),
 })[id]();
 
 function upgradeButton(id) {
@@ -351,7 +359,7 @@ const upgradeCards = [...new Set(Object.entries(UPGRADES).map(([id, { fork }]) =
     item.innerHTML = '<div class="fork" role="group"><p class="fork-top"><span></span><span></span></p><div class="fork-halves"></div></div>';
     box = item.querySelector('.fork');
     buttons.forEach((button, i) => {
-      button.innerHTML = `${upgradeIcon(ids[i])}<span><strong>${UPGRADES[ids[i]].name}</strong><span></span></span>`;
+      button.innerHTML = `${upgradeIcon(ids[i])}<span><strong>${UPGRADES[ids[i]].card ?? UPGRADES[ids[i]].name}</strong><span></span></span>`;
       item.querySelector('.fork-halves').append(button);
     });
   } else {
@@ -590,7 +598,8 @@ function helpFor(id) {
     const list = Object.keys(NEXT_LEVEL).map(nameOf);
     return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COST} and 1 build. The old one keeps working until the new one is ready.`;
   }
-  const { help, months } = BUILDINGS[id];
+  const { help } = BUILDINGS[id];
+  const months = monthsOf(state, id);
   return months ? `${help} Takes ${months} months to build.` : help;
 }
 
@@ -670,7 +679,7 @@ function updateRangeHighlight() {
   highlighted = [];
   if (!state || state.over || hovered == null) return;
   const type = tool === 'levelup' ? NEXT_LEVEL[state.tiles[hovered]?.type] : tool;
-  if (!reach(type, hovered).length) return;
+  if (!reachOf(state, type, hovered, state.current).length) return;
   const preview = act(state, tool, hovered);
   if (!preview.ok) return;
   // The badges show what happens once everything is ready.
@@ -682,12 +691,12 @@ function updateRangeHighlight() {
     const bonus = document.createElement('span');
     bonus.className = 'delta-badge good bonus';
     bonus.setAttribute('aria-hidden', 'true');
-    bonus.textContent = `Coal + iron: +$${SUPPLY_BONUS}/yr`;
+    bonus.textContent = `Coal + iron: +$${supplyBonus(state, state.current)}/yr`;
     tiles[hovered].append(bonus);
     highlighted.push(tiles[hovered]);
   }
   const cls = tool === 'factory' ? 'range-bad' : 'range-good';
-  for (const idx of reach(type, hovered)) {
+  for (const idx of reachOf(state, type, hovered, state.current)) {
     tiles[idx].classList.add(cls);
     highlighted.push(tiles[idx]);
     if (!isHome(state.tiles[idx])) continue;
@@ -779,7 +788,7 @@ function aboutTile(index) {
     return `${kind}${b.name}: ${people} people living here (${b.help})`;
   }
   if (tile.type === 'factory') {
-    const extra = supply(state, tile.owner).supplied > 0 ? ` Coal & iron bonus +$${SUPPLY_BONUS}/yr!` : '';
+    const extra = supply(state, tile.owner).supplied > 0 ? ` Coal & iron bonus +$${supplyBonus(state, tile.owner)}/yr!` : '';
     return `Factory: ${jobsOf(state, tile.type, tile.owner)} jobs at $${b.pay}/yr.${extra}`;
   }
   if (isPark(tile) && tile.withers !== undefined) {
@@ -1144,7 +1153,7 @@ function describeOpenings(before) {
     // Mines are shared, so a city can get this bonus from what the other one opened.
     const wheat = grinding(state, player).income - grinding(before, player).income;
     const bonuses = [];
-    if (more > 0) bonuses.push(`Coal and iron now reach ${state.mode === 'duo' ? `${CITY_NAMES[player]}'s` : 'your'} factory: +$${more * SUPPLY_BONUS} a year!`);
+    if (more > 0) bonuses.push(`Coal and iron now reach ${state.mode === 'duo' ? `${CITY_NAMES[player]}'s` : 'your'} factory: +$${more * supplyBonus(state, player)} a year!`);
     if (wheat > 0) bonuses.push(`${state.mode === 'duo' ? `${CITY_NAMES[player]}'s mills` : 'Your mills'} grind more wheat: +$${wheat} a year!`);
     const bonus = bonuses.join(' ');
     if (!names.length) return bonus;
@@ -1585,7 +1594,7 @@ function renderUpgrades() {
     }
     buttons.forEach((button, i) => {
       const id = ids[i];
-      const { name, help, short, prices } = UPGRADES[id];
+      const { name, help, short, prices, card } = UPGRADES[id];
       const owned = upgradeOwned(state, id);
       const closed = Boolean(fork && upgradeRival(state, id));
       const note = owned ? '✓ Yours' : closed ? 'Not picked' : null;
@@ -1594,7 +1603,7 @@ function renderUpgrades() {
       button.classList.toggle('too-costly', !box && !state.over && (shown === 'locked' || shown === 'too-costly'));
       button.disabled = state.over;
       button.setAttribute('aria-disabled', String(!state.over && (closed || shown === 'locked' || shown === 'too-costly')));
-      button.title = help;
+      button.title = card ? `${name}. ${help}` : help;
       button.setAttribute('aria-label', `${name}. ${help}${note ? ` ${note}.` : ''}`);
       if (box) {
         button.querySelector('span span').textContent = note ?? short;
@@ -1838,7 +1847,7 @@ function renderPlayers() {
     const parts = incomeBreakdown(state, player);
     const { coal, iron, supplied } = supply(state, player);
     const mines = coal + iron
-      ? `<p>${state.mode === 'duo' ? 'Shared mines' : 'Mines'}: ${coal} coal, ${iron} iron${supplied ? ` <b>+$${supplied * SUPPLY_BONUS}</b>` : ''}</p>`
+      ? `<p>${state.mode === 'duo' ? 'Shared mines' : 'Mines'}: ${coal} coal, ${iron} iron${supplied ? ` <b>+$${supplied * supplyBonus(state, player)}</b>` : ''}</p>`
       : '';
     const grind = grinding(state, player);
     const wheat = grind.income

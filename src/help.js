@@ -2,7 +2,7 @@
 // Pure functions. Every number comes from the rules in game.js.
 import {
   BUILDINGS, COLS, MOUNTAINS, NEXT_LEVEL, RIVER_COL, ROWS,
-  act, harmsGreenery, homeSize, incomeBreakdown, isBuilt, isHome, jobsOf, kindOf, priceOf, whenFinished, working,
+  act, harmsGreenery, homeSize, incomeBreakdown, isBuilt, isHome, jobsOf, kindOf, monthsOf, priceOf, whenFinished, working,
 } from './game.js';
 import { demandMood } from './hud.js';
 
@@ -51,7 +51,7 @@ export function buildPreview(state, tool, index) {
   const type = tool === 'levelup' ? NEXT_LEVEL[tile.type] : clearing ? tile.type : tool;
   const building = BUILDINGS[type];
   const price = `$${priceOf(state, tool)}`;
-  const wait = !clearing && building.months ? ` · ready in ${plural(building.months, 'month')}` : '';
+  const wait = !clearing && building.months ? ` · ready in ${plural(monthsOf(state, type), 'month')}` : '';
   const title = `${clearing ? 'Clear the ' : ''}${building.name} · ${price}${wait}`;
   if (type === 'road') return { title, lines: ['Lets you build beside it. Everyone can use it.', 'Does not use up a build.'] };
 
