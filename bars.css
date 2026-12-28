@@ -252,6 +252,10 @@
   .game > .panel .tool svg { width: 26px; height: 26px; }
   .game > .panel .tool .tool-name { font-size: .6rem; }
 }
+/* A long name, like Apartment, widens its card instead of spilling out of it. */
+@media (max-width: 600px) {
+  .game > .panel .tool { min-width: max-content; }
+}
 /* The year countdown gets a line of its own, above the speed buttons. */
 @media (min-width: 860px) and (min-height: 501px), (min-width: 860px) and (pointer: fine) {
   .game > .panel .clock-row { flex-wrap: wrap; row-gap: .1rem; }
