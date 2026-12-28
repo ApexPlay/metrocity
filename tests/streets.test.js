@@ -93,3 +93,8 @@ test('nobody stops at a park that has withered', () => {
   state.tiles[at(ROAD_ROW - 1, 1)].withers = -100;
   assert.deepEqual(sightsNear(state, at(ROAD_ROW - 1, 2), at(ROAD_ROW - 1, 0)), []);
 });
+
+test('people can stop to see a river dock', () => {
+  const state = city('solo', [[ROAD_ROW - 1, 0, 'house'], [ROAD_ROW - 1, 1, 'shop'], [ROAD_ROW + 1, 1, 'dock']]);
+  assert.deepEqual(sightsNear(state, at(ROAD_ROW - 1, 1), at(ROAD_ROW - 1, 0)), [at(ROAD_ROW + 1, 1)]);
+});

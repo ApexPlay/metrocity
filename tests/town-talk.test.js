@@ -73,3 +73,14 @@ test('a town name is saved with the city, and older saves get the default', () =
   assert.equal(cleanName(`  Very   long ${'x'.repeat(40)}`).length, NAME_MAX);
   assert.equal(cleanName(7), '');
 });
+
+test('neighbours mention a town service, and the new buildings are saved with the city', () => {
+  const placed = ['bakery', 'fire', 'police', 'post', 'watertower', 'cinema', 'dock', 'station'];
+  const state = town('solo', ...street);
+  placed.forEach((type, n) => { state.tiles[at(0, n)] = { type, owner: 0 }; });
+  state.tiles[at(ROAD - 1, 0)] = { type: 'house', owner: 0 };
+  state.tiles[at(ROAD - 1, 1)] = { type: 'fire', owner: 0 };
+  assert.match(neighbourLine(state, at(ROAD - 1, 0)), /Close to .*Fire Station/);
+  const game = { state, monthMs: 0, scores: newScoreLog(1), seen: [], eventYear: null };
+  assert.deepEqual(unpack(pack(game)).state.tiles, state.tiles);
+});

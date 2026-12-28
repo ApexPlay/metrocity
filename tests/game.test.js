@@ -812,18 +812,88 @@ test('a city keeps its level when people move away, and the level is only worked
   assert.equal(refreshLevels(gone), gone);
 });
 
+const NEW_BUILDINGS = ['bakery', 'fire', 'police', 'post', 'watertower', 'cinema', 'dock', 'station'];
+
+// A solo game with these buildings all finished.
+function readyTown(placed, start = newGame('solo')) {
+  const state = withTiles(start, placed);
+  return { ...state, tiles: state.tiles.map((tile) => (tile ? { ...tile, built: true } : tile)) };
+}
+
+test('each town service adds one person to homes in reach, once it is built', () => {
+  const home = [10, 10, 'house'];
+  const spot = at(10, 10);
+  const alone = homeSize(readyTown([home]), spot);
+  for (const [kind, range] of [['fire', 2], ['police', 2], ['post', 2], ['watertower', 3]]) {
+    assert.equal(homeSize(readyTown([home, [10 + range, 10 + range, kind]]), spot), alone + 1, kind);
+    assert.equal(homeSize(readyTown([home, [10, 11 + range, kind]]), spot), alone, `${kind} is too far`);
+    const site = withTiles(newGame('solo'), [home, [10, 11, kind]]);
+    site.tiles[at(10, 11)].ready = 99;
+    assert.equal(homeSize(site, spot), alone, `${kind} is not built yet`);
+    // A home of the other city gains too.
+    assert.equal(homeSize(readyTown([[10, 10, 'house', 1], [10, 11, kind, 0]], newGame('duo')), spot), alone + 1, kind);
+  }
+});
+
+test('only two different town services count for a home', () => {
+  const spot = at(10, 10);
+  const size = (...kinds) => homeSize(readyTown([[10, 10, 'house'], ...kinds.map((kind, n) => [9 + 2 * (n % 2), 9 + 2 * (n >> 1), kind])]), spot);
+  assert.equal(size('fire', 'fire'), size() + 1);
+  assert.equal(size('fire', 'police'), size() + 2);
+  assert.equal(size('fire', 'police', 'post', 'watertower'), size() + 2);
+});
+
+test('a bakery shares the cafe limit and a movie theater shares the bandstand limit', () => {
+  const spot = at(10, 10);
+  const size = (...placed) => homeSize(readyTown([[10, 10, 'house'], ...placed]), spot);
+  assert.equal(size([10, 11, 'bakery']), size() + 1);
+  assert.equal(size([11, 11, 'bakery']), size());
+  assert.equal(size([10, 11, 'cafe'], [10, 9, 'cafe'], [9, 10, 'bakery']), size() + 2);
+  assert.equal(size([13, 13, 'cinema']), size() + 1);
+  assert.equal(size([14, 10, 'cinema']), size());
+  assert.equal(size([13, 10, 'bandstand'], [7, 10, 'bandstand'], [10, 7, 'cinema']), size() + 2);
+});
+
+test('a river dock only goes beside the river, and each city gets one train station', () => {
+  const solo = newGame('solo');
+  assert.equal(problemWith(solo, 'dock', at(ROAD_ROW - 1, RIVER_COL - 1)), null);
+  assert.equal(problemWith(solo, 'dock', at(ROAD_ROW - 1, RIVER_COL - 3)), 'River docks go on land right beside the river.');
+  assert.match(problemWith(solo, 'waterwheel', at(ROAD_ROW - 1, RIVER_COL - 3)), /^Water wheels/);
+  const duo = { ...withTiles(newGame('duo'), [[ROAD_ROW - 1, 0, 'station', 0]]), money: [999, 999] };
+  assert.match(problemWith(duo, 'station', at(ROAD_ROW - 1, 2)), /has its Train Station/);
+  assert.equal(problemWith({ ...duo, current: 1 }, 'station', at(ROAD_ROW - 1, 2)), null);
+});
+
+test('each new building unlocks at its city level', () => {
+  const levels = { bakery: 2, fire: 2, post: 2, police: 3, watertower: 3, cinema: 3, dock: 3, station: 4 };
+  assert.deepEqual(Object.keys(levels).sort(), [...NEW_BUILDINGS].sort());
+  for (const [tool, level] of Object.entries(levels)) {
+    const spot = at(ROAD_ROW - 1, tool === 'dock' ? RIVER_COL - 1 : 0);
+    const state = { ...newGame('solo'), allUnlocked: false, money: [999] };
+    assert.match(problemWith({ ...state, levels: [level - 1] }, tool, spot), new RegExp(`level ${level}`), tool);
+    assert.equal(problemWith({ ...state, levels: [level] }, tool, spot), null, tool);
+  }
+});
+
+test('the same town services give both players the same homes and pay', () => {
+  const cluster = (col, owner) => [[3, col, 'house', owner], [3, col + 1, 'fire', owner], [2, col, 'post', owner], [4, col, 'bakery', owner]];
+  const state = readyTown([...cluster(2, 0), ...cluster(14, 1)], newGame('duo'));
+  assert.equal(homeSize(state, at(3, 2)), homeSize(state, at(3, 14)));
+  assert.deepEqual(stats(state, 0), stats(state, 1));
+});
+
 test('the dock numbers the tools of each tab from 1, and no number is a zoom key', async () => {
   const src = await (await import('node:fs/promises')).readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.ok(src.includes('const toolNumber ='), 'the dock labels come from the tab position');
   assert.ok(!src.includes('TOOL_KEYS'), 'the old global key list is gone');
   const tabs = [...src.matchAll(/\{ id: '(\w+)', label: '\w+', tools: \[([^\]]*)\]/g)];
-  assert.equal(tabs.length, 4);
+  assert.equal(tabs.length, 5);
   for (const [, , list] of tabs) assert.ok(list.split(',').filter(Boolean).length <= 9);
   assert.ok(src.includes('const TOOLS = TOOL_TABS.flatMap('), 'the cards stand in tab order');
   const listed = tabs.flatMap(([, , list]) => list.split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean));
   assert.deepEqual(listed.sort(), [...Object.keys(BUILDINGS).filter((id) => !BUILDINGS[id].from), 'clear', 'levelup'].sort(), 'every tool is in one tab');
   const town = tabs.find((t) => t[1] === 'town')[2].split(',').map((x) => x.trim().replace(/'/g, ''));
-  assert.deepEqual(town, ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bank'], 'roads, then homes, then shops, then the locked bank');
+  assert.deepEqual(town, ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'], 'roads, then homes, then shops, then the locked bank');
 });
 
 test('the income breakdown parts add up exactly to stats income and score', () => {

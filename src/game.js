@@ -46,11 +46,19 @@ export const BUILDINGS = {
   farm: { name: 'Farm', cost: 60, months: 3, jobs: 4, pay: 6, on: ['crops'], help: 'Goes on crops. 4 jobs that pay $6 a year each.' },
   mine: { name: 'Mine', cost: 70, months: 5, jobs: 4, pay: 5, on: ['coal', 'iron'], help: 'Goes on coal or iron. 4 jobs that pay $5 a year each. A coal mine and an iron mine together earn a factory $60 a year extra.' },
   bank: { name: 'Bank', cost: 250, months: 5, jobs: 4, pay: 5, help: '4 jobs that pay $5 a year each. Homes nearby stay the same.' },
-  waterwheel: { name: 'Water Wheel', cost: 80, months: 4, jobs: 2, pay: 6, boost: 2, riverside: true, help: 'Goes beside the river. Hydro power! 2 jobs that pay $6 a year each. Homes right next to it gain 2 people. Grinds wheat: $5 a year extra for each farm.' },
+  waterwheel: { name: 'Water Wheel', cost: 80, months: 4, jobs: 2, pay: 6, boost: 2, riverside: true, riversideHint: 'Water wheels go on land right beside the river.', help: 'Goes beside the river. Hydro power! 2 jobs that pay $6 a year each. Homes right next to it gain 2 people. Grinds wheat: $5 a year extra for each farm.' },
   duplex: { name: 'Duplex', cost: 90, months: 4, people: 6, help: 'Two homes in one, for 6. Likes parks, dislikes factories.' },
   cafe: { name: 'Cafe', cost: 80, months: 3, jobs: 2, pay: 6, boost: 1, help: '2 jobs ($6/yr). Homes right next to it gain 1 person.' },
   bandstand: { name: 'Bandstand', cost: 60, months: 2, boost: 1, help: 'Music for the whole neighborhood: homes up to 3 tiles away gain 1 person.' },
   lumbermill: { name: 'Lumber Mill', cost: 80, months: 4, jobs: 4, pay: 6, trees: 4, help: 'Goes where at least 4 trees stand within 2 tiles. 4 jobs that pay $6 a year each.' },
+  bakery: { name: 'Bakery', cost: 110, months: 4, jobs: 3, pay: 6, boost: 1, help: '3 jobs ($6/yr). Homes right next to it gain 1 person.' },
+  fire: { name: 'Fire Station', cost: 100, months: 5, jobs: 2, pay: 5, boost: 1, help: '2 jobs ($5/yr). Homes nearby feel safe and gain 1 person. One is enough for each area.' },
+  police: { name: 'Police Station', cost: 110, months: 5, jobs: 2, pay: 5, boost: 1, help: '2 jobs ($5/yr). Friendly helpers: homes nearby gain 1 person. One is enough for each area.' },
+  post: { name: 'Post Office', cost: 110, months: 4, jobs: 3, pay: 5, boost: 1, help: '3 jobs ($5/yr). Letters every day: homes nearby gain 1 person. One is enough for each area.' },
+  watertower: { name: 'Water Tower', cost: 60, months: 3, boost: 1, help: 'Fresh water: homes up to 3 tiles away gain 1 person. One is enough for each area.' },
+  cinema: { name: 'Movie Theater', cost: 150, months: 5, jobs: 4, pay: 6, boost: 1, help: '4 jobs ($6/yr). Movie night: homes up to 3 tiles away gain 1 person.' },
+  dock: { name: 'River Dock', cost: 100, months: 4, jobs: 4, pay: 6, riverside: true, riversideHint: 'River docks go on land right beside the river.', help: 'Goes beside the river. 4 jobs ($6/yr) with the river boats.' },
+  station: { name: 'Train Station', cost: 240, months: 8, jobs: 6, pay: 7, once: true, help: '6 jobs ($7/yr). All aboard! One for each city.' },
   megaturbine: { name: 'Mega Turbine', from: 'windmill', cost: LEVEL_UP_COST, months: 4, jobs: 2, pay: 8, boost: 2, help: '2 jobs that pay $8 a year each. Homes nearby gain 2 people. Grinds wheat: $5 a year extra for each farm.' },
   hydroplant: { name: 'Hydro Plant', from: 'waterwheel', cost: LEVEL_UP_COST, months: 5, jobs: 4, pay: 7, boost: 3, help: '4 jobs that pay $7 a year each. Homes right next to it gain 3 people. Grinds wheat: $5 a year extra for each farm.' },
   deepmine: { name: 'Deep Mine', from: 'mine', cost: LEVEL_UP_COST, months: 5, jobs: 7, pay: 6, output: 2, help: '7 jobs that pay $6 a year each. Digs up as much as 2 mines.' },
@@ -70,9 +78,9 @@ export const CLEAR_COST = 10;
 // Level Up (the tool) is unlocked too. Everything not listed here is there from level 1.
 export const CITY_LEVELS = [0, 12, 30, 60]; // people needed for levels 1, 2, 3, 4
 export const UNLOCKS = {
-  school: 2, library: 2, windmill: 2, mine: 2, waterwheel: 2, duplex: 2, lumbermill: 2, bandstand: 2,
-  factory: 3, apartment: 3, clinic: 3, townhall: 3, levelup: 3,
-  bank: 4,
+  school: 2, library: 2, windmill: 2, mine: 2, waterwheel: 2, duplex: 2, lumbermill: 2, bandstand: 2, bakery: 2, fire: 2, post: 2,
+  factory: 3, apartment: 3, clinic: 3, townhall: 3, police: 3, watertower: 3, cinema: 3, dock: 3, levelup: 3,
+  bank: 4, station: 4,
 };
 export const unlockLevel = (tool) => UNLOCKS[tool] ?? 1;
 
@@ -162,12 +170,15 @@ export const WITHER_MONTHS = 12;
 export const GRIND_PAY = 5;
 const MILLS = ['windmill', 'waterwheel'];
 
-const MUSIC_RANGE = 3; // How far a bandstand is heard.
+const FAR_RANGE = 3; // How far a bandstand, a movie theater and a water tower reach.
 const HOME_SWING = 2;
 // Schools, libraries and clinics each add this to nearby homes, up to MAX_EFFECTS of each kind.
 export const CIVIC = ['school', 'library', 'clinic', 'townhall'];
 const CIVIC_BOOST = 1;
 const MAX_EFFECTS = 2;
+// Each kind of town service near a home adds one person, up to SERVICE_MAX together. A second one of a kind adds nothing.
+export const SERVICES = ['fire', 'police', 'post', 'watertower'];
+const SERVICE_MAX = 2;
 const TAX_PER_PERSON = 2;
 
 // Solo star goals, in points.
@@ -392,12 +403,12 @@ function spreadWither(state, changed, index, monthPart) {
 }
 
 // The tiles around this one where a building of this type changes homes.
-// A water wheel and a cafe only reach the tiles they touch, a bandstand reaches furthest.
+// A water wheel, cafe and bakery only reach the tiles they touch; a bandstand, movie theater and water tower reach furthest.
 export function reach(type, index) {
   const kind = kindOf(type);
-  if (kind === 'waterwheel' || kind === 'cafe') return neighbors(index);
-  if (kind === 'bandstand') return around(index, MUSIC_RANGE);
-  if (!['park', 'factory', ...CIVIC, 'windmill'].includes(kind)) return [];
+  if (['waterwheel', 'cafe', 'bakery'].includes(kind)) return neighbors(index);
+  if (['bandstand', 'cinema', 'watertower'].includes(kind)) return around(index, FAR_RANGE);
+  if (!['park', 'factory', ...CIVIC, 'windmill', 'fire', 'police', 'post'].includes(kind)) return [];
   return around(index, EFFECT_RANGE);
 }
 
@@ -424,9 +435,9 @@ function nearby(state, index, kind) {
 
 const countNearby = (state, index, kind) => nearby(state, index, kind).length;
 
-// People added by the best parks, mills, cafes or bandstands in reach, up to a limit.
-function millBoost(state, index, kind) {
-  return best(nearby(state, index, kind).map((type) => BUILDINGS[type].boost));
+// People added by the best parks, mills, cafes or bandstands in reach, up to a limit. Kinds given together share it.
+function millBoost(state, index, ...kinds) {
+  return best(kinds.flatMap((kind) => nearby(state, index, kind)).map((type) => BUILDINGS[type].boost));
 }
 
 // Only the strongest few of one kind count.
@@ -447,10 +458,11 @@ export function homeSize(state, index) {
   const tile = state.tiles[index];
   if (!isHome(tile)) return 0;
   const civic = CIVIC.reduce((sum, kind) => sum + Math.min(MAX_EFFECTS, countNearby(state, index, kind)), 0);
+  const services = Math.min(SERVICE_MAX, SERVICES.filter((kind) => countNearby(state, index, kind) > 0).length);
   return Math.max(0, BUILDINGS[tile.type].people + bonus(state, tile.owner, 'people', tile.type)
     + millBoost(state, index, 'park') - factoryHarm(state, index)
     + civic * CIVIC_BOOST + millBoost(state, index, 'windmill') + millBoost(state, index, 'waterwheel')
-    + millBoost(state, index, 'cafe') + millBoost(state, index, 'bandstand'));
+    + millBoost(state, index, 'cafe', 'bakery') + millBoost(state, index, 'bandstand', 'cinema') + services);
 }
 
 export function residents(state, index) {
@@ -654,7 +666,7 @@ export function demand(state, player) {
   let factories = 0;
   state.tiles.forEach((tile) => {
     if (tile?.owner !== player) return;
-    if (['shop', 'cafe'].includes(kindOf(tile.type))) shops++;
+    if (['shop', 'cafe', 'bakery'].includes(kindOf(tile.type))) shops++;
     if (tile.type === 'factory') factories++;
   });
   const clamp = (n) => Math.max(15, Math.min(100, Math.round(n)));
@@ -702,7 +714,7 @@ export function problemWith(state, tool, index) {
   if (locked) return locked;
   if (building.once && state.tiles.some((other) => other?.type === tool && other.owner === state.current)) return `Your city has its ${building.name} already.`;
   if (tile) return 'That spot is taken.';
-  if (building.riverside && !isRiverside(index, state.map)) return 'Water wheels go on land right beside the river.';
+  if (building.riverside && !isRiverside(index, state.map)) return building.riversideHint;
   if (isWater(index, state.map) && tool !== 'road') return 'Build a road here for a bridge.';
   const kind = state.land[index];
   if (building.on && !building.on.includes(kind)) {
@@ -762,7 +774,15 @@ export function milestones(state, player) {
     }
   }
   if (has('shop')) found.push({ id: 'shop', text: 'Town News: First shop opened for business!' });
-  if (has('cafe')) found.push({ id: 'cafe', text: 'Town News: The new cafe smells of fresh bread!' });
+  if (has('cafe')) found.push({ id: 'cafe', text: 'Town News: The new cafe pours its first cup of cocoa!' });
+  if (has('bakery')) found.push({ id: 'bakery', text: 'Town News: The new bakery smells of fresh bread!' });
+  if (has('fire')) found.push({ id: 'fire', text: 'Town News: The fire station polishes its shiny new engine!' });
+  if (has('police')) found.push({ id: 'police', text: 'Town News: The police station opens. Officers wave hello!' });
+  if (has('post')) found.push({ id: 'post', text: 'Town News: The first letters arrive at the post office!' });
+  if (has('watertower')) found.push({ id: 'watertower', text: 'Town News: The water tower is full to the top!' });
+  if (has('cinema')) found.push({ id: 'cinema', text: 'Town News: The movie theater shows its first film!' });
+  if (has('dock')) found.push({ id: 'dock', text: 'Town News: The first boat ties up at the dock!' });
+  if (has('station')) found.push({ id: 'station', text: 'Town News: All aboard! The first train rolls in!' });
   if (has('bandstand')) found.push({ id: 'bandstand', text: 'Town News: The band plays its first tune!' });
   if (has('lumbermill')) found.push({ id: 'lumbermill', text: 'Town News: The lumber mill cuts its first planks!' });
   if (has('school')) found.push({ id: 'school', text: 'Town News: First school welcomed students!' });

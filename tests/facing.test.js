@@ -63,7 +63,8 @@ test('a house with its road behind has a different picture, with a lamp at the e
 });
 
 const ISO_BUILDINGS = ['house', 'duplex', 'cafe', 'bandstand', 'lumbermill', 'apartment', 'shop', 'market', 'bank', 'farm', 'greenhouse', 'school', 'library', 'clinic', 'townhall', 'factory',
-  'mine', 'deepmine', 'windmill', 'megaturbine', 'waterwheel', 'hydroplant'];
+  'mine', 'deepmine', 'windmill', 'megaturbine', 'waterwheel', 'hydroplant',
+  'bakery', 'fire', 'police', 'post', 'watertower', 'cinema', 'dock', 'station'];
 const FACES = ['front', 'side', 'up', 'left'];
 
 test('in 2.5D the wall away from the light is 20 to 30% darker', () => {
@@ -173,5 +174,19 @@ test('the look of a house comes from its tile: the same every time, and never th
     const art = isoPicture('house', undefined, people, face, 'side', coat).sprite + tilePicture('house', undefined, people, face, undefined, coat);
     assert.doesNotMatch(art, /NaN|undefined/);
     assert.equal(art.match(/chimney-puff/g).length, 2);
+  }
+});
+
+test('a river dock reaches into the river on whichever side it lies', () => {
+  for (const face of FACES) {
+    const sprites = FACES.map((river) => isoPicture('dock', undefined, 4, face, river).sprite);
+    for (const sprite of sprites) assert.ok(sprite.includes('class="cast-shadow"') && sprite.includes('class="wall-foot"') && !/NaN|undefined/.test(sprite), face);
+    assert.equal(new Set(sprites).size, 4, face);
+  }
+});
+
+test('the water tower and the train station turn with all four views', () => {
+  for (const type of ['watertower', 'station']) {
+    assert.equal(new Set(FACES.map((face) => isoPicture(type, undefined, 4, face).sprite)).size, 4, type);
   }
 });

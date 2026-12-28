@@ -4,7 +4,7 @@
 import { BUILDINGS, COLS, ROWS, isWater, jobsOf, residents, wither, working } from './game.js';
 
 // Places people like to stop and admire on the way home.
-export const SIGHTS = ['park', 'windmill', 'megaturbine', 'waterwheel', 'hydroplant', 'grandpark', 'bandstand'];
+export const SIGHTS = ['park', 'windmill', 'megaturbine', 'waterwheel', 'hydroplant', 'grandpark', 'bandstand', 'dock', 'station'];
 // A sight is nearby if stopping there makes the walk home at most this many tiles longer.
 export const MAX_DETOUR = 6;
 // The most walks worked out at once.
@@ -49,7 +49,7 @@ const distance = (a, b) => Math.hypot(a.col - b.col, a.row - b.row);
 
 // The spot to admire a sight from: at the front, and on the dry side of a water wheel.
 function sightSpot(state, index) {
-  const riverOnRight = ['waterwheel', 'hydroplant'].includes(state.tiles[index].type) && index % COLS < COLS - 1 && isWater(index + 1, state.map);
+  const riverOnRight = ['waterwheel', 'hydroplant', 'dock'].includes(state.tiles[index].type) && index % COLS < COLS - 1 && isWater(index + 1, state.map);
   return { x: riverOnRight ? 0.12 : 0.88, y: 0.86 };
 }
 
