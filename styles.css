@@ -2666,6 +2666,7 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
 @media (max-width: 859px), (max-height: 500px) and (pointer: coarse) {
   .report { left: calc(.4rem + env(safe-area-inset-left, 0px)); right: calc(.4rem + env(safe-area-inset-right, 0px)); bottom: calc(var(--hud-bottom, 12rem) + 2.6rem); width: auto; }
   .report .report-close { min-width: 44px; min-height: 44px; margin: -.4rem -.4rem 0 0; }
+  .report:not([hidden]) ~ .news { visibility: hidden; }
 }
 
 /* Keeping the map quick. Tiles out of view (see cull in main.js) are taken out of the picture altogether, except
@@ -2697,3 +2698,12 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
   background: var(--card); border: 2px solid var(--line); border-radius: 10px; box-shadow: 0 3px 10px rgb(44 36 24 / .2); pointer-events: none;
 }
 .person-card[hidden] { display: none; }
+
+/* Town news is a slim toast, clear of the minimap, that fades as it leaves. */
+.news:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: .4rem; }
+.news .news-close { flex: none; border: 0; background: none; color: inherit; font-size: 1.1rem; line-height: 1; min-width: 1.75rem; min-height: 1.75rem; cursor: pointer; }
+.game > .news { padding: .25rem .35rem .25rem .7rem; font-size: .82rem; line-height: 1.3; transition: opacity .6s; }
+.game > .news.leaving { opacity: 0; }
+@media (min-width: 860px) { .game > .news { right: 12.6rem; max-width: min(18rem, calc(100vw - 26rem)); } }
+@media (pointer: coarse) { .news .news-close { min-width: 44px; min-height: 44px; margin: -.25rem -.2rem -.25rem 0; } }
+.report .report-wait { grid-column: 1 / -1; font-size: .72rem; opacity: .7; }

@@ -823,7 +823,7 @@ test('the dock numbers the tools of each tab from 1, and no number is a zoom key
   const listed = tabs.flatMap(([, , list]) => list.split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean));
   assert.deepEqual(listed.sort(), [...Object.keys(BUILDINGS).filter((id) => !BUILDINGS[id].from), 'clear', 'levelup'].sort(), 'every tool is in one tab');
   const town = tabs.find((t) => t[1] === 'town')[2].split(',').map((x) => x.trim().replace(/'/g, ''));
-  assert.equal(town.indexOf('bank') + 1, 5);
+  assert.deepEqual(town, ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bank'], 'roads, then homes, then shops, then the locked bank');
 });
 
 test('the income breakdown parts add up exactly to stats income and score', () => {

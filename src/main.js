@@ -35,8 +35,11 @@ const LENGTH_KEY = 'metrocity-length';
 const EXTRA_KEYS = { u: 'levelup', Backspace: 'clear' }; // Level Up and Clear also keep their own keys.
 const TOOL_NAMES = { clear: 'Clear', levelup: 'Level Up' };
 const toolName = (id) => TOOL_NAMES[id] ?? BUILDINGS[id].name;
+// One word under each build card. A card without an entry uses its own name.
+const CARD_NAMES = { townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber' };
+const cardName = (id) => CARD_NAMES[id] ?? toolName(id);
 const TOOL_TABS = [
-  { id: 'town', label: 'Town', tools: ['road', 'house', 'apartment', 'shop', 'bank', 'duplex', 'cafe'] },
+  { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bank'] },
   { id: 'work', label: 'Work', tools: ['factory', 'farm', 'mine', 'windmill', 'waterwheel', 'lumbermill', 'levelup'] },
   { id: 'civic', label: 'Civic', tools: ['park', 'school', 'library', 'clinic', 'townhall', 'bandstand', 'clear'] },
   { id: 'upgrades', label: 'Upgrades', tools: [] }, // Shows the skill tree instead.
@@ -309,8 +312,8 @@ const toolButtons = TOOLS.map((id, i) => {
   button.className = 'tool';
   button.dataset.tool = id;
   button.dataset.hintKey = `tool-${id}`;
-  // Only the picture and the price: the name and the rest are in the hover text, see renderTool.
-  button.innerHTML = `<kbd class="keycap" aria-hidden="true">${toolNumber(id)}</kbd>${picture(id)}<small></small><i class="have" aria-hidden="true" hidden></i>`;
+  // The picture, one word and the price: the full name and the rest are in the hover text, see renderTool.
+  button.innerHTML = `<kbd class="keycap" aria-hidden="true">${toolNumber(id)}</kbd>${picture(id)}<b class="tool-name" aria-hidden="true">${cardName(id)}</b><small></small><i class="have" aria-hidden="true" hidden></i>`;
   button.addEventListener('click', () => pickTool(id));
   $('tools').append(button);
   return button;
@@ -566,12 +569,12 @@ function showMenu() {
   $(game ? 'continue' : 'play').focus({ preventScroll: true });
 }
 
-// What the info box says after switching tabs. The picked building still goes down on the next tap, so it is named.
+// What the info box says after switching tabs. It only talks about the cards in view.
 const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', upgrades: 'Pick an upgrade for your city.' };
 function tabMessage(tab) {
   if (!state || state.over) return message;
   if (TAB_OF[tool] === tab) return helpFor(tool);
-  return `${TAB_PROMPT[tab]} ${TOOL_NAMES[tool] ?? BUILDINGS[tool].name} is still picked.`;
+  return TAB_PROMPT[tab];
 }
 
 function nameOf(type) {
@@ -699,6 +702,7 @@ function updateRangeHighlight() {
 }
 
 function build(index) {
+  $('report').hidden = true;
   const move = act(state, tool, index, monthMs / MONTH_MS);
   if (move.ok) {
     const before = stats(state, state.current);
@@ -742,6 +746,7 @@ function build(index) {
 }
 
 function buy(id) {
+  $('report').hidden = true;
   const move = buyUpgrade(state, id);
   fresh = [];
   bounced = [];
@@ -920,6 +925,7 @@ function tick() {
   lastTick = now;
   if (!state || state.over || $('game').hidden || $('dialog').open || document.hidden) return;
   if (paused || held) return;
+  if ($('report').getClientRects().length) return; // The clock waits while the Mayor's Report is on screen.
   monthMs += passed * speed;
   if (monthMs >= MONTH_MS) {
     monthMs -= MONTH_MS;
@@ -1003,8 +1009,8 @@ function newYearBook(from) {
   return { earned: (from?.money ?? [0, 0]).map(() => 0), people: (from?.money ?? [0, 0]).map((_, player) => (from ? stats(from, player).people : 0)) };
 }
 
-// The Mayor's Report: a postcard in the corner after every turn. The game does not wait for it. It leaves by itself,
-// goes away with a tap, and can be turned off in the menu.
+// The Mayor's Report: a postcard in the corner after every turn. The clock waits while it is up, so nobody misses a
+// month by reading. It leaves by itself, goes away with the next tap or build, and can be turned off in the menu.
 const REPORT_KEY = 'metrocity-report';
 let reportsOn = true;
 try { reportsOn = localStorage.getItem(REPORT_KEY) !== 'off'; } catch { /* storage may be blocked */ }
@@ -1026,11 +1032,41 @@ function showReport(player) {
     <button type="button" class="report-close" aria-label="Close the report">×</button>
     <p class="report-sums"><b>+$${earned}</b> earned <b>${grown < 0 ? '−' : '+'}${Math.abs(grown)}</b> people</p>
     <p class="report-goal"><b>Next:</b> ${nextGoal(state, player)}</p>
-    ${quote ? `<p class="report-quote">“${quote.text}” <span>${quote.name}</span></p>` : ''}`;
+    ${quote ? `<p class="report-quote">“${quote.text}” <span>${quote.name}</span></p>` : ''}
+    <p class="report-wait">The clock waits while you read.</p>`;
   if (town) card.querySelector('.report-town').textContent = ` · ${town}`;
   card.hidden = false;
   clearTimeout(reportTimer);
   reportTimer = setTimeout(() => { card.hidden = true; }, 9000);
+}
+
+// A small toast for town news: it fades away by itself, or the × puts it away at once.
+function showNews(text, ms) {
+  const toast = $('news');
+  const words = document.createElement('span');
+  words.textContent = text;
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'news-close';
+  close.setAttribute('aria-label', 'Close the news');
+  close.textContent = '×';
+  close.addEventListener('click', () => { toast.hidden = true; });
+  toast.replaceChildren(words, close);
+  toast.classList.remove('leaving');
+  toast.hidden = false;
+  clearTimeout(newsTimer);
+  // Time only counts while the news can be seen: on a phone it waits behind the Mayor's Report.
+  let left = ms;
+  const tick = () => {
+    if (getComputedStyle(toast).visibility !== 'hidden') left -= 250;
+    if (left > 0) {
+      newsTimer = setTimeout(tick, 250);
+      return;
+    }
+    toast.classList.add('leaving');
+    newsTimer = setTimeout(() => { toast.hidden = true; }, 600);
+  };
+  newsTimer = setTimeout(tick, 250);
 }
 
 // The season that began this month, or ''. The Mayor dresses up for that month.
@@ -1590,10 +1626,7 @@ function checkNews() {
   const ev = currentEvent(state);
   if (ev && lastEventYear !== state.year) {
     lastEventYear = state.year;
-    $('news').textContent = `Town Event: ${ev.text}`;
-    $('news').hidden = false;
-    clearTimeout(newsTimer);
-    newsTimer = setTimeout(() => { $('news').hidden = true; }, 5200);
+    showNews(`Town Event: ${ev.text}`, 5200);
     return;
   }
   for (let player = 0; player < state.money.length; player++) {
@@ -1602,10 +1635,7 @@ function checkNews() {
       if (seenMilestones.has(key)) continue;
       seenMilestones.add(key);
       const prefix = state.mode === 'duo' ? `${CITY_NAMES[player]} — ` : '';
-      $('news').textContent = `${prefix}${m.text}`;
-      $('news').hidden = false;
-      clearTimeout(newsTimer);
-      newsTimer = setTimeout(() => { $('news').hidden = true; }, 4500);
+      showNews(`${prefix}${m.text}`, 4500);
       return;
     }
   }
@@ -2438,6 +2468,8 @@ document.addEventListener('pointerdown', (event) => {
   if (window.matchMedia('(min-width: 860px)').matches && !event.target.closest?.('#bar-menu, #bar-more')) closeBarMenu();
 });
 $('report').addEventListener('click', () => { $('report').hidden = true; });
+// The first tap anywhere else in the game puts the report away, so the clock runs again.
+$('game').addEventListener('pointerdown', (event) => { if (!$('report').contains(event.target)) $('report').hidden = true; }, true);
 $('report-toggle').setAttribute('aria-pressed', String(reportsOn));
 $('report-toggle').addEventListener('click', () => {
   reportsOn = !reportsOn;

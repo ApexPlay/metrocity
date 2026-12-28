@@ -287,7 +287,7 @@ const sideWin = (xr, u0, u1, y, h) => {
   return poly([[xr + u0, y - u0 * s], [xr + u1, y - u1 * s], [xr + u1, y + h - u1 * s], [xr + u0, y + h - u0 * s]], GLASS, 0.9)
     + tint([[xr + u0, y - u0 * s], [xr + u1, y - u1 * s], [xr + u1, y + h - u1 * s], [xr + u0, y + h - u0 * s]], '#14202c', 0.22);
 };
-const door = (x, y, w, h, fill = '#6e4a2f') => `${rc(x, y, w, h, fill, 1.1)}<circle cx="${r1(x + w - 1)}" cy="${r1(y + h * 0.55)}" r=".55" fill="#f2c94c"/>`;
+const door = (x, y, w, h, fill = '#6e4a2f') => `${rc(r1(x - 1.2), r1(y + h - 0.4), r1(w + 2.4), 1.8, '#ded2b4', 0.8)}${rc(x, y, w, h, fill, 1.1)}<circle cx="${r1(x + w - 1)}" cy="${r1(y + h * 0.55)}" r=".55" fill="#f2c94c"/>`;
 // The owner's flag on a pole, with its foot at (x, y).
 const pennant = (x, y, h = 7) => `<path stroke="${INK}" stroke-width="1.2" stroke-linecap="round" d="M${x} ${y}V${r1(y - h)}"/><path fill="var(--city)" stroke="${INK}" stroke-width="1" stroke-linejoin="round" d="M${x} ${r1(y - h)}l6.6.5-1.6 1.9 1.6 1.9-6.6.2z"/>`;
 const bush = (x, y, r, c = 'var(--leaf-mid, #539547)') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${INK}" stroke-width="1.1"/><circle cx="${r1(x - r * 0.3)}" cy="${r1(y - r * 0.3)}" r="${r1(r * 0.35)}" fill="#fff" opacity=".25"/>`;
@@ -800,6 +800,8 @@ function bridgeShapes(links) {
     <path fill="none" stroke="#a89a7c" stroke-width="6" d="${kerb}"/><path fill="none" stroke="#cfc3a6" stroke-width="3.4" d="${kerb}"/>
     ${roadShapes(links)}
     <path fill="none" stroke="${INK}" stroke-width="9" d="${walls}"/><path fill="none" stroke="${WALL}" stroke-width="5.4" d="${walls}"/>
+    <path fill="none" stroke="#9c8c6e" stroke-width="3" d="${[22, 36, 50, 64, 78].flatMap((a) => [13, 87].map((b) => (across ? `M${a} ${b - 2.5}v5` : `M${b - 2.5} ${a}h5`))).join('')}"/>
+    <path fill="none" stroke="#1e3c4c" stroke-width="4" opacity=".18" d="${across ? 'M8 20H92' : 'M20 8V92'}"/>
     ${posts.map(([x, y]) => `<rect x="${x - 5.5}" y="${y - 5.5}" width="11" height="11" rx="2.5" fill="${WALL}" stroke="${INK}" stroke-width="2.4"/>`).join('')}
     <g class="snow-cap"><path fill="none" stroke="#f7fbff" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="30 5 22 4" d="${across ? 'M13 12H87M13 86H87' : 'M12 13V87M86 13V87'}"/>${posts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.8" fill="#f7fbff"/>`).join('')}</g>`;
 }
@@ -1324,12 +1326,14 @@ export function bridgeIso(links = [false, true, false, true]) {
     return `M${ax} ${ay + 9}V${ay + 6}Q${ax} ${ay + 1.5} ${(ax + bx) / 2} ${(ay + by) / 2 + 1.5}T${bx} ${by + 6}V${by + 9}z`;
   };
   const parapet = (y) => `<path fill="#d9cba9" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" d="${strip(y, 0, 7.5)}"/>
+      <path fill="none" stroke="#9c8c6e" stroke-width="2.4" d="${[18, 29, 40, 51, 62, 73, 84].map((x) => { const [px, py] = at(x, y); return `M${px} ${py - 1.5}v-4.5`; }).join('')}"/>
       <path fill="none" stroke="#fbf3dd" stroke-width="2.8" stroke-linecap="round" d="M${at(0, y)[0]} ${at(0, y)[1] - 7.5}L${at(100, y)[0]} ${at(100, y)[1] - 7.5}"/>
       ${[4, 96].map((x) => { const [px, py] = at(x, y); return `<path fill="${WALL}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" d="M${px - 3.5} ${py + 1}v-14h7v14z"/><circle cx="${px}" cy="${py - 15.5}" r="3.2" fill="var(--lamp, #fff3cf)" stroke="${INK}" stroke-width="1.4"/><path class="snow-cap" fill="#f7fbff" d="M${px - 3.4} ${py - 16}a3.4 3.4 0 0 1 6.8 0q-1.7 1.3-3.4.3t-3.4-.3z"/>`; }).join('')}
       <path class="snow-cap" fill="none" stroke="#f7fbff" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="17 3 12 2.5" d="M${at(11, y)[0]} ${at(11, y)[1] - 8.3}L${at(89, y)[0]} ${at(89, y)[1] - 8.3}"/>`;
   return {
-    under: svg(`<path fill="#b9ab8d" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" d="${strip(86, -5, 0)}"/><path fill="none" stroke="#e3d8bc" stroke-width="1.6" d="M${at(4, 86)[0]} ${at(4, 86)[1] + 4.2}L${at(96, 86)[0]} ${at(96, 86)[1] + 4.2}"/>${parapet(14)}`),
-    over: svg(parapet(86)),
+    // The deck throws a shadow on the water below, and the far wall throws one on the road.
+    under: svg(`<path fill="#1e3c4c" opacity=".28" d="${strip(86, -9, -5)}"/><path fill="#b9ab8d" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" d="${strip(86, -5, 0)}"/><path fill="none" stroke="#e3d8bc" stroke-width="1.6" d="M${at(4, 86)[0]} ${at(4, 86)[1] + 4.2}L${at(96, 86)[0]} ${at(96, 86)[1] + 4.2}"/>${parapet(14)}`),
+    over: svg(`<path fill="#1e3c4c" opacity=".16" d="M${at(4, 14)}L${at(96, 14)}L${at(96, 20)}L${at(4, 20)}z"/>${parapet(86)}`),
   };
 }
 
@@ -1604,6 +1608,11 @@ function plotIso(lay, p, doorU, home, hedge, yard) {
   const kerb = ISO_EDGE + (50 - PAVE) * 0.256; // The path crosses the strip of grass and ends at the pavement.
   let a = skin(strip(doorU - 1.5, doorU + 1.5, s * p, s * kerb), '#ecdfc0', 0.5)
     + lines3([0.25, 0.5, 0.75].map((k) => { const d = s * (p + (kerb - p) * k); return [at(doorU - 1.5, d), at(doorU + 1.5, d)]; }), '#b9a983', LINE.fine);
+  if (!hidden) { // A stone doorstep, a little wider than the path, right under the door.
+    const step = [at(doorU - 2.4, p, 0.9), at(doorU + 2.4, p, 0.9), at(doorU + 2.4, p + 1.8, 0.9), at(doorU - 2.4, p + 1.8, 0.9)];
+    const face = [step[3], step[2], at(doorU + 2.4, p + 1.8, 0), at(doorU - 2.4, p + 1.8, 0)];
+    a += skin(loop3(face), '#b9ab8d', 0.5) + skin(loop3(step), '#f6eed7', 0.5);
+  }
   const gap = 2.6;
   const rails = hidden ? [[[-e, e], [e, e], [e, -e], [doorU + gap, -e]], [[doorU - gap, -e], [-e, -e]]] : [[[-e, e], [doorU - gap, e]], [[doorU + gap, e], [e, e], [e, -e]]];
   const run = (z) => rails.map((pts) => pts.map(([u, v]) => at(u, v, z)));

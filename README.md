@@ -27,7 +27,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   1 person to each home it touches. A **Bandstand** (level 2, $60, 2 months) adds 1 person to homes up to 3 tiles away. A **Lumber Mill**
   (level 2, $80, 4 months) has 4 jobs at $6 a year and needs at least 4 trees within 2 tiles when it is placed.
 - The Town Hall (Civic, level 3, $280) takes 8 months, has 4 jobs at $6 a year and gives nearby homes 1 more person. One for each city.
-- The Mayor's face sits beside the advice. After each turn a small **Mayor's Report** shows money earned, the change in people, the next goal and a few words from a townsperson. It never holds up the game, and **Report** under Menu turns it off.
+- The Mayor's face sits beside the advice. After each turn a small **Mayor's Report** shows money earned, the change in people, the next goal and a few words from a townsperson. The clock waits while you read it, any tap puts it away, and **Report** under Menu turns it off.
 - A Mayor in a top hat walks each town, visits newly finished buildings and waves on a new level and at the end of a year.
 - Now and then a small bubble floats over somebody. Point at a person (or tap one on a road) to see who they are. A clicked building says what residents think of it, and tapping a demand bar gives the real numbers behind it.
 - A 1 player town can be named on the start screen (optional, up to 24 characters). Tap the name in the top bar to change it.
@@ -74,7 +74,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   copper ($10), silver ($20), or gold ($30) inside. Every patch can be reached without demolishing.
 - A demand meter shows whether your town wants more homes, shops, or factories. It counts what is still being built.
 - The view starts close up on your town. With a building picked, the spots it fits are bright. Point at one (on a phone, press and hold it) to see what it costs and gives. The demand meter also says in words what your town wants.
-- Build cards show a picture and a price, or a lock and a level. Point at a card, a number or a demand bar (on a phone, press and hold it) to read its name and what it does.
+- Build cards show a picture, a short name, and a price or a lock and a level. Point at a card, a number or a demand bar (on a phone, press and hold it) to read its name and what it does.
 - Points are 10 for each person and 5 for each person with a job.
 - Trees and flowers grow around the map. They are just for show, and you can build right over them. A factory makes
   the ones touching it (corners too) wither from the day it is placed: over a year they turn black and fade away.
