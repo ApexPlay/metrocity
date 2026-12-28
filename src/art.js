@@ -633,7 +633,89 @@ function lumbermill() {
     ${logs.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.3" fill="#e6bd84" stroke="${INK}" stroke-width="1.1"/><circle cx="${x}" cy="${y}" r=".9" fill="none" stroke="#a4623f" stroke-width=".6"/>`).join('')}`;
 }
 
+// The town services and places for fun. Each has one shape of its own on the roof or beside it, so it reads without words.
+function bakery() {
+  return `${blk({ x: 5, w: 23, top: 19, bot: 34, look: LOOKS.bakery, roof: 'pitch', h: 7.5 })}
+    ${chimney(24, 9.6, 3.6, 7)}${puff(27.6, 8.6)}
+    ${rc(7, 25.6, 13, 6.6, '#ffe6a0', 1.1)}${[9.6, 13.5, 17.4].map((x) => `<ellipse cx="${x}" cy="29.8" rx="1.8" ry="1.5" fill="#a9682f" stroke="${INK}" stroke-width=".7"/>`).join('')}
+    ${door(22, 26, 4.4, 8)}${awn(5, 28, 21.8, 2.8, 7, TEAM)}
+    <g transform="translate(14 17) scale(.8)">${PRETZEL}</g>`;
+}
+
+function fireStation() {
+  const { wall, trim } = LOOKS.fire;
+  return `${blk({ x: 4, w: 22, top: 18, bot: 34, look: LOOKS.fire })}
+    ${rc(28.4, 10, 7, 24, wall, 1.3)}${poly([[27.2, 10], [31.9, 8], [36.6, 10]], '#59606a', 1.1)}
+    <path d="M29.8 16.4v-1.6a2.1 2.1 0 0 1 4.2 0v1.6z" fill="#f7cf55" stroke="${INK}" stroke-width=".8"/>
+    ${win(7.6, 20.4, 4.4, 3.6)}${win(18, 20.4, 4.4, 3.6)}
+    <path d="M8 34V29.4a7 4 0 0 1 14 0V34z" fill="${trim}" stroke="${INK}" stroke-width="1.2"/>
+    ${rc(10, 28.6, 10, 4.4, '#d8432f', 1)}${rc(16, 29.4, 2.8, 1.8, GLASS, 0.5)}
+    <path stroke="${INK}" stroke-width="2.6" stroke-linecap="round" d="M12.2 33.4h.01M17.8 33.4h.01"/>
+    ${pennant(6, 17.4, 7)}`;
+}
+
+function police() {
+  return `${blk({ x: 6, w: 25, top: 18, bot: 33, look: LOOKS.police, roof: 'pitch', h: 7 })}
+    ${win(8.6, 22, 4.2, 4)}${win(24.2, 22, 4.2, 4)}${door(16.2, 24, 4.8, 9)}${rc(12.6, 33, 12, 1.6, '#ded2b4', 0.8)}
+    ${[11.6, 25.6].map((x) => `<path stroke="${INK}" stroke-width="1.2" d="M${x} 34v-4"/><circle cx="${x}" cy="29" r="1.9" fill="#4f8ee0" stroke="${INK}" stroke-width=".8"/>`).join('')}
+    <path d="M14.8 12.4h7.6v4.2q-.6 3.4-3.8 5-3.2-1.6-3.8-5z" fill="${TEAM}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M18.6 13.4l1 2.2 2.3.2-1.8 1.6.6 2.3-2.1-1.3-2.1 1.3.6-2.3-1.8-1.6 2.3-.2z" fill="#f7cf55" stroke="${INK}" stroke-width=".5"/>
+    ${pennant(32.4, 19, 9)}`;
+}
+
+function postOffice() {
+  return `${blk({ x: 8, w: 23, top: 20, bot: 34, look: LOOKS.post, roof: 'pitch', h: 5.5 })}
+    ${colonnade(10, 29, 23.4, 33.4, 4)}${door(17, 25.6, 4.8, 8.4)}
+    ${rc(13, 11.6, 13, 8.6, '#fffdf4', 1.2)}<path fill="none" stroke="${INK}" stroke-width="1" stroke-linejoin="round" d="M13 11.6l6.5 5 6.5-5"/>
+    <path d="M3 35V29.4a2.8 2.8 0 0 1 5.6 0V35z" fill="${TEAM}" stroke="${INK}" stroke-width="1.1"/><path stroke="${INK}" stroke-width="1" d="M4.3 30h3"/>
+    ${pennant(30, 21, 9)}`;
+}
+
+function waterTower() {
+  const { wall, roof, base } = LOOKS.watertower;
+  const legs = 'M11 21L7.6 35M29 21l3.4 14M16 21v12M24 21v12';
+  return `${groundShadow(7, 33, 34.6)}<path stroke="${INK}" stroke-width="2.8" stroke-linecap="round" d="${legs}"/><path stroke="${base}" stroke-width="1.4" stroke-linecap="round" d="${legs}"/>
+    <path stroke="${base}" stroke-width="1" d="M10.4 24L31 31M29.6 24L9 31"/>
+    ${rc(9, 9.6, 22, 13, wall, 1.4)}<path stroke="#000" stroke-opacity=".2" stroke-width=".6" d="M14 9.6v13M20 9.6v13M26 9.6v13"/>
+    ${rc(8.6, 12, 22.8, 1.8, TEAM, 0.8)}${rc(8.6, 18.6, 22.8, 1.8, '#5d6470', 0.8)}
+    ${cover([[7, 10], [20, 2.4], [33, 10]], roof, 1.4)}
+    <path fill="none" stroke="${INK}" stroke-width=".9" d="M33.4 21L36.4 35M36.6 21L39 35M34 24h3.4M34.6 27.4h3.4M35.4 30.8h3.4"/>`;
+}
+
+function cinema() {
+  const { trim } = LOOKS.cinema;
+  const bulbs = Array.from({ length: 9 }, (_, i) => `<circle cx="${7 + i * 3.25}" cy="25.4" r=".8" fill="#fff6c8"/>`).join('');
+  return `${blk({ x: 5, w: 26, top: 17, bot: 34, look: LOOKS.cinema })}
+    ${rc(11, 13.6, 14, 3.6, LOOKS.cinema.wall, 1.1)}
+    <circle cx="18" cy="11" r="5" fill="#59606a" stroke="${INK}" stroke-width="1.2"/><path stroke="#f3eee3" stroke-width="2.2" stroke-linecap="round" d="M18 8.4h.01M18 13.6h.01M15.4 11h.01M20.6 11h.01"/>
+    ${rc(7.4, 27.4, 3.6, 5, trim, 0.8)}${rc(25, 27.4, 3.6, 5, trim, 0.8)}
+    ${door(13, 26.6, 4.4, 7.4)}${door(18.6, 26.6, 4.4, 7.4)}
+    ${rc(4.4, 21.6, 27.2, 5, TEAM, 1.2)}${bulbs}${rc(8, 22.6, 20, 1.6, trim, 0.5)}`;
+}
+
+function dock() {
+  return `<g class="mill">${pier()}
+    ${blk({ x: 2, w: 13, top: 22, bot: 33, look: LOOKS.dock, roof: 'pitch', h: 6.5 })}${door(6, 25.6, 5, 7.4, LOOKS.dock.wood)}
+    <path d="M22.6 28.6h14.8q-1.6 4.4-4 4.4h-6.8q-2.4 0-4-4.4z" fill="${TEAM}" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><path stroke="#fffdf4" stroke-width=".9" d="M24.6 30.4h10.8"/>
+    ${rc(16.6, 28, 4.6, 5, LOOKS.dock.wood, 1)}<path stroke="${INK}" stroke-width="2" stroke-linecap="round" d="M38 33.6v-6"/><path fill="none" stroke="#e6cf9a" stroke-width=".9" d="M38 28.4q-2 2.6-4 .2"/></g>`;
+}
+
+function station() {
+  return `${blk({ x: 4, w: 29, top: 19, bot: 32, look: LOOKS.station, roof: 'pitch', h: 7.5 })}
+    <g transform="translate(18.5 15.4)">${CLOCK}</g>
+    ${door(16.2, 24, 4.6, 8)}<path stroke="${INK}" stroke-width="1.6" d="M6 23v10M33 23v10"/>${awn(3, 36, 21.4, 2.6, 8, TEAM)}
+    ${rc(2, 32, 36, 1.6, '#ded2b4', 0.8)}<path stroke="#7a5536" stroke-width="1.2" d="M5 34.6v3.2M10 34.6v3.2M15 34.6v3.2M20 34.6v3.2M25 34.6v3.2M30 34.6v3.2M35 34.6v3.2"/><path stroke="#4a4743" stroke-width=".9" d="M2 35.4h36M2 37h36"/>`;
+}
+
 const PICTURES = {
+  bakery: () => bakery(),
+  fire: () => fireStation(),
+  police: () => police(),
+  post: () => postOffice(),
+  watertower: () => waterTower(),
+  cinema: () => cinema(),
+  dock: () => dock(),
+  station: () => station(),
   duplex: () => duplex(),
   cafe: () => cafe(),
   bandstand: () => bandstand(),
@@ -826,7 +908,7 @@ function cached(key, make) {
 
 // Buildings in the city are stretched up from their base, so roofs and chimneys rise above the
 // top of their cell (the road, park and bridge stay flat).
-const TALL = new Set(['house', 'apartment', 'shop', 'factory', 'school', 'library', 'clinic', 'townhall', 'bank', 'windmill', 'market', 'duplex', 'cafe', 'lumbermill']);
+const TALL = new Set(['house', 'apartment', 'shop', 'factory', 'school', 'library', 'clinic', 'townhall', 'bank', 'windmill', 'market', 'duplex', 'cafe', 'lumbermill', 'bakery', 'fire', 'police', 'post', 'cinema', 'station']);
 const tall = (shapes) => `<g transform="translate(0 -10.8) scale(1 1.3)">${shapes}</g>`;
 
 export function housePicture(people = 4, coat = 0, extra = '') {
@@ -1489,6 +1571,14 @@ const LOOKS = {
   megaturbine: { wall: '#f4f3ec', roof: '#b9d3dc', tower: '#fbfaf5', pod: '#e6e9ea' },
   waterwheel: { wall: '#f6ead0', roof: '#cfa465', trim: '#94663f', wood: '#a06a3f', rim: '#8a5c38', spoke: '#b98a5c', boards: '#8a5b36' },
   hydroplant: { wall: '#dfe5e8', roof: '#93a5b2', wood: '#5d93b3', rim: '#7d8d9a', spoke: '#9fb0bc', boards: '#6f8ea3', mast: '#aab4bd' },
+  bakery: { wall: '#f6e7c1', roof: '#c58a4c' },
+  fire: { wall: '#c65a45', roof: '#59606a', trim: '#fff3dc' },
+  police: { wall: '#9db4cb', roof: '#4c5f7d' },
+  post: { wall: '#b5cba6', roof: '#6d5b4b' },
+  watertower: { wall: '#c28b5a', roof: '#8f6038', base: '#6b5138' },
+  cinema: { wall: '#a5688f', roof: '#5d4a63', trim: '#f7cf55' },
+  dock: { wall: '#8fb3ad', roof: '#a8623f', wood: '#a9794c' },
+  station: { wall: '#e2b36c', roof: '#4d7180', trim: '#fff3dc' },
 };
 
 // ---- Storybook buildings: the town's houses, shops and public buildings ----
@@ -1510,6 +1600,10 @@ const TOWN = {
   library: { p: 8.4, H: 9.4, R: 5.4, floors: 1, cols: 3, columns: true, pediment: true, flag: true },
   clinic: { p: 8.3, H: 11, floors: 2, cols: 3, cross: true, flag: true },
   factory: { p: 9.2, H: 8.4, floors: 1, cols: 3, saw: true },
+  bakery: { p: 7.6, H: 9.4, R: 5, floors: 1, cols: 3, awning: true, bakery: true },
+  police: { p: 8.2, H: 10.4, R: 4.8, floors: 2, cols: 3, badge: true, flag: true },
+  post: { p: 8.2, H: 9.2, floors: 1, cols: 3, columns: true, letter: true, flag: true },
+  cinema: { p: 8.6, H: 11.6, floors: 2, cols: 3, marquee: true },
 };
 
 const loop3 = (pts) => `M${pts.map((q) => P3(...q).map(r1).join(' ')).join('L')}z`;
@@ -1799,7 +1893,26 @@ function isoBuilding(spec, look, face) {
     const pots = [at(-4.4, 3.4, H + 1.6), at(0, 4.4, H + 1.6), at(4.4, 1.6, H + 1.6)];
     a += dots3(pots, 'var(--leaf-dark, #3b763b)', 3.4) + dots3(pots.map(([x, y, z]) => [x, y, z + 0.5]), 'var(--leaf-light, #82ba5f)', 2) + tankIso(at(1, -3.6, H + 0.7));
   }
-  if (spec.awning && !spec.cafe) {
+  if (spec.bakery) a += chimneyOn(side, p, H, R, false) + signIso(lay, 0, 0, H + R - 0.4, PRETZEL);
+  if (spec.badge) {
+    // A shield on the ridge and a blue lamp on each side of the door.
+    a += signIso(lay, 0, 0, H + R - 0.2, SHIELD);
+    if (!hidden) a += lines3([-4, 4].map((u) => [at(u, p + 0.9, 0), at(u, p + 0.9, 4.6)]), INK, 1.2) + dots3([at(-4, p + 0.9, 5.4), at(4, p + 0.9, 5.4)], INK, 3.6) + dots3([at(-4, p + 0.9, 5.4), at(4, p + 0.9, 5.4)], '#4f8ee0', 2.2);
+  }
+  if (spec.letter) {
+    const post = wallsIso(lay, [p - 2.2, p + 0.9, p + 0.2, p + 3.3], 0, 4.6, TEAM);
+    if (!hidden) a += hull(post.d, 1) + post.art;
+    a += signIso(lay, 0, 0, H + 1.4, ENVELOPE);
+  }
+  if (spec.marquee) {
+    // A canopy in the owner's colour edged with bulbs, and a film reel on the roof.
+    if (!hidden) {
+      const c = canopyIso(lay, p, -p + 0.4, p - 0.4, 8.4, 7, 2.8, 6, TEAM);
+      a += hull(c.d, 1.2) + flat3(c.cream, front('#fffaf0')) + c.art + dots3(Array.from({ length: 7 }, (_, i) => at(-p + 1 + (i * (2 * p - 2)) / 6, p + 2.9, 5.8)), '#ffe27a', 1.3);
+    }
+    a += signIso(lay, 0, 0, H + 0.9, REEL);
+  }
+  if (spec.awning && !spec.cafe && !spec.bakery) {
     a += chimneyIso(lay, p * 0.6, -p * 0.55, H + 0.7, H + 5.2);
     // A giant shopping bag on the roof.
     a += signIso(lay, 0, 0, H + 0.9, `<path fill="none" stroke="${INK}" stroke-width="2.3" d="M-1.9-7V-8.6a1.9 1.9 0 0 1 3.8 0V-7"/><path fill="none" stroke="#fff6e2" stroke-width=".9" d="M-1.9-6.6V-8.6a1.9 1.9 0 0 1 3.8 0V-6.6"/><path fill="#f59ab5" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" d="M-3.8-7H3.8L4.5 0H-4.5z"/><path fill="#fff6e2" d="M-4-4.7H4L4.2-2.6H-4.2z"/>`);
@@ -2406,7 +2519,138 @@ function busyIso(lay, p) {
   return hull(c.d, 1.2) + flat3(c.cream, side.front('#fffaf0')) + c.art;
 }
 
+const PRETZEL = `<path fill="none" stroke="${INK}" stroke-width="3.6" stroke-linecap="round" d="M-2.6-1.4L2-6.4C5-8.6 8-5.4 5.8-3.2 4.2-1.6 2-.8 0-.8-2-.8-4.2-1.6-5.8-3.2-8-5.4-5-8.6-2-6.4L2.6-1.4"/><path fill="none" stroke="#d99a45" stroke-width="1.8" stroke-linecap="round" d="M-2.6-1.4L2-6.4C5-8.6 8-5.4 5.8-3.2 4.2-1.6 2-.8 0-.8-2-.8-4.2-1.6-5.8-3.2-8-5.4-5-8.6-2-6.4L2.6-1.4"/>`;
+const CLOCK = `<circle r="4" fill="#fffdf4" stroke="${INK}" stroke-width="1.3"/><path fill="none" stroke="${INK}" stroke-width=".9" stroke-linecap="round" d="M0-2.5V0H1.9"/>`;
+const SHIELD = `<path d="M-4-10H4v4.4q-.6 3.8-4 5.6-3.4-1.8-4-5.6z" fill="var(--city)" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/><path d="M0-9l1 2.2 2.3.2-1.8 1.6.6 2.3L0-4l-2.1 1.3.6-2.3-1.8-1.6 2.3-.2z" fill="#f7cf55" stroke="${INK}" stroke-width=".5"/>`;
+const ENVELOPE = `<path d="M-5.6-8.4H5.6V-1H-5.6z" fill="#fffdf4" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><path fill="none" stroke="${INK}" stroke-width=".9" stroke-linejoin="round" d="M-5.6-8.4L0-4l5.6-4.4"/>`;
+const REEL = `<circle cy="-5" r="5" fill="#59606a" stroke="${INK}" stroke-width="1.2"/><path stroke="#f3eee3" stroke-width="2.2" stroke-linecap="round" d="M0-7.6h.01M0-2.4h.01M-2.6-5h.01M2.6-5h.01"/>`;
+
+// The fire station: a wide engine door with the red engine in it, and a tall hose tower with a bell at a back corner.
+function isoFire(face) {
+  const look = LOOKS.fire;
+  const lay = layout(face);
+  const side = turnedLayout(lay);
+  const { hidden, at, front } = lay;
+  const box = [-10.4, -6.4, 4.4, 7.4];
+  const [x0, y0, x1, y1] = box;
+  const tw = [5.4, -9.4, 10.6, -4.2];
+  const H = 9.4;
+  const walls = wallsIso(lay, box, 0, H, look.wall);
+  const roof = pitchIso(side, [y0, x0, y1, x1], H, 4.4, look.wall, look.roof);
+  let house = footIso(...footprint(at, ...box)) + hull(walls.d + roof.d) + walls.art + windowsIso(side, x1, [[-2.6, 3, 2.6, 3, false], [3.4, 3, 2.6, 3, true]]);
+  if (hidden) house += windowsIso(lay, y1, [[x0 + 3.4, 3, 2.8, 3.2, true], [x1 - 3.4, 3, 2.8, 3.2, false]]);
+  else {
+    house += skin(rectOn(lay, y1, x0 + 1.6, x1 - 1.6, 0, 7.4), front(look.trim), 0.6) + skin(rectOn(lay, y1, x0 + 2.8, x1 - 2.8, 1, 5.4), front('#d8432f'), 0.6)
+      + flat3(rectOn(lay, y1, x1 - 6, x1 - 3.8, 2.8, 4.6), '#bfe0ee') + dots3([at(x0 + 4.6, y1, 1), at(x1 - 4.6, y1, 1)], INK, 2.4);
+  }
+  house += roof.art;
+  const tower = wallsIso(lay, tw, 0, 18, look.wall);
+  const cap = pitchIso(side, [tw[1], tw[0], tw[3], tw[2]], 18, 3.6, look.wall, look.roof);
+  const tall = hull(tower.d + cap.d, 1.2) + tower.art + windowsIso(lay, tw[3], [[8, 13, 2.4, 3.4, true]]) + dots3([at(8, tw[3], 14)], '#f7cf55', 2.4) + cap.art + flagIso(at(8, -6.8, 21), 6);
+  const depth = (x, y) => { const [u, v] = at(x, y, 0); return u + v; };
+  const parts = depth(8, -6.8) < depth(-3, 0.5) ? tall + house : house + tall;
+  return castIso(...footprint(at, ...box), 9) + trackIso(lay, (x0 + x1) / 2, 3.4, y0, y1, '#d8d2c4') + parts;
+}
+
+// A round plank tank on four legs, with a pointed roof and a ladder on the side by the road.
+function isoWaterTower(face) {
+  const { wall, roof, base } = LOOKS.watertower;
+  const lay = layout(face);
+  const { hidden, at } = lay;
+  const ring = (r, z) => Array.from({ length: 8 }, (_, i) => [r * Math.cos((i + 0.5) * Math.PI / 4), r * Math.sin((i + 0.5) * Math.PI / 4), z]);
+  const sides = (r, z0, z1) => {
+    const [a, b] = [ring(r, z0), ring(r, z1)];
+    return a.map((q, i) => [q, a[(i + 1) % 8], b[(i + 1) % 8], b[i]]).filter(([q, n]) => q[0] + n[0] + q[1] + n[1] > 0.1);
+  };
+  const facets = sides(6.8, 11, 20);
+  const right = (q) => q[0][0] + q[1][0] > q[0][1] + q[1][1];
+  const d = (list) => list.map(loop3).join('');
+  const legs = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => [[sx * 6, sy * 6, 0], [sx * 4.6, sy * 4.6, 11.4]]);
+  const braces = [[[-5.8, 5.8, 2], [5, 5, 10]], [[5.8, 5.8, 2], [-5, 5, 10]], [[5.8, -5.8, 2], [5, 5, 10]], [[5.8, 5.8, 2], [5, -5, 10]]];
+  const rails = [-1.8, 1.8].map((u) => [at(u, 8.2, 0), at(u, 7.2, 20)]);
+  const rungs = Array.from({ length: 7 }, (_, i) => { const z = 2 + i * 2.7; return [at(-1.8, 8.2 - z / 20, z), at(1.8, 8.2 - z / 20, z)]; });
+  const ladder = lines3([...rails, ...rungs], INK, 0.9);
+  const eaves = ring(7.8, 19.8);
+  const cone = eaves.map((q, i) => [q, eaves[(i + 1) % 8], [0, 0, 26]]).sort((p, q) => p[0][0] + p[1][0] + p[0][1] + p[1][1] - (q[0][0] + q[1][0] + q[0][1] + q[1][1]));
+  const hoop = (z) => facets.map(([q, n]) => [[q[0], q[1], z], [n[0], n[1], z]]);
+  return castIso(-6.4, -6.4, 6.4, 6.4, 13) + trackIso(lay, 0, 2.2, -6, 6) + footIso(-6, -6, 6, 6) + (hidden ? ladder : '')
+    + lines3(legs, INK, 2.6) + lines3(legs, base, 1.3) + lines3(braces, base, 0.9)
+    + hull(d(facets)) + flat3(d(facets.filter((q) => !right(q))), wall) + flat3(d(facets.filter(right)), dim(wall, 0.8))
+    + lines3(facets.map(([q, , , t]) => [q, t]), 'rgba(60,35,20,.35)', 0.6) + lines3(hoop(18), '#5d6470', 1.2) + lines3(hoop(13.4), TEAM, 1.8)
+    + hull(d(cone), 1.2) + cone.map((f, i) => skin(loop3(f), dim(roof, f[0][0] + f[1][0] > f[0][1] + f[1][1] ? 0.85 : i % 2 ? 1 : 1.08), 0.4)).join('')
+    + dots3([[0, 0, 26.4]], '#f7cf55', 1.8) + (hidden ? '' : ladder);
+}
+
+// A boathouse with a plank deck and a rowing boat on water that is open to the river. river is the side of the tile it is on.
+function isoDock(face, river) {
+  const look = LOOKS.dock;
+  const alongLeft = river === 'side' || river === 'left';
+  const lay = layout(alongLeft ? 'front' : 'side');
+  const { at } = lay;
+  const near = river === 'side' || river === 'front';
+  const body = near ? [-10.6, -6.2, -0.6, 5.2] : [0.6, -6.2, 10.6, 5.2];
+  const [x0, y0, x1, y1] = body;
+  const side = turnedLayout(lay);
+  const across = alongLeft === (face === 'side' || face === 'left');
+  const behind = face === 'up' || face === 'left';
+  const doorWall = across && behind !== near ? 'front' : `${across ? 'x' : ''}${behind ? 'back' : 'front'}`;
+  const doorX = (x0 + x1) / 2;
+
+  let a = castIso(...footprint(at, ...body), 8);
+  if (doorWall === 'xfront' || doorWall === 'xback') a += trackIso({ hidden: doorWall === 'xback', at: side.at }, 1, 1.5, x0, x1);
+  else a += trackIso({ hidden: doorWall === 'back', at }, doorX, 1.5, y0, y1);
+  const [w0, w1] = near ? [1.6, ISO_EDGE] : [-ISO_EDGE, -1.6];
+  const pool = (m) => (near ? [at(w1, -10 + m), at(w0 + m, -10 + m), at(w0 + m, 10 - m), at(w1, 10 - m)] : [at(w0, -10 + m), at(w1 - m, -10 + m), at(w1 - m, 10 - m), at(w0, 10 - m)]);
+  a += line3(pool(-0.6), '#b8ac95', 2.6) + flat3(loop3(pool(0)), 'var(--river-edge, #569ab8)') + flat3(loop3(pool(1)), 'var(--river-fill, #70b2ce)');
+
+  const s = near ? 1 : -1;
+  const planks = [at(s * -0.6, 0.4, 1.4), at(s * 9.6, 0.4, 1.4), at(s * 9.6, 5.4, 1.4), at(s * -0.6, 5.4, 1.4)];
+  const posts = [3.4, 9.2].flatMap((u) => [0.8, 5].map((v) => [at(s * u, v, -0.4), at(s * u, v, 1.4)]));
+  const hulls = loop3([at(s * 2.4, -4.6, 2), at(s * 5, -6.4, 2), at(s * 9.4, -6, 2), at(s * 10.8, -4.4, 2), at(s * 9.4, -2.4, 2), at(s * 5, -2.2, 2)]);
+  const inside = loop3([at(s * 4, -4.4, 2), at(s * 5.4, -5.4, 2), at(s * 8.8, -5.2, 2), at(s * 9.4, -4.3, 2), at(s * 8.6, -3.4, 2), at(s * 5.4, -3.2, 2)]);
+  const deck = lines3(posts, INK, 1.8) + hull(loop3(planks), 1.2) + flat3(loop3(planks), look.wood) + lines3([2, 4.6, 7.2].map((u) => [at(s * u, 0.4, 1.4), at(s * u, 5.4, 1.4)]), 'rgba(50,30,20,.45)', 0.6)
+    + hull(hulls, 1.6) + flat3(hulls, TEAM) + flat3(inside, '#e6cf9a') + lines3([[at(s * 7, -5.3, 2.2), at(s * 7, -3.3, 2.2)]], '#7a5030', 1) + lines3([[at(s * 9, 4.8, 1.4), at(s * 9, 4.8, 5)]], INK, 2);
+
+  const walls = wallsIso(lay, body, 0, 7, look.wall);
+  const roof = pitchIso(side, [y0, x0, y1, x1], 7, 4.6, look.wall, look.roof);
+  let b = footIso(...footprint(at, ...body)) + hull(walls.d + roof.d) + walls.art;
+  const wins = [[doorWall === 'front' ? x0 + 1.9 : doorX, 2.6, 2.2, 2.8, true]];
+  b += windowsIso(lay, y1, wins);
+  if (!near) b += windowsIso(side, x1, [[-3, 2.6, 2.4, 2.8, false]]);
+  if (doorWall === 'front') b += doorIso(lay, y1, doorX + 1.2, 1.5, 5.4);
+  if (doorWall === 'xfront') b += doorIso(side, x1, 1, 1.5, 5.4);
+  b += roof.art + flagIso(at(doorX, -0.5, 11), 7);
+  return near ? a + b + deck : a + deck + b;
+}
+
+// A long low station with a clock on the ridge, a platform under a canopy by the road, and rails along it.
+function isoStation(face) {
+  const look = LOOKS.station;
+  const lay = layout(face);
+  const side = turnedLayout(lay);
+  const { hidden, at, front } = lay;
+  const box = [-9.6, -8.4, 9.6, -0.4];
+  const [x0, y0, x1, y1] = box;
+  const H = 8;
+  const walls = wallsIso(lay, box, 0, H, look.wall);
+  const roof = pitchIso(side, [y0, x0, y1, x1], H, 4.6, look.wall, look.roof);
+  let house = footIso(...footprint(at, ...box)) + hull(walls.d + roof.d) + walls.art + windowsIso(lay, y1, [[-6, 2.4, 2.6, 3, true], [6, 2.4, 2.6, 3, false]])
+    + windowsIso(side, x1, [[(y0 + y1) / 2, 2.4, 2.6, 3, false]]);
+  if (!hidden) house += doorIso(lay, y1, 0, 1.8, 5.8);
+  house += roof.art + signIso(lay, 0, (y0 + y1) / 2, H + 7.8, CLOCK) + flagIso(at(x0 + 0.8, (y0 + y1) / 2, H + 4.6), 7);
+  const c = canopyIso(lay, y1, x0, x1, 7.6, 6, 4.8, 9, TEAM);
+  const slab = skin(rectOn(lay, 5.8, x0 - 0.4, x1 + 0.4, 0, 1) + loop3([at(x0 - 0.4, y1, 1), at(x1 + 0.4, y1, 1), at(x1 + 0.4, 5.8, 1), at(x0 - 0.4, 5.8, 1)]), front('#e4dccb'), 0.5);
+  const poles = [x0 + 0.6, x1 - 0.6].map((u) => [at(u, 4.2, 1), at(u, 4.2, 6.2)]);
+  const platform = slab + lines3(poles, INK, 1.4) + hull(c.d, 1.2) + flat3(c.cream, front('#fffaf0')) + c.art;
+  const rails = railsIso(side, 9, -ISO_EDGE, ISO_EDGE);
+  return castIso(...footprint(at, ...box), 8) + (hidden ? rails + platform + house : house + platform + rails);
+}
+
 const ISO_CUSTOM = {
+  fire: isoFire,
+  watertower: isoWaterTower,
+  station: isoStation,
+  dock: (face, river) => isoDock(face, river),
   bandstand: isoBandstand, lumbermill: isoLumberMill,
   market: isoMarket,
   farm: isoFarm, greenhouse: isoGreenhouse, mine: isoMine, deepmine: isoDeepMine, windmill: isoWindmill, megaturbine: isoMegaTurbine,

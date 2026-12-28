@@ -26,6 +26,10 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - Four more buildings: a **Duplex** (level 2, $90, 4 months) has room for 6. A **Cafe** (level 1, $80, 3 months) has 2 jobs at $6 a year and adds
   1 person to each home it touches. A **Bandstand** (level 2, $60, 2 months) adds 1 person to homes up to 3 tiles away. A **Lumber Mill**
   (level 2, $80, 4 months) has 4 jobs at $6 a year and needs at least 4 trees within 2 tiles when it is placed.
+- Town services, under Civic: a **Fire Station** (level 2), **Post Office** (level 2), **Police Station** (level 3) and **Water Tower** (level 3). Each
+  kind near a home adds 1 person, up to 2 together, and a second one of the same kind adds nothing. The first three reach 2 tiles, the tower 3.
+- Also new: a **Bakery** (Town, level 2) shares the cafe's help to the homes it touches. A **Movie Theater** (Fun, level 3) shares the bandstand's.
+  A **River Dock** (Fun, level 3) goes beside the river and gives jobs. A **Train Station** (Fun, level 4) gives the most jobs, one for each city.
 - The Town Hall (Civic, level 3, $280) takes 8 months, has 4 jobs at $6 a year and gives nearby homes 1 more person. One for each city.
 - The Mayor's face sits beside the advice. After each turn a small **Mayor's Report** shows money earned, the change in people, the next goal and a few words from a townsperson. The clock waits while you read it, any tap puts it away, and **Report** under Menu turns it off.
 - A Mayor in a top hat walks each town, visits newly finished buildings and waves on a new level and at the end of a year.
@@ -33,7 +37,8 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - A 1 player town can be named on the start screen (optional, up to 24 characters). Tap the name in the top bar to change it.
 - Each building button shows how many you have built. **Map**, `2.5D`, `Day`, `SFX`, **Report**, **Finish game** and **New game** are under **Menu**.
 - Cities have levels. A city grows from level 1 to 4 as more people live in it (12, 30, and 60 people), and each level unlocks
-  buildings: schools, windmills, mines, water wheels, duplexes, bandstands, and lumber mills at level 2; factories, apartments, and Level Up at level 3; banks at level 4.
+  buildings: schools, windmills, mines, water wheels, duplexes, bandstands, lumber mills, bakeries, fire stations and post offices at level 2; factories, apartments, Level Up, police stations,
+  water towers, movie theaters and river docks at level 3; banks and train stations at level 4.
   Locked buttons stay readable and say what they need.
 - Tap the level on your city card to see what each level opens and how to level up a building.
 - Level up your finished windmills, water wheels, mines, farms, shops, and parks for $100 and one build each. The old building keeps
@@ -92,7 +97,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - When a timed game ends, **Keep playing** carries on with the same city. The stars or the winner stay.
 - The city is saved on this device at the end of every turn and when you leave the page. **Continue** on the start screen opens it again, and a new game asks before replacing it.
 
-Keys: arrows move around the map, Enter builds, `Z` (or `Ctrl+Z`) undoes, and `1` to `5` (`6` on the Work tab) pick a tool in the open tab, `U` picks Level Up, and `Backspace` picks Clear. Use the **Town / Work / Civic** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
+Keys: arrows move around the map, Enter builds, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up, and `Backspace` picks Clear. Use the **Town / Work / Civic / Fun** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
 
 ## Work on it
 

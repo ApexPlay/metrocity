@@ -1,7 +1,7 @@
 // What the Mayor and the townspeople say. Everything here is worked out from the real state of the game: no text
 // promises an effect the rules do not have. No browser needed, so all of it is tested.
 import {
-  BUILDINGS, CITY_LEVELS, CIVIC, COLS, ENDLESS_GOALS, STAR_GOALS, cityLevel, demand, isHome, isPark, kindOf, reach,
+  BUILDINGS, CITY_LEVELS, CIVIC, COLS, ENDLESS_GOALS, SERVICES, STAR_GOALS, cityLevel, demand, isHome, isPark, kindOf, reach,
   residents, stats, whenFinished, wither, working,
 } from './game.js';
 import { MAX_WALKS, commutesCached, route } from './streets.js';
@@ -85,6 +85,14 @@ export function quoteFor(state, player, pick = state.year) {
   if (has('clinic')) lines.push('Good to have a clinic in town.');
   if (has('school')) lines.push('The children love their school.');
   if (has('townhall')) lines.push('I set my watch by the Town Hall clock.');
+  if (has('bakery')) lines.push('The bakery smells wonderful in the morning.');
+  if (has('fire')) lines.push('I waved at the fire engine today!');
+  if (has('police')) lines.push('A police officer helped me find my hat.');
+  if (has('post')) lines.push('I got a letter from my cousin!');
+  if (has('watertower')) lines.push('You can see our water tower from far away.');
+  if (has('cinema')) lines.push('The film about the puppy was so good!');
+  if (has('dock')) lines.push('I rowed all the way to the bend and back.');
+  if (has('station')) lines.push('I love waving at the trains.');
   if (!has('park')) lines.push('A park would be lovely.');
   if (!lines.length) lines.push('I like it here.');
   const h = hash(`${pick}:${player}`);
@@ -105,7 +113,7 @@ export function neighbourLine(state, index) {
   const kind = kindOf(type);
   const walks = commutesCached(state);
   if (isHome(tile)) {
-    const likes = ['park', ...CIVIC].filter((k) => near(state, index, k)).map(the);
+    const likes = ['park', ...CIVIC, ...SERVICES].filter((k) => near(state, index, k)).map(the);
     const parts = [];
     if (near(state, index, 'factory')) parts.push('Too close to a Factory');
     if (likes.length) parts.push(`Close to ${likes.slice(0, 2).join(' and ')}`);
@@ -114,7 +122,7 @@ export function neighbourLine(state, index) {
     if (walk) parts.push(walk);
     return parts.length ? `Residents say: ${parts.slice(0, 2).join(' · ')}.` : '';
   }
-  if (kind === 'park' || CIVIC.includes(kind)) {
+  if (kind === 'park' || CIVIC.includes(kind) || SERVICES.includes(kind)) {
     if (wither(state, index) === 1) return '';
     const homes = reach(kind, index).filter((n) => residents(state, n) > 0).length;
     return homes ? `${plural(homes, 'home')} close enough to enjoy it.` : 'No homes close enough to enjoy it yet.';
@@ -143,8 +151,8 @@ export function bubbleFor(state, player, person) {
   if (person.mayor) return null;
   const work = kindOf(state.tiles[person.work]?.type);
   if (person.at === 'sight') return kindOf(state.tiles[person.sight]?.type) === 'park' ? 'heart' : 'sparkle';
-  if (person.goal === 'home' && ['shop', 'bank'].includes(work)) return 'coin';
-  if (CIVIC.includes(work)) return 'sparkle';
+  if (person.goal === 'home' && ['shop', 'bank', 'bakery', 'cinema'].includes(work)) return 'coin';
+  if (CIVIC.includes(work) || SERVICES.includes(work)) return 'sparkle';
   const { people, jobs } = stats(state, player);
   return people > jobs + 4 ? 'briefcase' : null;
 }

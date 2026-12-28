@@ -36,18 +36,19 @@ const EXTRA_KEYS = { u: 'levelup', Backspace: 'clear' }; // Level Up and Clear a
 const TOOL_NAMES = { clear: 'Clear', levelup: 'Level Up' };
 const toolName = (id) => TOOL_NAMES[id] ?? BUILDINGS[id].name;
 // One word under each build card. A card without an entry uses its own name.
-const CARD_NAMES = { townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber' };
+const CARD_NAMES = { townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station' };
 const cardName = (id) => CARD_NAMES[id] ?? toolName(id);
 const TOOL_TABS = [
-  { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bank'] },
+  { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'] },
   { id: 'work', label: 'Work', tools: ['factory', 'farm', 'mine', 'windmill', 'waterwheel', 'lumbermill', 'levelup'] },
-  { id: 'civic', label: 'Civic', tools: ['park', 'school', 'library', 'clinic', 'townhall', 'bandstand', 'clear'] },
+  { id: 'civic', label: 'Civic', tools: ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower', 'clear'] },
+  { id: 'fun', label: 'Fun', tools: ['park', 'bandstand', 'cinema', 'dock', 'station'] },
   { id: 'upgrades', label: 'Upgrades', tools: [] }, // Shows the skill tree instead.
 ];
 // Upgraded buildings have no button of their own: the Level Up tool makes them.
 // The cards stand in the order of the tabs, so their numbers run from left to right.
 const TOOLS = TOOL_TABS.flatMap((t) => t.tools);
-// A tool's number is its place in its tab, so the dock shows 1-5 (or 1-6) and the keys match it.
+// A tool's number is its place in its tab, so the keys follow the cards in view, from 1 to at most 9.
 const toolNumber = (id) => {
   const tab = TOOL_TABS.find((t) => t.tools.includes(id));
   return tab ? tab.tools.indexOf(id) + 1 : '';
@@ -570,7 +571,7 @@ function showMenu() {
 }
 
 // What the info box says after switching tabs. It only talks about the cards in view.
-const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', upgrades: 'Pick an upgrade for your city.' };
+const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun and travel: parks, music, movies, boats and trains.', upgrades: 'Pick an upgrade for your city.' };
 function tabMessage(tab) {
   if (!state || state.over) return message;
   if (TAB_OF[tool] === tab) return helpFor(tool);
