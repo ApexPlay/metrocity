@@ -66,3 +66,16 @@
 .game[data-theme="night"] { --spot: rgb(255 226 150 / .2); --spot1: rgb(255 226 150 / .09); --spot2: rgb(255 226 150 / .028); }
 .game .map .tile.spot-far1 { --spot: var(--spot1); }
 .game .map .tile.spot-far2 { --spot: var(--spot2); }
+
+/* What the Bulldozer would clear: stripes and a dashed edge, so color is not the only clue. */
+.game .map .tile.doomed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: repeating-linear-gradient(45deg, rgb(70 45 20 / .55) 0 4px, rgb(255 214 90 / .55) 4px 8px);
+  outline: 2px dashed #5a3a14;
+  outline-offset: -2px;
+}
+.game[data-view="iso"] .map .tile.doomed::before { clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }

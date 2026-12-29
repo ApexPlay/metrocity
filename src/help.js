@@ -4,6 +4,7 @@ import {
   BUILDINGS, COLS, MOUNTAINS, NEXT_LEVEL, RIVER_COL, ROWS,
   act, harmsGreenery, homeSize, incomeBreakdown, isBuilt, isHome, jobsOf, kindOf, monthsOf, priceOf, whenFinished, working,
 } from './game.js';
+import { isWater } from './maps.js';
 import { demandMood } from './hud.js';
 
 const START_GAP = 4; // Tiles from the bridge to where a city with no buildings yet starts.
@@ -50,16 +51,27 @@ export function buildPreview(state, tool, index) {
   const clearing = tool === 'clear';
   const type = tool === 'levelup' ? NEXT_LEVEL[tile.type] : clearing ? tile.type : tool;
   const building = BUILDINGS[type];
-  const price = `$${priceOf(state, tool)}`;
+  const price = `$${priceOf(state, tool, index)}`;
   const wait = !clearing && building.months ? ` · ready in ${plural(monthsOf(state, type), 'month')}` : '';
   const title = `${clearing ? 'Clear the ' : ''}${building.name} · ${price}${wait}`;
-  if (type === 'road') return { title, lines: ['Lets you build beside it. Everyone can use it.', 'Does not use up a build.'] };
+  if (type === 'road') {
+    if (!clearing) return { title, lines: ['Lets you build beside it. Everyone can use it.', 'Does not use up a build.'] };
+    const name = isWater(state.map, index) ? 'bridge' : 'road';
+    return {
+      title: `Clear the ${name} · ${price}`,
+      lines: [`This ${name} will be gone${state.mode === 'duo' ? ' for both cities' : ''}. No money back.`, 'Does not use up a build.'],
+    };
+  }
 
   const before = whenFinished(state);
   const after = whenFinished(move.state);
   const was = incomeBreakdown(before, player);
   const will = incomeBreakdown(after, player);
   const lines = [];
+  if (clearing) {
+    lines.push(`You lose this ${building.name}. No money back.`);
+    if (isHome(tile) && isBuilt(state, tile)) lines.push(`Home for ${plural(homeSize(state, index), 'person', 'people')} is lost`);
+  }
   if (!clearing && building.people) lines.push(`Room for ${plural(homeSize(after, index), 'person', 'people')}`);
   if (tool === 'levelup') {
     const more = will.jobs - was.jobs;
@@ -89,7 +101,7 @@ export function buildPreview(state, tool, index) {
 
 // How many of each building this city has: `built` ones at work and `coming` ones still going up.
 // A levelled-up building counts as the kind it was, and once more under `levelup`.
-// Roads are shared and stay for good, so `road` is how many were added to the first `startRoads`.
+// Roads are shared, so `road` is how many there are beyond the number of the first `startRoads`.
 export function buildingCounts(state, player, startRoads = COLS) {
   const counts = { road: { built: -startRoads, coming: 0 } };
   const of = (id) => (counts[id] ??= { built: 0, coming: 0 });
