@@ -2060,6 +2060,7 @@ if ('ResizeObserver' in window) {
     $('news').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
     $('demand-pill').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
     $('pick-bar').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
+    $('report').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
   });
   [bar, panel, $('players')].forEach((element) => measure.observe(element, { box: 'border-box' }));
 }
