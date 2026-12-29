@@ -109,6 +109,7 @@ export function findRoutes(isRoad, cols, rows) {
 export function timeRoute(points, top) {
   let at = 0;
   let length = 0;
+  const dists = [];
   const times = points.map((p, i) => {
     if (i) {
       const far = Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y);
@@ -116,24 +117,99 @@ export function timeRoute(points, top) {
       length += far;
       at += far / (p.bend ? Math.min(speed, p.bend === 'u' ? U_TURN_SPEED : TURN_SPEED) : speed);
     }
+    dists.push(length);
     return at;
   });
-  return { points, times, seconds: at, length };
+  return { points, times, dists, seconds: at, length };
 }
 
-// Where a car is this many seconds into its route.
-export function poseAt({ points, times, seconds }, time) {
-  const t = ((time % seconds) + seconds) % seconds;
+// The stretch of `stops` (times or distances, going up) that `value` falls in, and how far through it.
+function stretch(stops, value) {
+  const end = stops[stops.length - 1];
+  const at = ((value % end) + end) % end;
   let lo = 0;
-  let hi = times.length - 1;
+  let hi = stops.length - 1;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
-    if (times[mid] <= t) lo = mid;
+    if (stops[mid] <= at) lo = mid;
     else hi = mid;
   }
-  const part = (t - times[lo]) / (times[hi] - times[lo] || 1);
-  const between = (key) => points[lo][key] + (points[hi][key] - points[lo][key]) * part;
-  return { x: between('x'), y: between('y'), h: between('h') };
+  return [lo, hi, (at - stops[lo]) / (stops[hi] - stops[lo] || 1)];
+}
+const between = (list, [lo, hi, part]) => list[lo] + (list[hi] - list[lo]) * part;
+
+// Where a car is this many seconds into its route.
+export function poseAt({ points, times }, time) {
+  const [lo, hi, part] = stretch(times, time);
+  const mix = (key) => points[lo][key] + (points[hi][key] - points[lo][key]) * part;
+  return { x: mix('x'), y: mix('y'), h: mix('h') };
+}
+
+// Crossroads and T-junctions: road tiles with three or more ways out. Only one car at a time gets to be in each.
+export function findJunctions(isRoad, cols, rows) {
+  const road = (col, row) => col >= 0 && row >= 0 && col < cols && row < rows && isRoad(col, row);
+  const junctions = new Set();
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      if (road(col, row) && STEPS.filter(([x, y]) => road(col + x, row + y)).length > 2) junctions.add(`${col},${row}`);
+    }
+  }
+  return junctions;
+}
+
+const LOOK = 0.2; // Tiles of road a car claims in front of its bumper.
+const GAP = 0.12; // Tiles kept between a car and the one in front.
+export const PATIENCE = 8; // Seconds a car waits at most, so that cars can never be stuck for good.
+
+// Says which cars may drive on and which wait, setting `go` on each. A car is { id, route, time, half } (`half` its
+// length from the middle, in tiles) and keeps `waited` and `holds` from the last call. `ahead` is how many seconds
+// of driving to check, `passed` how many went by since the last call.
+export function giveWay(routes, cars, junctions, ahead, passed) {
+  const dist = (car, time) => between(routes[car.route].dists, stretch(routes[car.route].times, time));
+  // The junctions under a car, and just in front of it.
+  const covered = (car, time) => {
+    const { points, dists } = routes[car.route];
+    const at = dist(car, time);
+    const tiles = new Set();
+    for (let d = at - car.half; ; d += 0.1) {
+      const spot = stretch(dists, Math.min(d, at + car.half + LOOK));
+      const [lo, hi, part] = spot;
+      const tile = `${Math.floor(points[lo].x + (points[hi].x - points[lo].x) * part)},${Math.floor(points[lo].y + (points[hi].y - points[lo].y) * part)}`;
+      if (junctions.has(tile)) tiles.add(tile);
+      if (d >= at + car.half + LOOK) return tiles;
+    }
+  };
+  const holders = new Map();
+  const claim = (car, tile) => {
+    car.holds.add(tile);
+    if (!holders.has(tile)) holders.set(tile, new Set());
+    holders.get(tile).add(car);
+  };
+  const moves = cars.map((car) => {
+    const next = covered(car, car.time + ahead);
+    const now = covered(car, car.time);
+    const before = car.holds ?? new Set();
+    car.holds = new Set();
+    for (const tile of now) claim(car, tile);
+    for (const tile of before) if (next.has(tile)) claim(car, tile);
+    return { car, next, at: dist(car, car.time) };
+  });
+  // Whoever has waited longest goes first.
+  moves.sort((a, b) => (b.car.waited ?? 0) - (a.car.waited ?? 0) || a.car.id - b.car.id);
+  for (const { car, next, at } of moves) {
+    const { length } = routes[car.route];
+    const taken = [...next].some((tile) => !car.holds.has(tile) && holders.get(tile)?.size);
+    // Two cars share a lane only when they are on the same route.
+    const queued = moves.some((other) => {
+      if (other.car === car || other.car.route !== car.route) return false;
+      const gap = (((other.at - at) % length) + length) % length;
+      return gap < car.half + other.car.half + GAP && (gap > 1e-6 || other.car.id < car.id);
+    });
+    const blocked = taken || queued;
+    car.go = !blocked || car.waited >= PATIENCE;
+    car.waited = !blocked ? 0 : (car.waited ?? 0) + (car.go ? 0 : passed);
+    if (car.go) for (const tile of next) claim(car, tile);
+  }
 }
 
 // The route and time that are where `pose` is, facing the same way, or null when that road is gone.

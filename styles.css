@@ -2623,9 +2623,10 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
   .report:not([hidden]) ~ .news { visibility: hidden; }
 }
 
-/* Keeping the map quick. Tiles out of view (see cull in main.js) are taken out of the picture altogether, except
-   the one the keyboard is on. */
-.map .tile[data-off]:not([tabindex="0"]) { display: none; }
+/* Keeping the map quick. Tiles out of view (see cull in main.js) are not drawn, except the one the keyboard is on.
+   In 2.5D they are taken out altogether. The Flat map is a grid, where each tile has to keep its place. */
+.map .tile[data-off]:not([tabindex="0"]) { visibility: hidden; }
+.game[data-view="iso"] .map .tile[data-off]:not([tabindex="0"]) { display: none; }
 /* Hundreds of swaying layers cost far more than a 1 degree lean shows. */
 .map .tile .plants.sway { animation: none; }
 /* The cars' tiny bounce and the pictures on the buttons would keep the page busy for something hardly seen. */

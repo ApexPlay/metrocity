@@ -21,7 +21,7 @@ import { bubbleFor, demandFact, mayorMood, mayorPicture, neighbourLine, nextGoal
 import { createSmoke } from './motion.js';
 import { SPEEDS, SPEED_KEY, parseSpeed } from './speed.js';
 import { rotateCell, rotateLinks, rotatePoint, unrotateCell, unrotateDir, unrotatePoint } from './rotate.js';
-import { findRoutes, placeOnRoutes, poseAt, timeRoute } from './traffic.js';
+import { findJunctions, findRoutes, giveWay, placeOnRoutes, poseAt, timeRoute } from './traffic.js';
 import { isMuted, playBuild, playTurn, playUndo, playWin, setMuted, setWind } from './sound.js';
 import { breezeHtml, breezeOn, windGain } from './breeze.js';
 
@@ -1358,11 +1358,47 @@ const isoDepth = (depth) => Math.round(depth + 1.5);
 // Tiles a second at most, and tiles of route for each car, in each view.
 const CAR_PACE = { iso: { top: 3, spacing: 32 }, flat: { top: 1.1, spacing: 11 } };
 let routes = []; // The loops the cars drive, see traffic.js.
+let junctions = new Set();
 let nextCar = 0;
+const CAR_HALF = 0.19; // Half the length of a car and of a semi-truck, in tiles.
+const SEMI_HALF = 0.35;
+const TICK = 100; // Milliseconds between looks at who has to wait.
 
 const now = () => document.timeline.currentTime ?? 0;
+// How far a car is into its route, in seconds. A waiting car stays where it stopped.
+const carTime = (car) => car.stopped ?? (now() - car.start) / 1000;
 // Where a car is this many seconds from now.
-const carPose = (car, later = 0) => poseAt(routes[car.route], (now() - car.start) / 1000 + later);
+const carPose = (car, later = 0) => poseAt(routes[car.route], carTime(car) + later);
+
+// Runs or holds a car's animation. Cars that wait, or are out of view, are paused.
+function runCar(car) {
+  if (car.stopped !== null) {
+    car.drive.pause();
+    car.drive.currentTime = car.stopped * 1000;
+  } else if (car.element.hasAttribute('data-off')) {
+    car.drive.pause();
+  } else {
+    // Setting the start time again picks up where the car would be by now, so cars keep their spacing.
+    car.drive.startTime = car.start;
+  }
+}
+
+// Stops cars before a junction that is taken, or behind a car that waits, and starts them again.
+let lookedAt = 0;
+function steerCars() {
+  if (document.hidden || !traffic.length) return;
+  const passed = Math.min(0.5, (now() - lookedAt) / 1000);
+  lookedAt = now();
+  for (const car of traffic) car.time = carTime(car);
+  giveWay(routes, traffic, junctions, (TICK * 2) / 1000, passed);
+  for (const car of traffic) {
+    if (car.go === (car.stopped === null)) continue;
+    if (car.go) car.start = now() - car.stopped * 1000;
+    car.stopped = car.go ? null : car.time;
+    runCar(car);
+  }
+}
+setInterval(steerCars, TICK);
 
 // The drive animation of one car: along its route and facing the way it goes on screen.
 function driveFrames({ points, times, seconds }) {
@@ -1393,7 +1429,9 @@ function renderCars() {
   // Cars already out stay where they are, as long as their road is still there.
   const old = traffic.map((car) => ({ ...carPose(car), car }));
   const { top, spacing } = CAR_PACE[view === 'iso' ? 'iso' : 'flat'];
-  routes = findRoutes((col, row) => isRoad(row * COLS + col), COLS, ROWS).map((points) => timeRoute(points, top));
+  const roadAt = (col, row) => isRoad(row * COLS + col);
+  routes = findRoutes(roadAt, COLS, ROWS).map((points) => timeRoute(points, top));
+  junctions = findJunctions(roadAt, COLS, ROWS);
   const layer = $('cars');
   layer.textContent = '';
   traffic = placeOnRoutes(routes, old, spacing).map(({ route, time, car }) => {
@@ -1407,8 +1445,10 @@ function renderCars() {
     const drive = element.animate(driveFrames(routes[route]), { duration: routes[route].seconds * 1000, iterations: Infinity });
     const start = now() - time * 1000;
     drive.startTime = start;
-    return { id, color, semi, route, start, element, drive };
+    const half = semi ? SEMI_HALF : CAR_HALF;
+    return { id, color, semi, half, route, start, stopped: null, waited: car?.waited, element, drive };
   });
+  steerCars();
   placeCars();
 }
 
@@ -1423,9 +1463,7 @@ function placeCars() {
     const off = fx < sight.left || fx > sight.right || fy < sight.top || fy > sight.bottom;
     if (off !== car.element.hasAttribute('data-off')) {
       car.element.toggleAttribute('data-off', off);
-      // Setting the start time again picks up where the car would be by now, so cars keep their spacing.
-      if (off) car.drive.pause();
-      else car.drive.startTime = car.start;
+      runCar(car);
     }
     const depth = String(isoDepth(depthOf(x, y)));
     if (car.element.style.zIndex !== depth) car.element.style.zIndex = depth;
