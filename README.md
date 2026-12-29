@@ -94,7 +94,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   Clear the factory in time and they recover.
 - Parks next to a factory wither the same way. They stay on the map, but after a year they no longer add people to homes.
   They grow back when there is no factory next to them anymore.
-- Cars drive on the roads, and now and then a semi-truck. They are just for show.
+- Cars drive on the roads, and now and then a semi-truck. They turn at corners, turn around at dead ends, take turns at crossroads and go slower on short roads. They are just for show.
 - People walk from home to work and back. After work, some stop to admire a park, windmill, or water wheel near their
   way home. They wait for cars before they cross. This is just for show too.
 - Pick the length on the start screen: **20 years** or **Keep going**, which has no last year. The choice is remembered on this device.
