@@ -1,6 +1,6 @@
 // Play help: where a game's view starts, what a spot would give, and demand in plain words.
 // Pure functions. Every number comes from the rules in game.js.
-import {
+import { levelOf,
   BUILDINGS, COLS, MOUNTAINS, NEXT_LEVEL, RIVER_COL, ROWS,
   act, harmsGreenery, homeSize, incomeBreakdown, isBuilt, isHome, jobsOf, kindOf, monthsOf, priceOf, whenFinished, working,
 } from './game.js';
@@ -91,6 +91,9 @@ export function buildPreview(state, tool, index) {
   if (tool === 'levelup') {
     const more = will.jobs - was.jobs;
     if (more) lines.push(`${signed(more)} ${Math.abs(more) === 1 ? 'job' : 'jobs'}`);
+    const old = BUILDINGS[tile.type].pay;
+    if (building.pay && old && building.pay !== old) lines.push(`Each job pays $${building.pay}, now $${old}`);
+    lines.push(`Becomes level ${levelOf(type)} of 4`);
   } else if (!clearing && building.jobs) {
     const jobs = jobsOf(state, type, player);
     const filled = will.workers - was.workers;

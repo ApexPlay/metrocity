@@ -1,4 +1,4 @@
-import { COLS, ROWS } from './game.js';
+import { levelOf, COLS, ROWS } from './game.js';
 import { roadSide, rotateDir } from './rotate.js';
 
 // Tile pictures, drawn on a 40 by 40 grid. "var(--city)" is the owner's color.
@@ -714,6 +714,107 @@ function station() {
     ${rc(2, 32, 36, 1.6, '#ded2b4', 0.8)}<path stroke="#7a5536" stroke-width="1.2" d="M5 34.6v3.2M10 34.6v3.2M15 34.6v3.2M20 34.6v3.2M25 34.6v3.2M30 34.6v3.2M35 34.6v3.2"/><path stroke="#4a4743" stroke-width=".9" d="M2 35.4h36M2 37h36"/>`;
 }
 
+// ---- Levels 3 and 4. Each keeps the level 2 look and adds parts; the plaque counts the level. ----
+
+// A small plaque with one notch for each level, so the level never rests on colour.
+const notches = (type, x, y) => {
+  const n = levelOf(type);
+  if (n < 2) return '';
+  return `<g class="notches"><rect x="${x}" y="${y}" width="${n * 2.4 + 1.8}" height="5.4" rx="1.2" fill="#fffaf0" stroke="${INK}" stroke-width="1"/><path stroke="${INK}" stroke-width="1.2" d="${Array.from({ length: n }, (_, i) => `M${r1(x + 2.1 + i * 2.4)} ${y + 1.2}v3`).join('')}"/></g>`;
+};
+
+const roundTree = (x, y) => `<path stroke="#7a5436" stroke-width="1.4" d="M${x} ${y}v-3"/><circle cx="${x}" cy="${y - 4.6}" r="2.8" fill="var(--leaf-mid, #539547)" stroke="${INK}" stroke-width="1"/>`;
+
+// A mine's winding tower: two legs, braces, a wheel and a cap, standing on `foot`.
+const headframe = (x, foot, top) => `<path fill="none" stroke="#4d5560" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M${x - 5.6} ${foot}L${x - 2} ${top + 4}h4L${x + 5.6} ${foot}M${x - 4} ${foot - 7}h8M${x - 3} ${top + 11}h6"/>
+  <circle cx="${x}" cy="${top + 6}" r="3.4" fill="#f7cf55" stroke="${INK}" stroke-width="1.2"/><path stroke="#8a6a1c" stroke-width=".7" d="M${x} ${top + 3}v6M${x - 3} ${top + 6}h6"/>
+  ${poly([[x - 3.8, top + 3], [x + 3.8, top + 3], [x, top - 1]], 'var(--city)', 1.2)}`;
+
+// Ore cart on a high track, for the Grand Mine.
+const highTrack = (x, y) => `<path stroke="${INK}" stroke-width="1.6" d="M${x} ${y}h15M${x + 2} ${y}v12M${x + 13} ${y}v12"/>
+  ${poly([[x + 4, y - 5], [x + 12, y - 5], [x + 11, y - 1.4], [x + 5, y - 1.4]], 'var(--city)', 1.1)}<path fill="#3b3631" stroke="${INK}" stroke-width=".8" d="M${x + 4.6} ${y - 5}l2-2 2 .6 2-1 1.6 2.4z"/>`;
+
+function arcade() {
+  const glass = 'M3 19C3 2 33 2 33 19z';
+  return `${groundShadow(4, 36, 34)}
+    ${blk({ x: 3, w: 30, top: 19, bot: 34, look: LOOKS.market })}
+    <path fill="#c4e6ee" stroke="${INK}" stroke-width="1.5" d="${glass}"/><path fill="none" stroke="#fff" stroke-width="1" d="M10 8.6V19M18 6.4V19M26 8.6V19M4.6 13.6H31.4"/>
+    <g transform="translate(18 6.6) scale(.8)">${BASKET}</g>
+    ${door(8, 23.4, 6, 10.6, TEAM)}${door(22, 23.4, 6, 10.6, TEAM)}
+    ${awn(5, 17, 21, 2.6, 4, BUSY)}${awn(19, 31, 21, 2.6, 4, TEAM)}${win(15.6, 26, 4.4, 4.4, true)}`;
+}
+
+function bazaar() {
+  return `${groundShadow(4, 36, 35)}
+    ${blk({ x: 3, w: 30, top: 15, bot: 35, look: LOOKS.market })}
+    <path fill="#c4e6ee" stroke="${INK}" stroke-width="1.5" d="M8 15C6 0 30 0 28 15z"/><path fill="none" stroke="#fff" stroke-width="1" d="M13.6 5.6Q11 10 12.4 15M22.4 5.6Q25 10 23.6 15M18 4v11"/>
+    ${pennant(18, -2, 6)}
+    ${win(6, 17.6, 4.4, 4.4, true)}${win(13.4, 17.6, 4.4, 4.4)}${win(20.8, 17.6, 4.4, 4.4, true)}${win(27.4, 17.6, 4, 4.4)}
+    ${awn(3, 17, 24, 2.6, 5, BUSY)}${awn(19, 33, 24, 2.6, 5, TEAM)}
+    ${door(15, 27.6, 6, 7.4, TEAM)}<g transform="translate(8 32) scale(.7)">${BASKET}</g>`;
+}
+
+const orchard = () => `<g transform="translate(5 -1) scale(.82)">${greenhouse()}</g>
+  ${[5, 13, 21, 29].map((x) => roundTree(x + 3, 35)).join('')}${[5, 13, 21].map((x) => roundTree(x, 39)).join('')}`;
+
+function estate() {
+  return `${groundShadow(3, 37, 34)}
+    ${poly([[27, 34], [36, 34], [36, 12], [27, 12]], LOOKS.farm.silo, 1.5)}<path fill="var(--city)" stroke="${INK}" stroke-width="1.5" d="M26.2 12.6a5.3 6 0 0 1 10.6 0z"/>
+    <path fill="none" stroke="#8f8675" stroke-width=".7" d="M27 19h9M27 26h9"/>
+    ${blk({ x: 3, w: 23, top: 17, bot: 34, look: LOOKS.farm, roof: 'pitch', h: 9 })}
+    ${rc(12, 6.4, 5, 5, '#fff6e2', 1.1)}${poly([[11, 6.6], [18, 6.6], [14.5, 2.4]], 'var(--city)', 1.1)}
+    ${rc(8.4, 23, 12, 11, TEAM, 1.3)}<path fill="none" stroke="#f3ead2" stroke-width="1" d="M8.4 23l12 11M20.4 23l-12 11M14.4 23v11"/>
+    ${roundTree(4, 39)}${roundTree(23, 39)}${roundTree(33, 39)}`;
+}
+
+const twinmine = () => `${deepmine()}${headframe(10, 22, 3)}`;
+
+const grandmine = () => `${deepmine()}${headframe(24, 30, -4)}${highTrack(1, 17)}`;
+
+// A turbine of the flat map: a white tower with the turning blades on top.
+const flatTurbine = (x, y, size, foot) => `
+  ${poly([[x - 0.9 * size, foot], [x + 0.9 * size, foot], [x + 0.55 * size, y], [x - 0.55 * size, y]], '#f0f2f4', 1.2)}
+  <g transform="translate(${x} ${y}) scale(${size})">${rotor}<circle r="1.9" fill="var(--city)" stroke="${INK}" stroke-width=".9"/></g>`;
+
+const twinturbine = () => `${groundShadow(4, 36, 35)}${flatTurbine(11, 14, 0.9, 30)}${flatTurbine(29, 17, 0.8, 30)}
+  ${blk({ x: 3, w: 30, top: 27, bot: 35, look: LOOKS.megaturbine })}
+  ${win(6, 29.6, 3.4, 3.4)}${win(14, 29.6, 3.4, 3.4, true)}${win(22, 29.6, 3.4, 3.4)}${bolt(30, 31)}`;
+
+const windpark = () => `${groundShadow(4, 36, 36)}${flatTurbine(20, 10, 0.78, 30)}${flatTurbine(8, 19, 0.66, 35)}${flatTurbine(32, 19, 0.66, 35)}
+  ${blk({ x: 14, w: 12, top: 29, bot: 37, look: LOOKS.megaturbine, roof: 'pitch', h: 4 })}${door(18, 31.6, 4, 5.4, TEAM)}`;
+
+// A wheel turning about its own middle, at (x, y).
+const flatWheel = (x, y, r) => `<g transform="translate(${x} ${y})"><g class="rotor">
+  <path fill="#4f7f9c" stroke="${INK}" stroke-width=".7" d="${spinPath([0, 45, 90, 135, 180, 225, 270, 315], bar(-1.5, -r - 2, 3, 2.6))}"/>
+  <circle r="${r}" fill="none" stroke="${INK}" stroke-width="2.6"/><circle r="${r}" fill="none" stroke="#6f7f8c" stroke-width="1.4"/>
+  <path stroke="#8fa1ae" stroke-width="1.1" d="${[0, 45, 90, 135].map((t) => `M${spin(-r, 0, t)}L${spin(r, 0, t)}`).join('')}"/></g>
+  <circle r="1.9" fill="var(--city)" stroke="${INK}" stroke-width="1"/></g>`;
+
+const flatRiver = `<path fill="var(--river-edge, #59b2d4)" stroke="${INK}" stroke-width="1.2" d="M1 31.6h38V39H4a3 3 0 0 1-3-3z"/><path fill="var(--river-fill, #70c7e6)" d="M3 33.4h35v4.2H5a2 2 0 0 1-2-2z"/>`;
+
+const twinhydro = () => `${blk({ x: 2, w: 34, top: 9, bot: 32, look: LOOKS.hydroplant })}
+  ${[5, 12, 19, 26, 32].map((x, i) => win(x - 1, 11.4, 3.2, 3.2, i % 2 === 1)).join('')}
+  ${flatRiver}${flatWheel(11, 25, 6.6)}${flatWheel(28, 25, 6.6)}
+  <path fill="var(--river-fill, #70c7e6)" opacity=".85" d="M3 31.6q3-1.5 6 0t6 0t6 0t6 0t6 0t5 0v3H3z"/>`;
+
+function powerhouse() {
+  const arch = (x) => `<path fill="#bfe0ea" stroke="${INK}" stroke-width="1.1" d="M${x} 20v-8a3.4 3.4 0 0 1 6.8 0v8z"/><path stroke="${INK}" stroke-width=".6" d="M${x + 3.4} 9v11"/>`;
+  return `${blk({ x: 2, w: 32, top: 4, bot: 32, look: LOOKS.hydroplant })}
+    ${arch(4.4)}${arch(14.4)}${arch(24.4)}${bolt(8, 26)}${flatRiver}
+    <path fill="#fff" stroke="${INK}" stroke-width=".8" d="M13 23h13l2 12H11z"/><path stroke="#70c7e6" stroke-width="1.2" d="M16 24l-1 10M19.5 24v10M23 24l1 10"/>
+    ${flatWheel(33, 27, 5.6)}`;
+}
+
+// The parks: a wide round fountain, then a domed glass house among the trees.
+const gardenBase = () => `<rect x="2.2" y="2.2" width="35.6" height="35.6" rx="5.5" fill="var(--park-grass, #b3cf7f)" stroke="${INK}" stroke-width="1.15"/><g transform="scale(.4)">${grandGround()}</g>`;
+const gardenTrees = () => `${parkPine(7, 13, 0.6)}${parkPine(33, 13, 0.6)}${parkTree(7, 36, 0.55)}${parkTree(33, 36, 0.55)}`;
+const bigFountain = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="13" ry="7.4" fill="var(--pond-edge, #569ab8)" stroke="${INK}" stroke-width="1.3"/><ellipse cx="${x}" cy="${y + 0.4}" rx="11" ry="5.8" fill="var(--pond-fill, #8ad5ed)"/><g transform="translate(${x} ${y}) scale(1.35)">${fountain(0, 0)}</g>`;
+const glassHouse = (x, y) => `<g transform="translate(${x} ${y})"><path fill="#c4e6ee" stroke="${INK}" stroke-width="1.4" d="M-11 0V-6C-11-21 11-21 11-6V0z"/>
+  <path fill="var(--leaf-mid, #539547)" d="M-8 0c0-7 6-7 6-2 1-8 10-6 10 2z"/><path fill="none" stroke="#fff" stroke-width=".9" d="M-11-6H11M-6-15V0M0-17V0M6-15V0"/>
+  <path fill="var(--city)" stroke="${INK}" stroke-width="1" d="M-12-.6H12V2H-12z"/><path stroke="${INK}" stroke-width="1" d="M0-17.4v-3"/><circle cy="-21.4" r="1.7" fill="var(--city)" stroke="${INK}" stroke-width=".8"/></g>`;
+const fountainpark = () => `${gardenBase()}${gardenTrees()}${bigFountain(20, 25)}`;
+const botanic = () => `${gardenBase()}${parkPine(6, 16, 0.6)}${parkPine(34, 16, 0.6)}${glassHouse(20, 29)}${parkTree(7, 37, 0.55)}${parkTree(33, 37, 0.55)}`;
+
 const PICTURES = {
   bakery: () => bakery(),
   fire: () => fireStation(),
@@ -741,6 +842,18 @@ const PICTURES = {
   farm,
   mine,
   bank,
+  arcade,
+  bazaar,
+  orchard,
+  estate,
+  twinmine,
+  grandmine,
+  twinturbine,
+  windpark,
+  twinhydro,
+  powerhouse,
+  fountainpark,
+  botanic,
   megaturbine,
   hydroplant,
   deepmine,
@@ -919,7 +1032,7 @@ function cached(key, make) {
 
 // Buildings in the city are stretched up from their base, so roofs and chimneys rise above the
 // top of their cell (the road, park and bridge stay flat).
-const TALL = new Set(['house', 'apartment', 'shop', 'factory', 'school', 'library', 'clinic', 'townhall', 'bank', 'windmill', 'market', 'duplex', 'cafe', 'lumbermill', 'bakery', 'fire', 'police', 'post', 'cinema', 'station']);
+const TALL = new Set(['house', 'apartment', 'shop', 'factory', 'school', 'library', 'clinic', 'townhall', 'bank', 'windmill', 'market', 'duplex', 'cafe', 'lumbermill', 'bakery', 'fire', 'police', 'post', 'cinema', 'station', 'arcade', 'bazaar']);
 const tall = (shapes) => `<g transform="translate(0 -10.8) scale(1 1.3)">${shapes}</g>`;
 
 export function housePicture(people = 4, coat = 0, extra = '') {
@@ -927,7 +1040,7 @@ export function housePicture(people = 4, coat = 0, extra = '') {
   return cached(`house${kind}-${coat}-${extra}`, () => [houseCottage, houseFamily, houseTownhouse, houseVilla][kind](houseLook(coat)) + YARDS_FLAT[houseLook(coat).yard] + (FLAT_EXTRAS[extra]?.(kind) ?? ''));
 }
 
-const buildingArt = (type, extra = '') => cached(`${type}-${extra}`, () => (extra === 'rooftop' ? apartment(true) : PICTURES[type]() + (FLAT_EXTRAS[extra]?.() ?? '')));
+const buildingArt = (type, extra = '') => cached(`${type}-${extra}`, () => (extra === 'rooftop' ? apartment(true) : PICTURES[type]() + (FLAT_EXTRAS[extra]?.() ?? '') + notches(type, 1, 33.4)));
 
 // A building on a flat map tile: taller than its cell, drawn over the rows behind it.
 export function tilePicture(type, links, people = 4, face = 'front', river = undefined, coat = 0, extra = '') {
@@ -2299,13 +2412,14 @@ function isoWindmill(face) {
 }
 
 // The windmill's upgrade: a giant and a small turbine behind a power station.
-function isoMegaTurbine(face) {
+function isoMegaTurbine(face, towers = [[-3.6, -6.4, 24, 1.18], [9, -5.6, 13.5, 0.7]], station = [-10, 0, 5.6, 9]) {
   const look = LOOKS.megaturbine;
   const lay = layout(face);
   const side = turnedLayout(lay);
   const { hidden, at } = lay;
-  const station = [-10, 0, 5.6, 9];
   const H = 7.6;
+  const [, , right] = station;
+  const small = right - station[0] < 10; // The Wind Park's hut.
   const turbine = (x, y, z, size) => {
     const [fx, fy] = P3(...at(x, y));
     const [tx, ty] = P3(...at(x, y, z));
@@ -2317,31 +2431,37 @@ function isoMegaTurbine(face) {
       + uprightIso(lay, x, y + 2 * size, z, `<g transform="scale(${size})">${rotor}<circle r="1.9" fill="${TEAM}" stroke="${INK}" stroke-width=".8"/></g>`);
   };
   let a = castIso(...footprint(at, ...station), 7) + trackIso(lay, 2, 1.5, station[1], station[3]);
-  a += turbine(-3.6, -6.4, 24, 1.18) + turbine(9, -5.6, 13.5, 0.7);
+  a += towers.map((t) => turbine(...t)).join('');
   const walls = wallsIso(lay, station, 0, H, look.wall);
   const roof = deckIso(lay, station, H, look.roof);
-  a += footIso(...footprint(at, ...station)) + hull(walls.d + roof.d) + walls.art + windowsIso(lay, 9, [[-7.6, 2.4, 2.6, 2.8, false], [-3.4, 2.4, 2.6, 2.8, true]]);
-  if (!hidden) a += doorIso(lay, 9, 2, 1.5, 5.2);
-  return a + windowsIso(side, 5.6, [[6.6, 2.4, 2.4, 2.8, false]]) + uprightIso(side, 2.6, 5.6, 3.6, bolt(0, 0)) + roof.art;
+  a += footIso(...footprint(at, ...station)) + hull(walls.d + roof.d) + walls.art + (small ? '' : windowsIso(lay, 9, [[-7.6, 2.4, 2.6, 2.8, false], [-3.4, 2.4, 2.6, 2.8, true]]));
+  if (!hidden) a += doorIso(lay, 9, small ? 0 : 2, 1.5, 5.2);
+  if (small) return a + roof.art;
+  return a + windowsIso(side, right, [[6.6, 2.4, 2.4, 2.8, false]]) + uprightIso(side, 2.6, right, 3.6, bolt(0, 0)) + roof.art;
 }
+
+const TWIN_TOWERS = [[-6, -6.4, 23, 1], [7, -5.6, 17, 0.95]];
+const PARK_TOWERS = [[-1, -8.4, 24, 0.85], [-9, -1, 15, 0.7], [9.4, -3, 15, 0.7]];
 
 const MILLS = {
   waterwheel: { H: 9, r: 8.6, paddles: 8 },
   hydroplant: { H: 13.6, r: 9, paddles: 12 },
+  twinhydro: { H: 11, r: 4.8, paddles: 8, wheels: [-5.2, 5.2], long: 9.6 },
+  powerhouse: { H: 19, r: 7, paddles: 12, long: 8.4, arches: true },
 };
 
 // A mill with its wheel in the water. `river` says which side the water is on, in the same words as `face`.
 // The wheel goes by the river and the door by the road; if both are on one side, the river wins.
 function isoMill(kind, face, river) {
-  const { H, r, paddles } = MILLS[kind];
-  const look = LOOKS[kind];
-  const steel = kind === 'hydroplant';
+  const { H, r, paddles, wheels = [0], long = 6.8, arches = false } = MILLS[kind];
+  const look = LOOKS[kind] ?? LOOKS.hydroplant;
+  const steel = kind !== 'waterwheel';
   // Laid out with x across the river bank: the water is at the high x end, or at the low x end when it is behind.
   const alongLeft = river === 'side' || river === 'left';
   const lay = layout(alongLeft ? 'front' : 'side');
   const { at } = lay;
   const near = river === 'side' || river === 'front';
-  const body = near ? [-10.8, -6.8, 1.6, 6.8] : [-2.2, -6.8, 10.4, 6.8];
+  const body = near ? [-10.8, -long, 1.6, long] : [-2.2, -long, 10.4, long];
   const [x0, y0, x1, y1] = body;
   const side = turnedLayout(lay);
   // The door's wall: the front (y1), the back, or one across the river bank.
@@ -2371,8 +2491,9 @@ function isoMill(kind, face, river) {
     const [u, v] = [r * Math.cos((i * Math.PI) / 12), z + r * Math.sin((i * Math.PI) / 12)];
     if (v > 0) boards.push([at(far, u, v), at(close, u, v)]);
   }
-  let wheel = uprightIso(side, 0, far, z, ring(1.2)) + lines3(boards, dim(look.boards, 0.8), 1.3) + line3([at(near ? x1 : far, 0, z), at(close + 0.8, 0, z)], INK, 2.4)
-    + uprightIso(side, 0, close, z, `${face3}<circle r="2.2" fill="${TEAM}" stroke="${INK}" stroke-width="1"/>`);
+  const shifted = (u) => boards.map(([p, q]) => [p, q].map(([x, y, h]) => { const [dx, dy] = side.at(u, 0); const [ox, oy] = side.at(0, 0); return [x + dx - ox, y + dy - oy, h]; }));
+  let wheel = wheels.map((u) => uprightIso(side, u, far, z, ring(1.2)) + lines3(u ? shifted(u) : boards, dim(look.boards, 0.8), 1.3) + line3([at(near ? x1 : far, u, z), at(close + 0.8, u, z)], INK, 2.4)
+    + uprightIso(side, u, close, z, `${face3}<circle r="2.2" fill="${TEAM}" stroke="${INK}" stroke-width="1"/>`)).join('');
   // Water in front of the wheel, over the part of it that is under the surface.
   wheel += flat3(loop3([at(close, -7.2), at(near ? w1 - 1.6 : w1 - 1, -7.2), at(near ? w1 - 1.6 : w1 - 1, 7.2), at(close, 7.2)]), 'var(--river-fill, #70b2ce)');
   if (near) wheel += line3([at(close + 0.4, -5.4, 0), at(close + 0.4, 5.4, 0)], '#fff', 0.9, 'opacity=".7"') + lines3([[at(9.6, 0), at(9.6, 4)], [at(11, -5), at(11, -2)]], '#fff', 1, 'class="pond-glint" ');
@@ -2387,9 +2508,17 @@ function isoMill(kind, face, river) {
   }
   const doorAt = (l, y, u) => doorIso(l, y, u, 1.5, 5.6);
   const [lo, hi] = steel ? [2.2, 8.2] : [4, 4];
-  const wins = steel ? [x0 + 2.4, x0 + 6.3, x0 + 10.2].map((u, i) => [u, hi, 2.4, 3, i === 1]) : [[near ? -2 : 1, lo, 2.6, 3, true]];
+  const bays = [x0 + 2.4, x0 + 6.3, x0 + 10.2];
+  const wins = arches ? [] : steel ? bays.map((u, i) => [u, hi, 2.4, 3, i === 1]) : [[near ? -2 : 1, lo, 2.6, 3, true]];
   if (doorWall !== 'front') wins.push([doorX, lo, 2.6, 3, false]);
   b += windowsIso(lay, y1, wins);
+  if (arches) {
+    const tall3 = bays.map((u) => archedWindow(lay, u, y1, 8, 17, 1.6)).join('');
+    b += skin(tall3, '#bfe0ea') + lines3(bays.map((u) => [at(u, y1, 8), at(u, y1, 17)]), INK, 0.6);
+    // The spillway, from the foot of the hall into the river.
+    const [s0, s1] = near ? [x1, x1 + 4] : [x0, x0 - 4];
+    wheel += flat3(loop3([at(s0, -7.6, 4), at(s0, -5, 4), at(s1, -4.4, 0), at(s1, -8.4, 0)]), '#f4fbff');
+  }
   if (!near) b += windowsIso(side, x1, steel ? [[-3.6, hi, 2.4, 3, false], [1.4, hi, 2.4, 3, true]] : [[-3.4, lo, 2.6, 3, false]]);
   if (doorWall === 'front') b += doorAt(lay, y1, doorX);
   if (doorWall === 'xfront') b += doorAt(side, x1, 2.8);
@@ -2493,6 +2622,14 @@ const fountain = (x, y) => `<g transform="translate(${x} ${y})">
 const parkTree = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="2" cy=".4" rx="5.5" ry="2" fill="${SHADOW}"/><rect x="-1.5" y="-8" width="3" height="8.2" rx=".9" fill="#7a5436" stroke="${INK}" stroke-width="1.1"/><path fill="var(--leaf-dark, #3a8745)" stroke="${INK}" stroke-width="1.5" d="M-5.4-7.3a4.6 4.6 0 0 1-.8-8.2 6.3 6.3 0 0 1 11.8-1 4.9 4.9 0 0 1 .4 9.2c-3 1.8-8.4 1.8-11.4 0z"/><path fill="var(--leaf-mid, #52a858)" d="M-5.8-11.4a5.2 5.2 0 0 1 10-3.4c2 3.6-1 6-3.6 5.2-2.4 1.6-5.4 1.2-6.4-1.8z"/><circle cx="-2.2" cy="-15" r="2.2" fill="var(--leaf-light, #7bc670)"/><path class="snow-cap" fill="#f7fbff" d="M-6-14.2c1.2-4 4.4-6 7.2-5.6 2.4.4 4.2 2.4 4.8 5-1.9-1.2-3.6-.7-5.5-.3-2.2.4-4.2-.2-6.5.9z"/></g>`;
 const parkPine = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="1.5" cy=".4" rx="4.6" ry="1.7" fill="${SHADOW}"/><rect x="-1.3" y="-5" width="2.6" height="5.2" rx=".7" fill="#7a5436" stroke="${INK}" stroke-width="1.1"/><path fill="var(--pine-dark, #2f7d49)" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" d="M0-17.5 5.5-4.5h-11z"/><path fill="var(--pine-mid, #459d5c)" d="M0-17 3.6-8.5h-7.8z"/><path class="snow-cap" fill="#f7fbff" d="M0-17.5 2.9-11.2c-1.2.5-2-.2-2.9.1-.9.4-1.7.5-2.8-.1z"/></g>`;
 const parkLamps = (spots) => `<path stroke="${INK}" stroke-width="1.2" stroke-linecap="round" d="${spots.map(([x, y]) => `M${x} ${y}v-7`).join('')}"/><path stroke="${INK}" stroke-width="3.6" stroke-linecap="round" d="${spots.map(([x, y]) => `M${x} ${y - 8}h.01`).join('')}"/><path stroke="${LIT}" stroke-width="2.4" stroke-linecap="round" d="${spots.map(([x, y]) => `M${x} ${y - 8}h.01`).join('')}"/>`;
+
+// The level 3 and 4 parks stand on the Grand Park's paths, so they need no facing either.
+const gardenIso = (ground, middle) => ({
+  ground: `<svg class="iso-ground-svg" viewBox="0 0 100 50" aria-hidden="true">${laid(ground)}</svg>`,
+  sprite: `<svg class="iso-sprite iso-building" viewBox="0 0 40 40" aria-hidden="true">${parkPine(20, 24, 0.8)}${parkTree(3.6, 33.6, 0.92)}${parkTree(36.4, 33.6, 0.92)}${middle}${parkLamps([[9, 39.6], [31, 39.6]])}</svg>`,
+});
+const fountainParkIso = () => gardenIso(grandGround(), bigFountain(20, 33) + notches('fountainpark', 2, 34));
+const botanicIso = () => gardenIso(grandGround(), glassHouse(20, 35) + notches('botanic', 2, 34));
 
 const grandParkIso = () => ({
   ground: `<svg class="iso-ground-svg" viewBox="0 0 100 50" aria-hidden="true">${laid(grandGround())}</svg>`,
@@ -2657,6 +2794,48 @@ function isoStation(face) {
   return castIso(...footprint(at, ...box), 8) + (hidden ? rails + platform + house : house + platform + rails);
 }
 
+// ---- Levels 3 and 4 in 2.5D ----
+// Flat-drawn parts laid over a level 2 picture, shrunk a little to make room.
+const shrunk = (art, k = 0.86) => `<g transform="translate(${r1(20 - 20 * k)} ${r1(36 - 36 * k)}) scale(${k})">${art}</g>`;
+const archedWindow = (lay, u, v, z0, z1, w) => loop3([[-w, z0], [-w, z1 - w], [-w * 0.7, z1 - w * 0.3], [0, z1], [w * 0.7, z1 - w * 0.3], [w, z1 - w], [w, z0]].map(([d, z]) => lay.at(u + d, v, z)));
+
+// The Shopping Arcade and the Grand Bazaar: a long hall under glass, then two floors under a dome.
+function isoHall(face, floors) {
+  const look = LOOKS.market;
+  const lay = layout(face);
+  const side = turnedLayout(lay);
+  const { hidden, at } = lay;
+  const box = [-10.6, -8, 8.4, 4];
+  const [x0, y0, x1, y1] = box;
+  const H = floors === 2 ? 13 : 7.6;
+  const walls = wallsIso(lay, box, 0, H, look.wall);
+  let a = castIso(...footprint(at, ...box), H) + trackIso(lay, -1, 3, y0, y1, '#f3e9d0') + footIso(...footprint(at, ...box)) + hull(walls.d) + walls.art;
+  a += windowsIso(side, x1, [[-5, 3, 2.8, 3.6, true], [0, 3, 2.8, 3.6, false]].concat(floors === 2 ? [[-5, 8.6, 2.8, 3, false], [0, 8.6, 2.8, 3, true]] : []));
+  if (floors === 2) a += windowsIso(lay, y1, [-7.6, -3.2, 1.2, 5.6].map((u, i) => [u, 8.6, 2.4, 3, i % 2 === 0]));
+  if (!hidden) a += doorIso(lay, y1, -5.4, 1.7, 6) + doorIso(lay, y1, 3.2, 1.7, 6);
+  if (floors === 1) {
+    // The arched glass roof, painted from the back to the front, with its rounded end.
+    const arc = Array.from({ length: 7 }, (_, i) => [(y0 + y1) / 2 - ((y1 - y0) / 2) * Math.cos((i * Math.PI) / 6), H + 6.4 * Math.sin((i * Math.PI) / 6)]);
+    const strips = arc.slice(1).map(([v, z], i) => loop3([at(x0, arc[i][0], arc[i][1]), at(x1, arc[i][0], arc[i][1]), at(x1, v, z), at(x0, v, z)]));
+    const end = loop3(arc.map(([v, z]) => at(x1, v, z)));
+    a += hull(strips.join('') + end) + strips.map((d, i) => skin(d, i < 3 ? '#c4e6ee' : '#dff4f3')).join('') + skin(end, '#a9d3de');
+    a += lines3([-5.8, -1, 3.8].map((x) => arc.map(([v, z]) => at(x, v, z))), '#fff', 0.8);
+    return a + signIso(lay, -1, (y0 + y1) / 2, H + 6, BASKET) + flagIso(at(x0, (y0 + y1) / 2, H + 6.4), 6);
+  }
+  const roof = deckIso(lay, box, H, look.roof);
+  const [cx, cy] = P3(...at(-1, -2, H + 0.6)).map(r1);
+  a += hull(roof.d) + roof.art + `<path fill="#c4e6ee" stroke="${INK}" stroke-width="1.3" d="M${cx - 8} ${cy}C${cx - 9} ${cy - 15} ${cx + 9} ${cy - 15} ${cx + 8} ${cy}q-8 4-16 0z"/><path fill="none" stroke="#fff" stroke-width=".9" d="M${cx} ${cy - 11}v13M${cx - 3.6} ${cy - 10}q-2 5-1 11M${cx + 3.6} ${cy - 10}q2 5 1 11"/>`;
+  return a + flagIso(at(-1, -2, H + 11.6), 7) + uprightIso(lay, -7.6, y1, 6.8, `<g transform="scale(.7)">${BASKET}</g>`);
+}
+
+const isoOrchard = (face) => shrunk(isoGreenhouse(face)) + [[3, 31], [8, 34], [13, 37], [27, 37], [32, 34], [37, 31]].map(([x, y]) => roundTree(x, y)).join('');
+
+// The Farm Estate: the barn and silo, a second silo with a cap, and trees.
+const isoEstate = (face) => `<g>${shrunk(isoFarm(face), 0.92)}</g>${rc(31, 14, 6, 20, LOOKS.farm.silo, 1.3)}<path fill="var(--city)" stroke="${INK}" stroke-width="1.3" d="M30.4 14.6a3.6 5 0 0 1 7.2 0z"/>${[[4, 34], [10, 38], [30, 38], [36, 34]].map(([x, y]) => roundTree(x, y)).join('')}`;
+
+const isoTwinMine = (face) => isoDeepMine(face) + headframe(9, 25, -1);
+const isoGrandMine = (face) => isoDeepMine(face) + headframe(24, 24, -8) + highTrack(1, 20);
+
 const ISO_CUSTOM = {
   fire: isoFire,
   watertower: isoWaterTower,
@@ -2664,7 +2843,10 @@ const ISO_CUSTOM = {
   dock: (face, river) => isoDock(face, river),
   bandstand: isoBandstand, lumbermill: isoLumberMill,
   market: isoMarket,
-  farm: isoFarm, greenhouse: isoGreenhouse, mine: isoMine, deepmine: isoDeepMine, windmill: isoWindmill, megaturbine: isoMegaTurbine,
+  arcade: (face) => isoHall(face, 1), bazaar: (face) => isoHall(face, 2), orchard: isoOrchard, estate: isoEstate, twinmine: isoTwinMine, grandmine: isoGrandMine,
+  twinturbine: (face) => isoMegaTurbine(face, TWIN_TOWERS), windpark: (face) => isoMegaTurbine(face, PARK_TOWERS, [-4, 1.4, 4, 9]),
+  twinhydro: (face, river) => isoMill('twinhydro', face, river), powerhouse: (face, river) => isoMill('powerhouse', face, river),
+  farm: isoFarm, greenhouse: isoGreenhouse, mine: isoMine, deepmine: isoDeepMine, windmill: isoWindmill, megaturbine: (face) => isoMegaTurbine(face),
   waterwheel: (face, river) => isoMill('waterwheel', face, river), hydroplant: (face, river) => isoMill('hydroplant', face, river),
 };
 
@@ -2690,9 +2872,11 @@ export const extraOf = (type, owned = []) => EXTRAS[type]?.find((id) => owned.in
 export function isoPicture(type, links = [false, true, false, true], people = 4, face = 'front', river = 'side', coat = 0, extra = '') {
   if (type === 'road') return { ground: roadIso(links), sprite: '' };
   if (type === 'park') return { ground: parkGroundIso(), sprite: parkTreesIso() };
-  if (type === 'grandpark') return grandParkIso();
+  if (type === 'grandpark') { const park = grandParkIso(); return { ...park, sprite: park.sprite.replace('</svg>', `${notches(type, 2, 34)}</svg>`) }; }
+  if (type === 'fountainpark') return fountainParkIso();
+  if (type === 'botanic') return botanicIso();
   const key = type === 'house' ? `house${houseKind(people)}` : type;
-  if (TOWN[key] || ISO_CUSTOM[key]) return { ground: '', sprite: `<svg class="iso-sprite iso-building" viewBox="0 0 40 40" aria-hidden="true">${isoBuildingArt(key, face, river, coat, extra)}</svg>` };
+  if (TOWN[key] || ISO_CUSTOM[key]) return { ground: '', sprite: `<svg class="iso-sprite iso-building" viewBox="0 0 40 40" aria-hidden="true">${isoBuildingArt(key, face, river, coat, extra)}${notches(type, 5, 34)}</svg>` };
   return { ground: '', sprite: `<svg class="iso-sprite" viewBox="0 0 40 40" aria-hidden="true">${buildingArt(type)}</svg>` }; // Tool icons.
 }
 

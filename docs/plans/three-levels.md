@@ -7,7 +7,7 @@ instead of once. The level up they have now is the first of the three. That make
 Every other building stays as it is.
 
 One release, at the next free version. Build it after Level Up several (release A in `group-level-up.md`) is merged, and before
-Join four (release B).
+joining (release B there).
 
 ## Choices made here
 
@@ -92,12 +92,7 @@ An older copy of the game can't open a save with one of the 12 new buildings, as
 Dearest first still holds. Each building climbs one level per go. Those that can't go up yet are skipped with the reason.
 Houses in a group still become apartments.
 
-**Join four (release B).** Only shops matter here, as House and Apartment have no levels.
-- Four of the same type join, so all four have the same level. Level 2 is the lowest for a Mall, as planned.
-- A Mall gives each tile 2 jobs more than its shop level: 9 x $7, 13 x $8, 17 x $9. Someone who leveled first loses nothing.
-- A Mall levels up as one building, for 1 build and $300 (level 3) or $400 (level 4). Four single shops would cost 4 builds.
-  This is strong, so test it with the bot before release B ships.
-- Courtyards and Towers don't level up.
+**Joining four** is a later, separate piece of work. `group-level-up.md` is the authority for it.
 
 ## City systems
 
