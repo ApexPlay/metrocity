@@ -6,12 +6,13 @@ import {
   BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
   act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
-  tallyKey,
+  tallyKey, hasExtra,
 } from './game.js';
 import { LAND_TOOLS, isWaterIn } from './terrain.js';
 import {
-  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture,
+  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT,
 } from './art.js';
+import { cityMood, faceOf, forRent, landValue, moodOf, moodTip } from './mood.js';
 import { DEMAND_NOTES, demandHint, demandMood, shortClock } from './hud.js';
 import { buildPreview, buildingCounts, demandAdvice, homeSpot, spotFade, urgentTab } from './help.js';
 import { createHints } from './hint.js';
@@ -489,9 +490,21 @@ const mapButtons = MAP_SEEDS.map((m) => {
   return button;
 });
 
-function start(mode, noEnd = endless, name = $('town-name').value) {
+// The extra challenges, all off to begin with. Each gets a checkbox on the start screen and applies to both players.
+const EXTRAS = [{ id: 'moving', name: 'Moving homes', help: 'Families move out of homes that stay unhappy, and come back when things get better.' }];
+const chosenExtras = {};
+for (const { id, name, help } of EXTRAS) {
+  const label = document.createElement('label');
+  label.className = 'extra';
+  label.innerHTML = `<input type="checkbox"> <span><strong>${name}</strong> ${help}</span>`;
+  label.querySelector('input').addEventListener('change', (event) => { chosenExtras[id] = event.target.checked; });
+  $('extra-list').append(label);
+}
+$('extras').hidden = !EXTRAS.length;
+
+function start(mode, noEnd = endless, name = $('town-name').value, extras = { ...chosenExtras }) {
   const seed = selectedMap.seed ?? Math.floor(Math.random() * 2 ** 32);
-  const game = newGame(mode, seed, { endless: noEnd, map: selectedMap.seed === null ? null : selectedMap.id, salt: Math.floor(Math.random() * 2 ** 32) });
+  const game = newGame(mode, seed, { extras, endless: noEnd, map: selectedMap.seed === null ? null : selectedMap.id, salt: Math.floor(Math.random() * 2 ** 32) });
   open({ state: game, monthMs: 0, scores: newScoreLog(game.money.length), seen: [], eventYear: null, name: cleanName(name) });
 }
 
@@ -534,6 +547,8 @@ function open(game, saved = false) {
   carsKey = '';
   dataView = 'normal';
   dataKey = [];
+  moodSeen = moodTrouble();
+  moodNewsSeason = '';
   drawn.length = 0; // The whole map is drawn again, even the tiles that were off screen.
   people.clear();
   boatsKey = '';
@@ -919,7 +934,8 @@ function buy(id) {
 
 function inspectTile(index) {
   const thoughts = state.tiles[index] ? neighbourLine(state, index) : '';
-  return aboutTile(index) + (thoughts ? ` ${thoughts}` : '');
+  const value = dataView === 'value' ? landValue(state, index) : 0;
+  return aboutTile(index) + (thoughts ? ` ${thoughts}` : '') + (value ? ` Land value: ${value} ${value === 1 ? 'coin' : 'coins'}.` : '');
 }
 
 function aboutTile(index) {
@@ -931,7 +947,8 @@ function aboutTile(index) {
   if (isHome(tile)) {
     const people = residents(state, index);
     const kind = tile.owner != null && state.mode === 'duo' ? `${CITY_NAMES[tile.owner]}'s ` : '';
-    return `${kind}${b.name}: ${people} people living here (${b.help})`;
+    const rent = forRent(state, index) ? ' For rent until a family moves back.' : '';
+    return `${kind}${b.name}: ${people} people living here (${b.help}) ${moodTip(state, index)}${rent}`;
   }
   if (tile.type === 'factory') {
     const extra = supply(state, tile.owner).supplied > 0 ? ` Coal & iron bonus +$${supplyBonus(state, tile.owner)}/yr!` : '';
@@ -1332,8 +1349,10 @@ function showResult() {
     title = winner === null ? 'It is a tie!' : `${CITY_NAMES[winner]} wins!`;
     body = `<p>${CITY_NAMES.map((name, i) => `${name}: ${scores[i]} points`).join('<br>')}</p>${chart}`;
   }
+  const played = EXTRAS.filter(({ id }) => hasExtra(state, id)).map((extra) => extra.name);
+  if (played.length) body += `<p>Extra challenges: ${played.join(', ')}</p>`;
   ask({
-    title, body, ok: 'Play again', cancel: 'Look at the map', onOk: () => (state.scenario ? startScenario(state.scenario) : start(state.mode, state.endless, cityName)),
+    title, body, ok: 'Play again', cancel: 'Look at the map', onOk: () => (state.scenario ? startScenario(state.scenario) : start(state.mode, state.endless, cityName, state.extras)),
     extra: 'Keep playing', onExtra: carryOn,
   });
 }
@@ -1736,6 +1755,14 @@ function buildsLabel() {
   return `${state.buildsLeft} of ${total} builds left${night ? ', the last costs double' : ''}`;
 }
 
+// Families that have moved out, or without Moving homes the homes that are unhappy: more of either is news.
+let moodSeen = 0;
+let moodNewsSeason = '';
+function moodTrouble() {
+  if (hasExtra(state, 'moving')) return state.tiles.reduce((sum, tile) => sum + Math.max(0, -(tile?.moved ?? 0)), 0);
+  return state.money.reduce((sum, _, player) => sum + cityMood(state, player).unhappy, 0);
+}
+
 function checkNews() {
   const ev = currentEvent(state);
   if (ev && lastEventYear !== state.year) {
@@ -1753,6 +1780,13 @@ function checkNews() {
       return;
     }
   }
+  const trouble = moodTrouble();
+  const season = `${state.year}:${Math.floor(state.month / 3)}`;
+  if (trouble > moodSeen && season !== moodNewsSeason) {
+    moodNewsSeason = season;
+    showNews(hasExtra(state, 'moving') ? 'A family moved out of an unhappy home. Tap the home to see why.' : 'A home is unhappy. Tap it to see why.', 4500);
+  }
+  moodSeen = trouble;
 }
 
 // Upgrades can change what a city pays.
@@ -2051,7 +2085,7 @@ let dataKey = [];
 let dataLevels = [];
 // Redraws the layer only when the tiles, the month, the player or the view change.
 function renderDataView() {
-  const key = [state.tiles, tallyKey(state), state.current, state.upgrades, dataView];
+  const key = [state.tiles, tallyKey(state), state.current, state.upgrades, dataView, state.lastJobs];
   if (key.length === dataKey.length && !key.some((part, i) => part !== dataKey[i])) return;
   dataKey = key;
   const on = dataView !== 'normal';
@@ -2229,6 +2263,11 @@ function renderTile(element, index) {
   const site = (plan, rising) => `<span class="site"><span class="dirt">${SITE_DIRT}</span><span class="plan">${plan}</span><span class="rising">${
     rising}</span><span class="scaffold">${SITE_SCAFFOLD}</span></span>`;
   const count = isHome(tile) && !waiting ? `<b>${people}</b>` : '';
+  // A finished home shows how its family feels, and an empty one that it is for rent.
+  const mood = isHome(tile) && !waiting ? moodOf(state, index) : null;
+  const rent = mood !== null && forRent(state, index);
+  const feeling = mood === null ? '' : `<span class="mood mood-${faceOf(mood)}" aria-hidden="true">${FACES[faceOf(mood)]}</span>${
+    rent ? `<span class="for-rent" aria-hidden="true">${FOR_RENT}</span>` : ''}`;
   // Only a park with a factory next to it gets an edge on top, which stays bright while the park withers.
   const edged = isPark(tile) && !waiting && tile.withers !== undefined;
   let nextHtml;
@@ -2243,7 +2282,7 @@ function renderTile(element, index) {
       ? `<span class="ghost${tool === 'road' ? ' ghost-ground' : ''}" data-player="${state.current}" aria-hidden="true">${ghostArt.ground}${ghostArt.sprite}</span>`
       : '';
     sprites[index] = tile && !waiting ? art.sprite : '';
-    nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${count}${tile ? '' : resourceBadge(kind)}${ghost}`;
+    nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${count}${feeling}${tile ? '' : resourceBadge(kind)}${ghost}`;
   } else {
     if (wet) classes.push('water');
     sprites[index] = '';
@@ -2253,7 +2292,7 @@ function renderTile(element, index) {
     const ghost = showGhost
       ? `<span class="ghost" data-player="${state.current}" aria-hidden="true">${wet && tool === 'road' ? bridgeDeck(links) : cached('ghost', ghostPicture, offered, links, 4, face, '', 0, extraOf(offered, state.upgrades[state.current]))}</span>`
       : '';
-    nextHtml = ground + picked + (edged ? parkEdge() : '') + count + (tile ? '' : resourceBadge(kind)) + ghost;
+    nextHtml = ground + picked + (edged ? parkEdge() : '') + count + feeling + (tile ? '' : resourceBadge(kind)) + ghost;
   }
   // Written once here, after the water class is known. Compared with the live value, so classes
   // added elsewhere (such as the range highlight) are still wiped as before.
@@ -2274,6 +2313,7 @@ function renderTile(element, index) {
   if (waiting) label += `, being built, ready in ${readyMonth(tile)}`;
   else if (tile && !isBuilt(state, tile)) label += `, becoming ${withArticle(nameOf(tile.type))}, ready in ${readyMonth(tile)}`;
   else if (isHome(tile)) label += `, ${people} people`;
+  if (mood !== null) label += `, ${faceOf(mood)}, mood ${mood}${rent ? ', for rent' : ''}`;
   const withered = wither(state, index);
   if (withered > 0) label += withered < 1 ? ', withering' : ', withered';
   if (tile?.owner != null && state.mode === 'duo') label += `, ${CITY_NAMES[tile.owner]}`;

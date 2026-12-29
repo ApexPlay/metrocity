@@ -78,6 +78,8 @@ There is nothing to install. Node 22 or newer is enough.
   Their layouts are in `src/maps.js` and follow the same "new id only" rule. `src/scenario-menu.js` builds their cards and
   goal lists; its styles are in `scenarios.css`. Best stars are kept under their own storage key (`src/save.js`).
   Use `yearsOf(state)` for how long a game lasts, never the mode's years directly.
+- `src/mood.js` holds how happy each home is, land value, and the Moving homes extra, as pure functions. A mood never reads
+  `homeSize`, or the two would call each other.
 - `src/main.js` draws the state and turns input into moves. It holds no rules.
 - `src/hud.js` holds the short texts of the phone HUD (demand hint, small clock), as pure functions. The phone layout itself is the last section of `styles.css`.
 - `src/views.js` holds the data views (who reaches which tile, and the legend words), as pure functions; `views.css` is their patterns and the legend card. A new view is one more entry in `VIEWS`.

@@ -4,6 +4,7 @@
 
 import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from './maps.js';
 import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
+import { moveMonth } from './mood.js';
 import { SCENARIOS, goalsOf, scenarioOf } from './scenarios.js';
 
 export { COLS, RIVER_COL, ROWS, isWater };
@@ -415,6 +416,7 @@ export function working(state, tile) {
 export function whenFinished(state) {
   return { ...state, tiles: state.tiles.map((tile) => tile && {
     type: tile.type, owner: tile.owner, ...(tile.withers === undefined ? {} : { withers: -Infinity }),
+    ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
   }) };
 }
 
@@ -494,7 +496,7 @@ export function reachOf(state, type, index, owner) {
 const WIDEST = Math.max(...Object.values(UPGRADES).flatMap(({ range }) => Object.values(range ?? {})));
 
 // Every tile up to `range` steps away, corners too.
-function around(index, range) {
+export function around(index, range) {
   const col = index % COLS;
   const row = Math.floor(index / COLS);
   const found = [];
@@ -517,6 +519,9 @@ function nearby(state, index, kind) {
 }
 
 export const countNearby = (state, index, kind) => nearby(state, index, kind).length;
+
+// Factories whose smoke reaches this tile: a raised hill in between stops it.
+export const smokeAt = (state, index) => nearby(state, index, 'factory').filter((n) => !hillBetween(state, n, index)).length;
 
 // People added by the best parks, mills, cafes or bandstands in reach, up to a limit. Kinds given together share it.
 function millBoost(state, index, ...kinds) {
@@ -549,10 +554,12 @@ export function homeSize(state, index) {
   const services = SERVICES.map((kind) => Math.max(0, ...nearby(state, index, kind)
     .map((n) => 1 + bonus(state, state.tiles[n].owner, 'boost', kind))))
     .sort((x, y) => y - x).slice(0, SERVICE_MAX).reduce((sum, amount) => sum + amount, 0);
-  return Math.max(0, BUILDINGS[tile.type].people + bonus(state, tile.owner, 'people', tile.type)
+  const size = Math.max(0, BUILDINGS[tile.type].people + bonus(state, tile.owner, 'people', tile.type)
     + millBoost(state, index, 'park') - factoryHarm(state, index)
     + civic * CIVIC_BOOST + millBoost(state, index, 'windmill') + millBoost(state, index, 'waterwheel')
     + millBoost(state, index, 'cafe', 'bakery') + millBoost(state, index, 'bandstand', 'cinema') + services);
+  // With Moving homes, a family may have moved out of an unhappy home, or one more into a happy one.
+  return hasExtra(state, 'moving') ? Math.max(0, size + (tile.moved ?? 0)) : size;
 }
 
 export function residents(state, index) {
@@ -984,9 +991,18 @@ function payMonth(state) {
   };
 }
 
+// How many people had no job this month, for each city. Next month's moods read it.
+const noteJobs = (state) => ({
+  ...state,
+  lastJobs: state.money.map((_, player) => {
+    const { people, jobs } = stats(state, player);
+    return Math.max(0, people - jobs);
+  }),
+});
+
 export function advanceMonth(state) {
   if (state.over) return state;
-  const paid = refreshLevels(payMonth(state));
+  const paid = noteJobs(refreshLevels(moveMonth(payMonth(state))));
   if (monthsLeft(paid) > 1) return { ...paid, month: paid.month + 1 };
   return endTurn(paid);
 }
@@ -1075,7 +1091,11 @@ export function upgradeHouse(state, index, monthPart = 0) {
   const tiles = state.tiles.slice();
   const now = monthsPlayed(state);
   const extraMonths = quicker(state, state.current, Math.max(1, BUILDINGS.apartment.months - BUILDINGS.house.months));
-  tiles[index] = { type: 'apartment', owner: state.current, start: now + monthPart, ready: now + extraMonths };
+  // The family stays through the works, so its mood counters come along.
+  tiles[index] = {
+    type: 'apartment', owner: state.current, start: now + monthPart, ready: now + extraMonths,
+    ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
+  };
   const money = state.money.slice();
   money[state.current] -= price;
   return { ok: true, state: { ...state, tiles, money, buildsLeft: state.buildsLeft - 1 } };
