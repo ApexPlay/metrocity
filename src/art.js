@@ -3227,3 +3227,13 @@ export const NO_POWER = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx=
 export function sign(name) {
   return `<svg class="sign sign-${name}" viewBox="0 0 16 16" aria-hidden="true">${SIGNS[name]}</svg>`;
 }
+
+// A zoned tile waiting to grow: a letter and a pattern of its own, so color is never the only clue.
+const ZONES = { home: ['H', '#2f7d4f', (x, y) => `M${x} ${y}h.1`], shop: ['S', '#2b62a8', (x, y) => `M${x - 2} ${y}h4`], work: ['W', '#96601a', (x, y) => `M${x - 2} ${y + 2}l4-4`] };
+export function zoneMark(kind, iso, owner = 0) { // The second city's letter sits in a square, not a circle.
+  const [letter, color, mark] = ZONES[kind];
+  const spots = iso ? [[30, 25], [40, 17], [40, 33], [50, 10], [50, 40], [60, 17], [60, 33], [70, 25]] : [[9, 9], [20, 8], [31, 9], [8, 20], [32, 20], [9, 31], [20, 32], [31, 31]];
+  const [cx, cy] = iso ? [50, 25] : [20, 20];
+  const edge = iso ? 'M50 4L92 25 50 46 8 25z' : 'M3 3h34v34H3z';
+  return `<svg class="${iso ? 'iso-ground-svg ' : ''}zone-mark" viewBox="0 0 ${iso ? '100 50' : '40 40'}" aria-hidden="true"><path d="${edge}" fill="${color}" fill-opacity=".22" stroke="${color}" stroke-width="2" stroke-dasharray="6 3"/><path d="${spots.map(([x, y]) => mark(x, y)).join('')}" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/><rect x="${cx - 9}" y="${cy - 9}" width="18" height="18" rx="${owner ? 2 : 9}" fill="#fff" stroke="${color}" stroke-width="2"/><text x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="bold" fill="${color}">${letter}</text></svg>`;
+}
