@@ -26,14 +26,16 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const started = Date.now();
 const took = () => `${((Date.now() - started) / 1000).toFixed(1)}s`;
 
-// More than one game to play: each gets a process and an Edge of its own, all at once, to save time.
+// More than one game to play: each gets a process and an Edge of its own, one after the other (at once they are slower).
 if (!values.mode || !values.size) {
   const games = (values.mode ? [values.mode] : MODES).flatMap((mode) => (values.size ? [values.size] : Object.keys(SIZES)).map((size) => [mode, size]));
-  const codes = await Promise.all(games.map(([mode, size]) => new Promise((done) => {
-    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--mode', mode, '--size', size], { stdio: 'inherit' });
-    child.on('exit', done);
-  })));
-  const failed = codes.filter(Boolean).length;
+  const codes = [];
+  for (const [mode, size] of games) {
+    codes.push(await new Promise((done) => {
+      spawn(process.execPath, [fileURLToPath(import.meta.url), '--mode', mode, '--size', size], { stdio: 'inherit' }).on('exit', done);
+    }));
+  }
+  const failed = codes.filter((code) => code !== 0).length;
   console.log(failed ? `Play-test FAILED: ${failed} of ${games.length} games had problems (${took()}).` : `Play-test passed: ${games.length} games in ${took()}.`);
   process.exit(failed ? 1 : 0);
 }
