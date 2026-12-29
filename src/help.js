@@ -74,7 +74,7 @@ export function buildPreview(state, tool, index) {
     const name = isWaterIn(state, index) ? 'bridge' : 'road';
     return {
       title: `Clear the ${name} · ${price}`,
-      lines: [`This ${name} will be gone for both cities. No money back.`, 'Does not use up a build.'],
+      lines: [`This ${name} will be gone${state.mode === 'duo' ? ' for both cities' : ''}. No money back.`, 'Does not use up a build.'],
     };
   }
 

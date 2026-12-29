@@ -112,3 +112,13 @@ test('the warm tab is Work for factories, Town for shops, and none when locked o
   assert.equal(urgentTab({ shops: 100, factories: 100 }, ['factories']), 'town');
   assert.equal(urgentTab({ shops: 20, factories: 20 }), null);
 });
+
+test('buildPreview only speaks of both cities when clearing a road in a 2 player game', () => {
+  const clearing = (mode) => {
+    const state = newGame(mode);
+    const [spot] = state.tiles.flatMap((tile, i) => (tile?.type === 'road' && buildPreview(state, 'clear', i) ? [i] : []));
+    return buildPreview(state, 'clear', spot).lines[0];
+  };
+  assert.match(clearing('duo'), /gone for both cities\. No money back\./);
+  assert.match(clearing('solo'), /gone\. No money back\./);
+});

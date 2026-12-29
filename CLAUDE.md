@@ -74,8 +74,13 @@ There is nothing to install. Node 22 or newer is enough.
 - `src/terrain.js` holds the Land tools and the changes they make to the ground, as pure functions. Ask `isWaterIn(state, index)`, not `isWater`, when a state is at hand.
 - `src/maps.js` holds the size of the land, the water, the first roads, and what differs on each named map, as pure data.
   Never change the water, ridges or seed of a released map: saved cities keep only its id. Add a new id instead.
+- `src/scenarios.js` holds the scenario towns (land, start, money, years, goals) as pure data plus `goalsOf(state)`.
+  Their layouts are in `src/maps.js` and follow the same "new id only" rule. `src/scenario-menu.js` builds their cards and
+  goal lists; its styles are in `scenarios.css`. Best stars are kept under their own storage key (`src/save.js`).
+  Use `yearsOf(state)` for how long a game lasts, never the mode's years directly.
 - `src/main.js` draws the state and turns input into moves. It holds no rules.
 - `src/hud.js` holds the short texts of the phone HUD (demand hint, small clock), as pure functions. The phone layout itself is the last section of `styles.css`.
+- `src/views.js` holds the data views (who reaches which tile, and the legend words), as pure functions; `views.css` is their patterns and the legend card. A new view is one more entry in `VIEWS`.
 - `src/help.js` holds the starting view spot, the build preview and the demand sentence, as pure functions; `src/hold.js` is press and hold on touch screens. Their styles are in `help.css`.
 - `src/hint.js` is the hover text of the compact icons. Give an element `data-hint` (first line is the name) instead of `title`, and an
   `aria-label`. Add a `data-hint-key` if a redraw makes the element anew. It shows on hover, keyboard focus, and press and hold.

@@ -4,6 +4,7 @@
 
 import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from './maps.js';
 import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
+import { SCENARIOS, goalsOf, scenarioOf } from './scenarios.js';
 
 export { COLS, RIVER_COL, ROWS, isWater };
 export const BUILDS_PER_TURN = 3;
@@ -303,7 +304,9 @@ export function makePlants(seed, land, mountains, map = null) {
 
 // Without a seed the land is all empty grass.
 // endless: the game has no last year. map: the id of a named map, see LAYOUTS in maps.js.
-export function newGame(mode, seed = null, { endless = false, map = null, extras = {}, salt = 0 } = {}) {
+// scenario: the id of a scenario town (see scenarios.js), which brings its own map, money and starting town.
+export function newGame(mode, seed = null, { endless = false, map = null, extras = {}, salt = 0, scenario = null } = {}) {
+  if (scenario !== null) return newScenario(SCENARIOS[scenario], scenario, salt);
   const { players } = MODES[mode];
   const land = seed === null ? Array(COLS * ROWS).fill(null) : makeLand(seed, map);
   const mountains = seed === null ? Array(COLS * ROWS).fill(null) : makeMountains(seed, land, map);
@@ -340,6 +343,26 @@ export function newGame(mode, seed = null, { endless = false, map = null, extras
     over: false,
   };
 }
+
+// A scenario is a normal 1 player game with its starting town put in.
+function newScenario({ seed, map, money, extras = {}, start }, scenario, salt) {
+  const game = newGame('solo', seed, { map, extras, salt });
+  const [tiles, land, mountains, plants] = [game.tiles, game.land, game.mountains, game.plants].map((list) => list.slice());
+  for (const [type, col, row] of start) {
+    const index = row * COLS + col;
+    tiles[index] = { type, owner: type === 'road' ? null : 0 };
+    land[index] = mountains[index] = plants[index] = null;
+  }
+  // Parks, trees and flowers beside a factory have withered already.
+  tiles.forEach((tile, index) => {
+    if (!isFactory(tile)) return;
+    for (const i of surrounding(index)) if (plants[i]) plants[i] = { ...plants[i], withers: 0 };
+  });
+  return refreshLevels({ ...game, scenario, money: [money], tiles, land, mountains, plants });
+}
+
+// The years a timed game lasts.
+export const yearsOf = (state) => scenarioOf(state)?.years ?? MODES[state.mode].years;
 
 export const hasExtra = (state, id) => state.extras?.[id] === true;
 
@@ -970,7 +993,8 @@ export function advanceMonth(state) {
 
 export function endTurn(state) {
   if (state.over) return state;
-  const { players, years } = MODES[state.mode];
+  const { players } = MODES[state.mode];
+  const years = yearsOf(state);
   const current = (state.current + 1) % players;
   const year = current === 0 ? state.year + 1 : state.year;
   // A game only ends when a year does, so both players have had the same number of turns.
@@ -1006,6 +1030,8 @@ export function keepPlaying(state) {
 
 export function result(state) {
   const scores = state.money.map((_, player) => stats(state, player).score);
+  // A scenario gives one star for each goal, not for points.
+  if (state.scenario) return { scores, stars: goalsOf(state).filter(({ done }) => done).length };
   if (state.mode === 'solo') {
     return { scores, stars: STAR_GOALS.filter((goal) => scores[0] >= goal).length };
   }
