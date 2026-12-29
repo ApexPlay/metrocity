@@ -138,7 +138,7 @@
   .game > .panel .fork .upgrade span span { font-size: .7rem; }
 
   .game > .players, .game > .news { top: 2.9rem; }
-  .report { bottom: 7.6rem; }
+  .report { bottom: calc(var(--hud-bottom, 9rem) + .5rem); }
 }
 @media (min-width: 860px) and (max-width: 1099px) {
   .game > .panel { grid-template-columns: 14rem minmax(0, 1fr) 15.5rem; column-gap: .8rem; }
