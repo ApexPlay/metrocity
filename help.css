@@ -79,3 +79,7 @@
   outline-offset: -2px;
 }
 .game[data-view="iso"] .map .tile.doomed::before { clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }
+
+/* A raised hill is a low mountain, and planted trees are small until they grow. */
+.tile.hill > svg:first-child { transform: scale(.7); transform-origin: 50% 80%; }
+.tile.young .plants { transform: scale(.55); transform-origin: 50% 80%; }

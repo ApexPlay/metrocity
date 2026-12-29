@@ -4,7 +4,7 @@ import {
   BUILDINGS, COLS, MOUNTAINS, NEXT_LEVEL, RIVER_COL, ROWS,
   act, harmsGreenery, homeSize, incomeBreakdown, isBuilt, isHome, jobsOf, kindOf, monthsOf, priceOf, whenFinished, working,
 } from './game.js';
-import { isWater } from './maps.js';
+import { LAND_TOOLS, isWaterIn } from './terrain.js';
 import { demandMood } from './hud.js';
 
 const START_GAP = 4; // Tiles from the bridge to where a city with no buildings yet starts.
@@ -38,11 +38,26 @@ export function spotFade(state, player) {
 const plural = (n, one, many = `${one}s`) => `${Math.abs(n)} ${Math.abs(n) === 1 ? one : many}`;
 const signed = (n) => (n > 0 ? `+${n}` : `−${-n}`);
 
+const LAND_TOOL_LINES = {
+  trees: 'Grown in 6 months.',
+  pond: 'Counts as water.',
+  fill: 'Makes dry land you can build on.',
+  hill: 'Stops factory smoke from spreading past it.',
+};
+
 // What using `tool` on this spot would cost and give once everything is ready, or null if it is not allowed.
 export function buildPreview(state, tool, index) {
   const move = act(state, tool, index);
   if (!move.ok) return null;
   // What is inside a mountain stays a secret, so its preview never looks at the result.
+  if (LAND_TOOLS[tool]) {
+    const { name, cost } = LAND_TOOLS[tool];
+    const lines = [LAND_TOOL_LINES[tool], 'Does not use up a build.'];
+    return { title: `${name} · $${cost}`, lines };
+  }
+  if (state.mountains[index]?.hill) {
+    return { title: `Level the hill · $${MOUNTAINS.cost}`, lines: ['Frees this land.'] };
+  }
   if (state.mountains[index]) {
     return { title: `Clear the mountain · $${MOUNTAINS.cost}`, lines: ['Frees this land. There is no undo.'] };
   }
@@ -56,7 +71,7 @@ export function buildPreview(state, tool, index) {
   const title = `${clearing ? 'Clear the ' : ''}${building.name} · ${price}${wait}`;
   if (type === 'road') {
     if (!clearing) return { title, lines: ['Lets you build beside it. Everyone can use it.', 'Does not use up a build.'] };
-    const name = isWater(state.map, index) ? 'bridge' : 'road';
+    const name = isWaterIn(state, index) ? 'bridge' : 'road';
     return {
       title: `Clear the ${name} · ${price}`,
       lines: [`This ${name} will be gone${state.mode === 'duo' ? ' for both cities' : ''}. No money back.`, 'Does not use up a build.'],

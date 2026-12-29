@@ -5,9 +5,10 @@ import { firstRoads, layoutOf } from './maps.js';
 import {
   BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
-  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, isWater, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
+  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
   tallyKey,
 } from './game.js';
+import { LAND_TOOLS, isWaterIn } from './terrain.js';
 import {
   ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture,
 } from './art.js';
@@ -25,6 +26,7 @@ import { createSmoke } from './motion.js';
 import { comingSoon, nextView, viewById, viewText } from './views.js';
 import { SPEEDS, SPEED_KEY, parseSpeed } from './speed.js';
 import { rotateCell, rotateLinks, rotatePoint, unrotateCell, unrotateDir, unrotatePoint } from './rotate.js';
+import { findJunctions, findRoutes, giveWay, placeOnRoutes, poseAt, timeRoute } from './traffic.js';
 import { isMuted, playBuild, playTurn, playUndo, playWin, setMuted, setWind } from './sound.js';
 import { breezeHtml, breezeOn, windGain } from './breeze.js';
 
@@ -36,18 +38,19 @@ const SAVE_KEY = 'metrocity-save';
 // Roads are free of the build limit, so Undo needs a limit of its own to keep a month quick to work out.
 const UNDO_STEPS = 30;
 const LENGTH_KEY = 'metrocity-length';
+const LAND_IDS = ['clear', ...Object.keys(LAND_TOOLS)]; // Tools with no city level and no building.
 const EXTRA_KEYS = { u: 'levelup', Backspace: 'clear' }; // Level Up and Clear also keep their own keys.
 const TOOL_NAMES = { clear: 'Bulldozer', levelup: 'Level Up' };
-const toolName = (id) => TOOL_NAMES[id] ?? BUILDINGS[id].name;
+const toolName = (id) => TOOL_NAMES[id] ?? LAND_TOOLS[id]?.name ?? BUILDINGS[id].name;
 // One word under each build card. A card without an entry uses its own name.
-const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station' };
+const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
 const cardName = (id) => CARD_NAMES[id] ?? toolName(id);
 const TOOL_TABS = [
   { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'] },
   { id: 'work', label: 'Work', tools: ['factory', 'farm', 'mine', 'windmill', 'waterwheel', 'lumbermill', 'levelup'] },
   { id: 'civic', label: 'Civic', tools: ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower'] },
   { id: 'fun', label: 'Fun', tools: ['park', 'bandstand', 'cinema', 'dock', 'station'] },
-  { id: 'land', label: 'Land', tools: ['clear'] },
+  { id: 'land', label: 'Land', tools: ['clear', 'trees', 'pond', 'fill', 'hill'] },
   { id: 'upgrades', label: 'Upgrades', tools: [] }, // Shows the skill tree instead.
 ];
 // Upgraded buildings have no button of their own: the Level Up tool makes them.
@@ -93,8 +96,7 @@ let lastPointer = 'mouse';
 let fresh = []; // Tiles that just changed, which pop into view.
 let bounced = [];
 let carsKey = '';
-const semis = new Map(); // Which spots in traffic hold a semi-truck right now.
-let traffic = []; // The trip of each car, in the order they are drawn.
+let traffic = []; // Each car: its route, when it started on it, its element and drive animation.
 let barsHtml = '';
 let message = '';
 let idleMessage = ''; // The last status text nobody has replaced yet; it is refreshed each month.
@@ -683,7 +685,7 @@ function showMenu() {
 }
 
 // What the info box says after switching tabs. It only talks about the cards in view.
-const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun and travel: parks, music, movies, boats and trains.', land: 'Pick the bulldozer to clear buildings, roads and mountains.', upgrades: 'Pick an upgrade for your city.' };
+const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun and travel: parks, music, movies, boats and trains.', land: 'Clear with the bulldozer, or plant trees, dig ponds, fill water and raise hills.', upgrades: 'Pick an upgrade for your city.' };
 function tabMessage(tab) {
   if (!state || state.over) return message;
   if (TAB_OF[tool] === tab) return helpFor(tool);
@@ -702,6 +704,7 @@ function helpFor(id) {
     const list = Object.keys(NEXT_LEVEL).map(nameOf);
     return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COST} and 1 build. The old one keeps working until the new one is ready.`;
   }
+  if (LAND_TOOLS[id]) return LAND_TOOLS[id].help;
   const { help } = BUILDINGS[id];
   const months = monthsOf(state, id);
   return months ? `${help} Takes ${months} months to build.` : help;
@@ -712,7 +715,7 @@ function pickTool(id) {
   marked = null;
   tool = id;
   activeTab = TAB_OF[id] ?? activeTab;
-  const locked = id !== 'clear' && !state.over && lockedReason(state, id);
+  const locked = !LAND_IDS.includes(id) && !state.over && lockedReason(state, id);
   message = locked ? `${locked} You have ${stats(state, state.current).people}.` : helpFor(id);
   message = `${toolName(id)}, ${toolPrice(id)}. ${message}`; // The cards show no names, so this line does.
   render();
@@ -861,8 +864,9 @@ function build(index) {
     const after = stats(move.state, state.current);
     const earlier = state;
     const demolished = Boolean(state.mountains[index]);
+    const hill = Boolean(state.mountains[index]?.hill);
     // No going back past a demolished mountain, or players could peek inside for free.
-    if (demolished) {
+    if (demolished && !hill) {
       history = [];
     } else {
       history = [...history, state].slice(-UNDO_STEPS);
@@ -875,7 +879,7 @@ function build(index) {
     if (demolished) {
       message = move.found
         ? `There was ${move.found.name} in the Mountain! Earned $${move.found.worth} from it.`
-        : 'The mountain is gone. This land is free now.';
+        : `The ${hill ? 'hill' : 'mountain'} is gone. This land is free now.`;
       if (move.found) showPop(index, `+$${move.found.worth}`);
     } else {
       message = tile && !isBuilt(state, tile)
@@ -1382,170 +1386,122 @@ function onMapKey(event) {
   tiles[next].focus();
 }
 
-const rollSemi = () => Math.random() < SEMI_CHANCE;
-
-// Keeps what drives in a spot when the map is redrawn, so nothing changes shape mid-road.
-// `cab` is the end of the truck that leads: right, left, top or bottom.
-function vehicleAttrs(spot, classes, cab) {
-  if (!semis.has(spot)) semis.set(spot, rollSemi());
-  return `class="car ${classes} cab-${cab}${semis.get(spot) ? ' semi' : ''}" data-spot="${spot}"`;
-}
-
-// Vehicles are faded out at the end of each trip, so that is when the next car or semi-truck is picked.
-function onTripEnd(event) {
-  const { spot } = event.target.dataset;
-  semis.set(spot, rollSemi());
-  event.target.classList.toggle('semi', semis.get(spot));
-}
-
-function roadSegments(length, hasRoad) {
-  const segs = [];
-  let start = -1;
-  for (let i = 0; i <= length; i++) {
-    if (i < length && hasRoad(i)) {
-      if (start === -1) start = i;
-    } else if (start !== -1) {
-      segs.push([start, i - 1]);
-      start = -1;
-    }
-  }
-  return segs;
-}
-
 // Stacking order of a car in 2.5D: the z-index of the tile it is on (row + col + 2, see updateTile). The drive animation
-// slides it between the two ends, so buildings nearer the camera cover it and it covers the road behind.
+// slides it along its route, so buildings nearer the camera cover it and it covers the road behind.
 const isoDepth = (depth) => Math.round(depth + 1.5);
+
+// Tiles a second at most, and tiles of route for each car, in each view.
+const CAR_PACE = { iso: { top: 3, spacing: 32 }, flat: { top: 1.1, spacing: 11 } };
+let routes = []; // The loops the cars drive, see traffic.js.
+let junctions = new Set();
+let nextCar = 0;
+const CAR_HALF = 0.19; // Half the length of a car and of a semi-truck, in tiles.
+const SEMI_HALF = 0.35;
+const TICK = 100; // Milliseconds between looks at who has to wait.
+
+const now = () => document.timeline.currentTime ?? 0;
+// How far a car is into its route, in seconds. A waiting car stays where it stopped.
+const carTime = (car) => car.stopped ?? (now() - car.start) / 1000;
+// Where a car is this many seconds from now.
+const carPose = (car, later = 0) => poseAt(routes[car.route], carTime(car) + later);
+
+// Runs or holds a car's animation. Cars that wait, or are out of view, are paused.
+function runCar(car) {
+  if (car.stopped !== null) {
+    car.drive.pause();
+    car.drive.currentTime = car.stopped * 1000;
+  } else if (car.element.hasAttribute('data-off')) {
+    car.drive.pause();
+  } else {
+    // Setting the start time again picks up where the car would be by now, so cars keep their spacing.
+    car.drive.startTime = car.start;
+  }
+}
+
+// Stops cars before a junction that is taken, or behind a car that waits, and starts them again.
+let lookedAt = 0;
+function steerCars() {
+  if (document.hidden || !traffic.length) return;
+  const passed = Math.min(0.5, (now() - lookedAt) / 1000);
+  lookedAt = now();
+  for (const car of traffic) car.time = carTime(car);
+  giveWay(routes, traffic, junctions, (TICK * 2) / 1000, passed);
+  for (const car of traffic) {
+    if (car.go === (car.stopped === null)) continue;
+    if (car.go) car.start = now() - car.stopped * 1000;
+    car.stopped = car.go ? null : car.time;
+    runCar(car);
+  }
+}
+setInterval(steerCars, TICK);
+
+// The drive animation of one car: along its route and facing the way it goes on screen.
+function driveFrames({ points, times, seconds }) {
+  let angle = null;
+  return points.map((p, i) => {
+    let at;
+    let heading = p.h;
+    if (view === 'iso') {
+      const along = (p.h * Math.PI) / 180;
+      const a = project(p.x, p.y);
+      const b = project(p.x + Math.cos(along) * 0.1, p.y + Math.sin(along) * 0.1);
+      heading = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      at = [a.x / ISO.viewW, a.y / ISO.viewW];
+    } else {
+      at = [p.x / COLS, p.y / ROWS];
+    }
+    angle = angle === null ? heading : angle + ((((heading - angle + 180) % 360) + 360) % 360) - 180;
+    // cqw (the map's width) lets the cars move with `translate`, which does not redo the page layout every frame.
+    return { offset: i === points.length - 1 ? 1 : times[i] / seconds, translate: `${at[0] * 100}cqw ${at[1] * 100}cqw`, rotate: `${angle.toFixed(1)}deg` };
+  });
+}
 
 function renderCars() {
   const nextKey = `${view}${turn}:${state.tiles.map((t) => (t?.type === 'road' ? 'R' : '.')).join('')}`;
   if (nextKey === carsKey) return;
   carsKey = nextKey;
 
-  const cars = [];
-  traffic = [];
-  const mainRow = Math.floor(ROWS / 2);
-  const { crossCol } = layoutOf(state.map);
-
-  // Find contiguous horizontal runs (main road plus any player-built horizontal streets >= 3 tiles).
-  const hRuns = [];
-  for (let row = 0; row < ROWS; row++) {
-    for (const [c0, c1] of roadSegments(COLS, (c) => isRoad(row * COLS + c))) {
-      const len = c1 - c0 + 1;
-      if (row === mainRow ? len >= 2 : len >= 3) hRuns.push([row, c0, c1]);
-    }
-  }
-  // Find contiguous vertical runs >= 3 tiles.
-  const vRuns = [];
-  for (let col = 0; col < COLS; col++) {
-    for (const [r0, r1] of roadSegments(ROWS, (r) => isRoad(r * COLS + col))) {
-      if (r1 - r0 + 1 >= 3) vRuns.push([col, r0, r1]);
-    }
-  }
-
-  if (view === 'iso') {
-    // One car along a run, from game point (x0, y0) to (x1, y1), drawn on the turned map: it faces the way it drives on screen.
-    const isoCar = (spot, color, [x0, y0], [x1, y1], seconds, delay) => {
-      const [a, b] = [project(x0, y0), project(x1, y1)];
-      const [dx, dy] = [b.x - a.x, b.y - a.y];
-      const [z0, z1] = [isoDepth(depthOf(x0, y0)), isoDepth(depthOf(x1, y1))];
-      // cqw (the map's width) lets the cars move with `translate`, which does not redo the page layout every frame.
-      const pct = (p) => [`${(p.x / ISO.viewW) * 100}cqw`, `${(p.y / ISO.viewW) * 100}cqw`];
-      const [px0, py0] = pct(a);
-      const [px1, py1] = pct(b);
-      const rot = dx * dy > 0 ? '26.5deg' : '-26.5deg';
-      return `<span ${vehicleAttrs(spot, 'car-iso', dx > 0 ? 'right' : 'left')} style="--car-color:${color};--x0:${px0};--y0:${py0};--x1:${px1};--y1:${py1};--z0:${z0};--z1:${z1};--rot:${rot};z-index:${z0};animation:drive-iso ${seconds.toFixed(2)}s linear ${delay.toFixed(2)}s infinite"></span>`;
-    };
-    hRuns.forEach(([row, c0, c1]) => {
-      const count = row === mainRow ? 4 : 1;
-      const startC = c0 === 0 ? -0.05 : c0 + 0.25;
-      const endC = c1 === COLS - 1 ? COLS + 0.05 : c1 + 0.75;
-      const span = Math.max(2, endC - startC);
-      for (let i = 0; i < count; i++) {
-        const rev = (i + row) % 2 === 1;
-        const laneR = row + (rev ? 0.39 : 0.61);
-        const dur = (span / COLS) * (9 + i * 2.1);
-        const delay = -(i * 2.6 + row * 0.9);
-        traffic.push({ row: row + (rev ? 0.39 : 0.61), from: rev ? endC : startC, to: rev ? startC : endC, seconds: dur });
-        cars.push(isoCar(`row-${row}-${c0}-${i}`, CAR_COLORS[(i + row) % CAR_COLORS.length], [rev ? endC : startC, laneR], [rev ? startC : endC, laneR], dur, delay));
-      }
-    });
-    vRuns.forEach(([col, r0, r1]) => {
-      const startR = r0 === 0 ? -0.05 : r0 + 0.25;
-      const endR = r1 === ROWS - 1 ? ROWS + 0.05 : r1 + 0.75;
-      const span = Math.max(2, endR - startR);
-      const count = col === crossCol ? 4 : 1; // A map's own second road is as busy as the main road.
-      for (let i = 0; i < count; i++) {
-        const rev = (i + col) % 2 === 1;
-        const laneC = col + (rev ? 0.39 : 0.61);
-        const dur = (span / ROWS) * (9 + (col % 3) * 1.8 + i * 2.1);
-        traffic.push({ col: laneC, from: rev ? endR : startR, to: rev ? startR : endR, seconds: dur });
-        cars.push(isoCar(`col-${col}-${r0}${i ? `-${i}` : ''}`, CAR_COLORS[(col + 1 + i) % CAR_COLORS.length], [laneC, rev ? endR : startR], [laneC, rev ? startR : endR], dur, -(col * 1.4 + i * 2.6)));
-      }
-    });
-  } else {
-    hRuns.forEach(([row, c0, c1]) => {
-      const startC = c0 === 0 ? -0.02 : c0 + 0.25;
-      const endC = c1 === COLS - 1 ? COLS + 0.02 : c1 + 0.75;
-      const sPct = `${(startC / COLS) * 100}cqw`;
-      const ePct = `${(endC / COLS) * 100}cqw`;
-      const span = Math.max(2, endC - startC);
-      const count = row === mainRow ? Math.max(6, Math.round(span / 5.5)) : Math.max(1, Math.round(span / 10));
-      for (let i = 0; i < count; i++) {
-        const rev = (i + row) % 2 === 1;
-        const laneY = ((row + (rev ? 0.39 : 0.61)) / ROWS) * 100;
-        const dur = span * (0.9 + (i % 3) * 0.14);
-        const delay = -((i / count) * dur + row * 0.7);
-        traffic.push({ row: row + (rev ? 0.39 : 0.61), from: rev ? endC : startC, to: rev ? startC : endC, seconds: dur });
-        cars.push(
-          `<span ${vehicleAttrs(`row-${row}-${c0}-${i}`, 'car-h', rev ? 'left' : 'right')} style="--car-color:${CAR_COLORS[(i + row) % CAR_COLORS.length]};--lane:${laneY}cqw;--start:${rev ? ePct : sPct};--end:${rev ? sPct : ePct};animation:drive-seg-x ${dur.toFixed(2)}s linear ${delay.toFixed(2)}s infinite"></span>`,
-        );
-      }
-    });
-    vRuns.forEach(([col, r0, r1]) => {
-      const startR = r0 === 0 ? -0.02 : r0 + 0.25;
-      const endR = r1 === ROWS - 1 ? ROWS + 0.02 : r1 + 0.75;
-      const sPct = `${(startR / ROWS) * 100}cqw`;
-      const ePct = `${(endR / ROWS) * 100}cqw`;
-      const span = Math.max(2, endR - startR);
-      const count = col === crossCol ? Math.max(6, Math.round(span / 5.5)) : 1;
-      for (let i = 0; i < count; i++) {
-        const rev = (i + col) % 2 === 1;
-        const laneX = ((col + (rev ? 0.39 : 0.61)) / COLS) * 100;
-        const dur = span * (0.95 + ((col + i) % 3) * 0.15);
-        const delay = (i / count) * dur + col * 1.4;
-        traffic.push({ col: col + (rev ? 0.39 : 0.61), from: rev ? endR : startR, to: rev ? startR : endR, seconds: dur });
-        const color = CAR_COLORS[(col + 1 + i) % CAR_COLORS.length];
-        cars.push(
-          `<span ${vehicleAttrs(`col-${col}-${r0}${i ? `-${i}` : ''}`, 'car-v', rev ? 'top' : 'bottom')} style="--car-color:${color};--lane:${laneX}cqw;--start:${rev ? ePct : sPct};--end:${rev ? sPct : ePct};animation:drive-seg-y ${dur.toFixed(2)}s linear -${delay.toFixed(2)}s infinite"></span>`,
-        );
-      }
-    });
-  }
-  $('cars').innerHTML = cars.join('');
+  // Cars already out stay where they are, as long as their road is still there.
+  const old = traffic.map((car) => ({ ...carPose(car), car }));
+  const { top, spacing } = CAR_PACE[view === 'iso' ? 'iso' : 'flat'];
+  const roadAt = (col, row) => isRoad(row * COLS + col);
+  routes = findRoutes(roadAt, COLS, ROWS).map((points) => timeRoute(points, top));
+  junctions = findJunctions(roadAt, COLS, ROWS);
+  const layer = $('cars');
+  layer.textContent = '';
+  traffic = placeOnRoutes(routes, old, spacing).map(({ route, time, car }) => {
+    const id = car?.id ?? nextCar++;
+    const color = car?.color ?? CAR_COLORS[id % CAR_COLORS.length];
+    const semi = car?.semi ?? Math.random() < SEMI_CHANCE;
+    const element = document.createElement('span');
+    element.className = `car cab-right${view === 'iso' ? ' car-iso' : ''}${semi ? ' semi' : ''}`;
+    element.style.setProperty('--car-color', color);
+    layer.append(element);
+    const drive = element.animate(driveFrames(routes[route]), { duration: routes[route].seconds * 1000, iterations: Infinity });
+    const start = now() - time * 1000;
+    drive.startTime = start;
+    const half = semi ? SEMI_HALF : CAR_HALF;
+    return { id, color, semi, half, route, start, stopped: null, waited: car?.waited, element, drive };
+  });
+  steerCars();
   placeCars();
-}
-
-// How far a car is along its trip, 0 to 1.
-function tripOf(car, i) {
-  // Asking an element for its animations is slow, so each car's is looked up once and kept.
-  if (car.drive === undefined) car.drive = $('cars').children[i]?.getAnimations?.()[0] ?? null;
-  return car.drive?.effect.getComputedTiming().progress ?? 0;
 }
 
 // Which tile a car is on decides what covers it. Animating z-index in CSS kept the whole page busy on every frame,
 // so it is set here when it changes, and cars out of view are paused.
 function placeCars() {
   if (view !== 'iso' || !sight || document.hidden) return;
-  traffic.forEach((car, i) => {
-    const element = $('cars').children[i];
-    if (!element) return;
-    const along = car.from + (car.to - car.from) * tripOf(car, i);
-    const [x, y] = car.row === undefined ? [car.col, along] : [along, car.row];
+  traffic.forEach((car) => {
+    const { x, y } = carPose(car);
     const point = project(x, y);
     const [fx, fy] = [point.x / ISO.viewW, point.y / ISO.viewH];
-    element.toggleAttribute('data-off', fx < sight.left || fx > sight.right || fy < sight.top || fy > sight.bottom);
+    const off = fx < sight.left || fx > sight.right || fy < sight.top || fy > sight.bottom;
+    if (off !== car.element.hasAttribute('data-off')) {
+      car.element.toggleAttribute('data-off', off);
+      runCar(car);
+    }
     const depth = String(isoDepth(depthOf(x, y)));
-    if (element.style.zIndex !== depth) element.style.zIndex = depth;
+    if (car.element.style.zIndex !== depth) car.element.style.zIndex = depth;
   });
 }
 setInterval(placeCars, 125); // The same beat as the turning things, see styles.css.
@@ -1554,13 +1510,12 @@ setInterval(placeCars, 125); // The same beat as the turning things, see styles.
 function roadIsClear(a, b, seconds) {
   const crossesRow = Math.abs(b.row - a.row) > Math.abs(b.col - a.col);
   const [along, across] = crossesRow ? ['col', 'row'] : ['row', 'col'];
-  return traffic.every((car, i) => {
-    const lane = car[across];
-    if (lane === undefined || lane < Math.min(a[across], b[across]) || lane > Math.max(a[across], b[across])) return true;
-    const trip = tripOf(car, i);
+  const axis = { col: 'x', row: 'y' };
+  const [low, high] = [Math.min(a[across], b[across]), Math.max(a[across], b[across])];
+  return traffic.every((car) => {
     for (let later = 0; later <= seconds + 0.1; later += 0.1) {
-      const done = (trip + later / car.seconds) % 1;
-      if (Math.abs(car.from + (car.to - car.from) * done - a[along]) < CAR_SPACE) return false;
+      const at = carPose(car, later);
+      if (at[axis[across]] >= low && at[axis[across]] <= high && Math.abs(at[axis[along]] - a[along]) < CAR_SPACE) return false;
     }
     return true;
   });
@@ -1617,7 +1572,7 @@ function render() {
   $('finish-game').hidden = !(state.endless && state.mode === 'duo' && !state.over);
   $('finish-game').disabled = Boolean(state.finishing);
   $('finish-game').textContent = state.finishing ? 'Last turns' : 'Finish game';
-  const canStillBuild = state.buildsLeft > 0 && TOOLS.some((id) => id !== 'clear' && usesBuild(id) && !lockedReason(state, id) && canAfford(state, id));
+  const canStillBuild = state.buildsLeft > 0 && TOOLS.some((id) => !LAND_IDS.includes(id) && usesBuild(id) && !lockedReason(state, id) && canAfford(state, id));
   const doneBuilding = !state.over && !canStillBuild;
   endBtn.classList.toggle('not-ready', !state.over && canStillBuild);
   endBtn.classList.toggle('ready-pulse', doneBuilding);
@@ -1808,7 +1763,7 @@ function renderTool(button, id, { built = 0, coming = 0 } = {}) {
   button.setAttribute('aria-pressed', id === tool);
   button.disabled = state.over;
   // Still pickable, so players can read what it does while they save up.
-  const locked = !state.over && id !== 'clear' && Boolean(lockedReason(state, id));
+  const locked = !state.over && !LAND_IDS.includes(id) && Boolean(lockedReason(state, id));
   const short = id === 'clear' ? Math.max(0, ROAD_CLEAR_COST - state.money[state.current]) : moneyShort(state, id);
   const tooCostly = !state.over && !locked && short > 0;
   button.classList.toggle('locked', locked);
@@ -2149,7 +2104,8 @@ function renderTile(element, index) {
   const row = Math.floor(index / COLS);
   const alt = (row + col) % 2 === 1;
   const allowed = !problemWith(state, tool, index);
-  const showGhost = allowed && index === hovered;
+  const hill = Boolean(state.mountains[index]?.hill);
+  const showGhost = allowed && index === hovered && !LAND_TOOLS[tool];
   const kind = state.land[index];
   const plant = plantAt(state, index);
 
@@ -2179,12 +2135,12 @@ function renderTile(element, index) {
   ], turn);
   // Water wheels stand on the side where the river is.
   // The sides (up, right, down, left) that touch water. The river runs off the edge of the map, like the roads.
-  const wet = isWater(index, state.map);
+  const wet = isWaterIn(state, index);
   const shores = [
-    row === 0 ? wet : isWater(index - COLS, state.map),
-    col < COLS - 1 && isWater(index + 1, state.map),
-    row === ROWS - 1 ? wet : isWater(index + COLS, state.map),
-    col > 0 && isWater(index - 1, state.map),
+    row === 0 ? wet : isWaterIn(state, index - COLS),
+    col < COLS - 1 && isWaterIn(state, index + 1),
+    row === ROWS - 1 ? wet : isWaterIn(state, index + COLS),
+    col > 0 && isWaterIn(state, index - 1),
   ];
   // In a bend of a creek a wheel takes the side the flat view also shows.
   const beside4 = shores[1] || shores[3] ? [false, shores[1], false, shores[3]] : shores;
@@ -2212,8 +2168,10 @@ function renderTile(element, index) {
   const people = isHome(tile) && isBuilt(state, tile) ? size : 0;
   const classes = ['tile'];
   if (alt) classes.push('alt');
+  if (hill) classes.push('hill');
+  if (plant && state.plants[index].ready && !isBuilt(state, state.plants[index])) classes.push('young');
   const leftOf = beside(index, view === 'iso' ? unrotateDir(3, turn) : 3);
-  if (leftOf >= 0 && isWater(leftOf, state.map)) classes.push('river-left'); // Turns water wheels to the river.
+  if (leftOf >= 0 && isWaterIn(state, leftOf)) classes.push('river-left'); // Turns water wheels to the river.
   if (allowed) {
     classes.push('allowed');
     if (fadeKey[0] !== state.tiles || fadeKey[1] !== state.current) { fadeKey = [state.tiles, state.current]; fadeOf = spotFade(state, state.current); }
@@ -2263,7 +2221,7 @@ function renderTile(element, index) {
   // A bridge throws its shadow on the water just in front of it: on screen that bridge is above or to the left.
   const shade = wet && !tile ? [0, 3].find((side) => {
     const next = flows[side] ? beside(index, view === 'iso' ? unrotateDir(side, turn) : side) : -1;
-    return next >= 0 && isWater(next, state.map) && isRoad(next);
+    return next >= 0 && isWaterIn(state, next) && isRoad(next);
   }) ?? -1 : -1;
   const shown = atWork ?? tile?.type; // While it levels up, the old building is still there.
   const offered = tool === 'levelup' ? NEXT_LEVEL[tile?.type] : tool;
@@ -2275,7 +2233,7 @@ function renderTile(element, index) {
   const edged = isPark(tile) && !waiting && tile.withers !== undefined;
   let nextHtml;
   if (view === 'iso') {
-    const ground = wet ? waterIso(index, flows, narrow, shade) : mountain ? mountainIso(index, builtBehind) : kind ? landIso(kind) : tile ? '' : plant ? plantsIso(plant, index, quiet) : meadowIso(index, quiet);
+    const ground = wet ? waterIso(index, flows, narrow, shade) : mountain ? mountainIso(index, builtBehind || hill) : kind ? landIso(kind) : tile ? '' : plant ? plantsIso(plant, index, quiet) : meadowIso(index, quiet);
     const art = tile ? cached('iso', isoPicture, shown, isoLinks, size, isoFace, isoWater, coatOf(shown, index), extraOf(shown, state.upgrades[tile.owner])) : { ground: '', sprite: '' };
     const bridge = wet && tile?.type === 'road' && !waiting ? BRIDGE_ISO[(turn + deckTurn) % 2] : null;
     const lamp = tile?.type === 'road' && !waiting && !wet && (row + col) % 4 === 0 ? lampIso(isoLinks) : '';
@@ -2309,7 +2267,7 @@ function renderTile(element, index) {
 
   const labelTile = tile
     ? (wet && tile.type === 'road' ? 'Bridge' : BUILDINGS[shown].name)
-    : (wet ? 'River water' : mountain ? 'Mountain' : kind ? LAND[kind].name : plant ? PLANTS[plant].name : 'Empty land');
+    : (wet ? (state.terrain?.[index] ? 'Pond water' : 'River water') : hill ? 'Hill' : mountain ? 'Mountain' : kind ? LAND[kind].name : plant ? (classes.includes('young') ? 'Young trees' : PLANTS[plant].name) : 'Empty land');
   let label = labelTile;
   if (tile && kind) label += ` on ${LAND[kind].name.toLowerCase()}`;
   else if (kind && !mountain && !wet) label += `, ${landTip(kind).split(': ')[1].slice(0, -1)}`;
@@ -2400,7 +2358,7 @@ function renderMinimap() {
   const ctx = canvas.getContext('2d');
   const scale = canvas.width / COLS;
   // The terrain only changes when a tile, mountain or plant does, so it is painted once and copied.
-  const key = [state.tiles, state.mountains, state.plants, state.land, view === 'iso' ? turn : 0, $('game').dataset.season];
+  const key = [state.tiles, state.mountains, state.plants, state.terrain, state.land, view === 'iso' ? turn : 0, $('game').dataset.season];
   if (!minimapBase || key.some((part, i) => part !== minimapKey[i])) {
     minimapKey = key;
     minimapBase ??= document.createElement('canvas');
@@ -2415,7 +2373,7 @@ function renderMinimap() {
       const [row, col] = view === 'iso' ? rotateCell(row0, col0, turn, COLS) : [row0, col0]; // The minimap turns with the 2.5D map.
       const tile = state.tiles[i];
       let color = colors.grass;
-      if (isWater(i, state.map)) color = tile?.type === 'road' ? colors.road : colors.water;
+      if (isWaterIn(state, i)) color = tile?.type === 'road' ? colors.road : colors.water;
       else if (tile) {
         if (tile.type === 'road') color = colors.road;
         else if (isPark(tile)) color = colors.park;
@@ -2646,7 +2604,6 @@ $('scenario-cards').addEventListener('click', (event) => {
   replaceSave(() => startScenario(card.dataset.scenario));
 });
 $('map').addEventListener('keydown', onMapKey);
-$('cars').addEventListener('animationiteration', onTripEnd);
 $('undo').addEventListener('click', undo);
 $('pause').addEventListener('click', togglePause);
 {
