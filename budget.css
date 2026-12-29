@@ -1,0 +1,33 @@
+/* The Town money panel: a side card on a laptop, a sheet on a phone. */
+.budget-btn { display: block; width: 100%; min-height: 44px; margin-top: .4rem; }
+.budget-card {
+  position: absolute; z-index: 28; right: .75rem; bottom: calc(var(--hud-bottom, 9.6rem) + .75rem); width: 20rem;
+  max-height: calc(100% - var(--hud-bottom, 9.6rem) - 5rem); overflow-y: auto; box-sizing: border-box; padding: .6rem .7rem;
+  color: var(--ink, #2f3a2c); background: #fffaf0; border: 2px solid #d9c9a4; border-radius: 12px;
+  box-shadow: 0 6px 18px rgb(44 36 24 / .22); text-align: left;
+}
+.budget-card[hidden] { display: none; }
+.budget-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.budget-card h2 { margin: 0; font-size: 1rem; }
+.budget-card .budget-close { min-width: 44px; min-height: 44px; font-size: 1.3rem; }
+.budget-card p { margin: .25rem 0; font-size: .8rem; line-height: 1.3; }
+.budget-card fieldset { margin: .5rem 0 0; padding: 0; border: 0; min-width: 0; }
+.budget-card legend { padding: 0; margin-bottom: .25rem; font-weight: 800; font-size: .85rem; }
+.budget-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }
+.budget-loans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; }
+.budget-card .budget-choice {
+  display: grid; align-content: center; gap: .1rem; min-height: 56px; padding: .3rem .2rem; font: inherit; font-size: .8rem;
+  color: inherit; background: #fff; border: 2px solid #d9c9a4; border-radius: 10px; cursor: pointer;
+}
+.budget-card .budget-choice small { font-size: .7rem; line-height: 1.25; }
+/* The chosen one is marked with a tick and a thick edge, not only with color. */
+.budget-card .budget-choice[aria-pressed="true"] { border: 3px solid #2f3a2c; background: #e9f3dc; }
+.budget-card .budget-choice[aria-pressed="true"] b::before { content: "✓ "; }
+.budget-card .budget-wait { opacity: .75; }
+@media (max-width: 859px), (max-height: 500px) and (pointer: coarse) {
+  .budget-card {
+    position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 80dvh; border-radius: 16px 16px 0 0;
+    padding-bottom: calc(.6rem + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  }
+}
+.report .report-budget { grid-column: 1 / -1; font-weight: 700; }
