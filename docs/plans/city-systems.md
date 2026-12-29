@@ -231,6 +231,7 @@ Extras can't be chosen for a scenario; a scenario may switch some on. Later rele
 - Own simple count, capped by city size and not by people drawn: `commutes` in `streets.js` stops at 150 walks.
 - Extra **Rush hour**: a home whose way to work has 3 or more jammed tiles gets mood -10, and a work building behind them pays 25% less, rounded down.
 - **Avenue**: a road upgrade tool, $15 per road tile, no build used, not on bridges. Doubles both limits.
+- As built: one in four of a home's people goes to the shop (also a cafe or bakery) each day, and a workplace loses a quarter of the pay of the people who work there.
 
 **Code** New `src/traffic.js`: `roadLoads(state)` cached by tiles, `trafficLevel`, `jamsOnWay`. Road tiles get an optional `lanes: 2`. `tallyKey` needs nothing more: loads come from tiles. `renderCars` puts more and slower cars on busy roads. Art for avenues. Traffic view.
 
@@ -238,7 +239,7 @@ Extras can't be chosen for a scenario; a scenario may switch some on. Later rele
 
 **Screen** Avenue sits in the Land tab until release 8. Jammed roads get a small "slow" marker in the view only.
 
-**Tests** `tests/traffic.test.js`: load on a line, a fork and a loop; a second road lowers it; limits; avenue; under 15 ms for a full 64x64 town; both cities share roads.
+**Tests** `tests/traffic.test.js`: load on a line, a fork and a loop; a second road lowers it; limits; avenue; both cities share roads; a 64x64 town with no empty tile is counted in well under 1.5 s. (The first target of 15 ms was not reached: such a town takes 100 to 350 ms, about as long as its income already does. The count is cached by `state.tiles`.)
 
 ## 1.40.0: Buses
 

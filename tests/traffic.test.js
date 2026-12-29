@@ -202,7 +202,7 @@ test('both cities share the roads', () => {
   const state = town([
     ...street(10, 2, 30),
     [at(9, 2), 'apartment', 0], [at(11, 2), 'apartment', 1],
-    [at(9, 30), 'factory', 0], [at(11, 30), 'factory', 1],
+    [at(9, 30), 'factory', 0], [at(11, 30), 'factory', 1], [at(9, 29), 'factory', 0], [at(11, 29), 'factory', 1],
   ], { mode: 'duo' });
   const people = residents(state, at(9, 2)) + residents(state, at(11, 2));
   assert.equal(roadLoads(state)[at(10, 16)], people);
