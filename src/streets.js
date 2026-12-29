@@ -1,11 +1,11 @@
 // Where people live, work and walk. Pure functions only, like game.js, and just for show:
 // nothing here changes money or points.
 
-import { BUILDINGS, COLS, ROWS, jobsOf, residents, wither, working } from './game.js';
+import { BUILDINGS, COLS, ROWS, jobsOf, kindOf, residents, wither, working } from './game.js';
 import { isWaterIn } from './terrain.js';
 
 // Places people like to stop and admire on the way home.
-export const SIGHTS = ['park', 'windmill', 'megaturbine', 'waterwheel', 'hydroplant', 'grandpark', 'bandstand', 'dock', 'station'];
+export const SIGHTS = ['park', 'windmill', 'waterwheel', 'bandstand', 'dock', 'station'];
 // A sight is nearby if stopping there makes the walk home at most this many tiles longer.
 export const MAX_DETOUR = 6;
 // The most walks worked out at once.
@@ -50,7 +50,7 @@ const distance = (a, b) => Math.hypot(a.col - b.col, a.row - b.row);
 
 // The spot to admire a sight from: at the front, and on the dry side of a water wheel.
 function sightSpot(state, index) {
-  const riverOnRight = ['waterwheel', 'hydroplant', 'dock'].includes(state.tiles[index].type) && index % COLS < COLS - 1 && isWaterIn(state, index + 1);
+  const riverOnRight = ['waterwheel', 'dock'].includes(kindOf(state.tiles[index].type)) && index % COLS < COLS - 1 && isWaterIn(state, index + 1);
   return { x: riverOnRight ? 0.12 : 0.88, y: 0.86 };
 }
 
@@ -292,7 +292,7 @@ export function sightsNear(state, work, home) {
     Math.max(0, Math.abs(Math.floor(a / COLS) - Math.floor(b / COLS)) - 1),
   ) - 1e-9;
   return state.tiles.map((_, index) => index).filter((index) => {
-    if (index === work || !SIGHTS.includes(working(state, state.tiles[index])) || wither(state, index) === 1) return false;
+    if (index === work || !SIGHTS.includes(kindOf(working(state, state.tiles[index]))) || wither(state, index) === 1) return false;
     // Walks are never shorter than the straight line, so a sight far off the way is skipped without a search.
     if (gap(work, index) + gap(index, home) > straight.length + MAX_DETOUR) return false;
     const there = route(state, work, index, { toSight: true });

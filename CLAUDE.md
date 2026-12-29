@@ -98,6 +98,7 @@ There is nothing to install. Node 22 or newer is enough.
   shape of the state changes. `src/chart.js` draws the end chart and keeps its points few.
 - `src/streets.js` works out who works where and how they walk there, as pure functions.
 - `src/traffic.js` plans the loops the cars drive (corners, U-turns, slower on short roads) and who waits at a junction, as pure functions. Cars are only for show.
+  The end of the file holds the rules about how busy each road is (road loads, avenues, Rush hour).
 - `src/people.js` moves and draws the people on the sidewalks. They never change the rules.
 - `src/art.js` holds the tile pictures, as inline SVG: buildings, terrain, trees, mountains and small props.
 - `tests/` covers the rules; `tests/balance.test.js` checks that scripted towns still score the same, and `tests/fixtures/` holds old saves that must keep opening. `scripts/` holds the local server and the file checks.
@@ -117,6 +118,7 @@ There is nothing to install. Node 22 or newer is enough.
   inside them), and the plants, so the same seed always gives the same map. `src/main.js` picks a random seed. Without one the land is bare, which keeps tests simple.
 - **Buildings take time.** A building does nothing until `isBuilt` says so. Roads are instant.
   While a building levels up, the old one keeps working, so ask `working` which type counts right now.
+  Upgraded types have their own names: use `kindOf` to ask what kind a building is and `levelOf` for its level.
   A Clean Factory is still a factory: test `kindOf(type) === 'factory'`, never `type === 'factory'`. Only its smoke differs.
 - **Rule changes need tests** in `tests/game.test.js`. If you change costs, pay, or starting
   money, check that neither player gets an edge from going first or second.

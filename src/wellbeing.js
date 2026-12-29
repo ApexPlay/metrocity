@@ -2,7 +2,7 @@
 // Nobody is ever hurt: low safety only means mix-ups, such as lost bikes. No DOM.
 // mood.js imports this and game.js imports mood.js, so nothing here may use game.js until a function is called.
 import { COLS } from './maps.js';
-import { CITY_LEVELS, around, countNearby, kindOf, neighbors, residents, wither, working } from './game.js';
+import { CITY_LEVELS, around, countNearby, kindOf, levelOf, neighbors, residents, wither, working } from './game.js';
 import { hillBetween } from './terrain.js';
 
 const SMOKE_REACH = 3;
@@ -21,7 +21,9 @@ const kindAt = (state, index) => {
 function cleans(state, index) {
   if (wither(state, index) >= 1) return false;
   if (!state.tiles[index]) return ['trees', 'pines'].includes(state.plants[index]?.kind);
-  return working(state, state.tiles[index]) === 'greenhouse' || kindAt(state, index) === 'park';
+  const type = working(state, state.tiles[index]);
+  // A Greenhouse Farm and the farms leveled up from it, and every kind of park.
+  return type !== null && ((kindOf(type) === 'farm' && levelOf(type) >= 2) || kindOf(type) === 'park');
 }
 
 // The smoke of the smokiest factory or mine in reach, and which kind it is: { level, source }.

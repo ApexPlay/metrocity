@@ -44,8 +44,9 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - Tap the level on your city card to see what each level opens and how to level up a building.
 - With Level Up chosen, **Pick several** levels up a group at once: tap the buildings, drag a line over them, or press
   and hold and then drag, up to as many as you have builds left. Each pays its own price and one Undo takes all back.
-- Level up your finished windmills, water wheels, mines, farms, shops, parks, and factories for $100 and one build each. The old building keeps
-  working until the new one is ready:
+- Level up your finished windmills, water wheels, mines, farms, shops, and parks. Each of these has four levels: level 2 costs $100, level 3 $160
+  and level 4 $240, and each step is one build. Levels 3 and 4 open at city level 4. The plate in a building's corner has one
+  notch for each level. The old building keeps working until the new one is ready. Factories level up once, to a Clean Factory, for $100. Level 2:
 
   | From | To | Months | Jobs | Also |
   | --- | --- | --- | --- | --- |
@@ -56,6 +57,10 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   | Shop | Market | 4 | 7 at $7 a year | Still counts as a shop for events and Busy Shops |
   | Factory | Clean Factory | 4 | 6 at $5 a year | One step less smoke; every other factory rule stays. Not the Clean Factories city upgrade |
   | Park | Grand Park | 3 | none | +3 people for homes within 2 tiles, instead of +2 |
+
+  Levels 3 and 4: Shopping Arcade and Grand Bazaar (shop), Orchard Farm and Farm Estate (farm), Twin Shaft Mine and Grand Mine
+  (mine), Twin Turbine and Wind Park (windmill), Twin Wheel Hydro and River Powerhouse (water wheel), Fountain Park and Botanic
+  Garden (park). Level Up shows the jobs, pay and people of each step before you buy it.
 
 - A bank costs $250 and has 4 jobs that pay $5 a year each. It changes nothing for homes nearby.
 - The Upgrades tab is a skill tree. Each city buys its own upgrades and keeps them for the whole game, and they don't use up a build.
@@ -89,7 +94,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   building for $10, a road for $5 or a bridge for $10. It won't clear a road that some building needs (the other
   city's too), or the last road on the map. Hold and drag to clear a line of roads. A building that took 4 months or more asks
   first. On a phone, the first tap marks and the second tap clears.
-- The **Land** tab also shapes the ground, without using a build. **Plant Trees** costs $5 a tile (10 a year for each city); they grow in 6 months, help a Lumber Mill once grown, and wither near factories. **Dig a Pond** costs $30 (3 a year) and counts as water. **Fill Water** costs $40 and only fills a shallow edge (land on 2 or more sides), never the river boats use, and never beside a Water Wheel or River Dock. **Raise a Hill** costs $30; a hill stops factory smoke from spreading past it, and the Bulldozer levels it for $40.
+- The **Land** tab also shapes the ground, without using a build. **Plant Trees** costs $5 a tile (10 a year for each city); they grow in 6 months, help a Lumber Mill once grown, and wither near factories. **Dig a Pond** costs $30 (3 a year) and counts as water. **Fill Water** costs $40 and only fills a shallow edge (land on 2 or more sides), never the river boats use, and never beside a Water Wheel or River Dock. **Raise a Hill** costs $30; a hill stops factory smoke from spreading past it, and the Bulldozer levels it for $40. **Avenue** widens a road on land for $15 (never a bridge), so it holds twice the people.
 - A demand meter shows whether your town wants more homes, shops, or factories. It counts what is still being built.
 - The view starts close up on your town. With a building picked, the spots it fits are bright. Point at one (on a phone, press and hold it) to see what it costs and gives. The demand meter also says in words what your town wants.
 - Build cards show a picture, a short name, and a price or a lock and a level. Point at a card, a number or a demand bar (on a phone, press and hold it) to read its name and what it does.
@@ -99,7 +104,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   extra challenge **Moving homes** (off by default, under **Extra challenges** on the start screen): after 6 unhappy
   months in a row a person moves away, down to an empty home with a "For rent" sign, and people come back when things
   get better. A home that stays happy for a year gains 1 person.
-- **Clean air, safety, fire care and health.** Factories and mines make smoke (a Clean Factory one step less); trees, parks and greenhouses close by clear
+- **Clean air, safety, fire care and health.** Factories and mines make smoke (a Clean Factory one step less); trees, parks and greenhouse farms (leveled up or not) close by clear
   it. A police station and a park make streets safer (a town of 30 people or more needs police), a fire station or water
   tower gives fire care, and a clinic helps health. They change how happy a home feels, not people or money directly. Tap a
   to read its best and weakest of the four. Nobody is ever hurt: low safety means lost bikes and chalk.
@@ -108,7 +113,11 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   Clear the factory in time and they recover.
 - Parks next to a factory wither the same way. They stay on the map, but after a year they no longer add people to homes.
   They grow back when there is no factory next to them anymore.
-- Cars drive on the roads, and now and then a semi-truck. They turn at corners, turn around at dead ends, take turns at crossroads and go slower on short roads. They are just for show.
+- Cars drive on the roads, and now and then a semi-truck. They turn at corners, turn around at dead ends, take turns at crossroads and go slower on short roads. Busy roads get more and slower cars. The cars themselves are just for show.
+- **Traffic:** each day the people of a home go to the nearest free jobs by road, and some of them to the nearest shop. A road is quiet
+  under 12 people, busy from 12 and jammed from 24; an avenue holds twice as many. A second road or an avenue helps. With the extra
+  challenge **Rush hour** (off by default, under **Extra challenges** on the start screen), a home whose way to work has 3 or more
+  jammed tiles is less happy, and a workplace behind them earns a quarter less.
 - People walk from home to work and back. After work, some stop to admire a park, windmill, or water wheel near their
   way home. They wait for cars before they cross. This is just for show too.
 - Pick the length on the start screen: **20 years** or **Keep going**, which has no last year. The choice is remembered on this device.
@@ -133,7 +142,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up (`G` then picks several,
 Enter or Space takes one, `Esc` clears and then leaves), and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
 
-**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Happiness**, **Safety** and **Health** (the **People** group), and **Smoke**, **Fire care**, **Land value** (1 to 5 coins a tile; it only informs for now) and **Jobs**, your own city's workplaces (the **City** group). Pick one from the list, also on the legend card. A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
+**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Happiness**, **Safety** and **Health** (the **People** group), and **Smoke**, **Fire care**, **Traffic** (quiet, busy or jammed roads), **Land value** (1 to 5 coins a tile; it only informs for now) and **Jobs**, your own city's workplaces (the **City** group). Pick one from the list, also on the legend card. A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
 
 ## Work on it
 

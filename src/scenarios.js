@@ -70,7 +70,7 @@ const GOALS = {
     const now = smokyHomes(state);
     return { text: 'No home beside a factory', target: 0, now, done: now === 0 && count(state, isHome) > 0 };
   },
-  parks4: (state) => atLeast('4 parks', 4, count(state, (tile) => ['park', 'grandpark'].includes(working(state, tile)))),
+  parks4: (state) => atLeast('4 parks', 4, count(state, (tile) => kindOf(working(state, tile)) === 'park')),
   bridges3: (state) => atLeast('3 bridges over the river', 3, bridges(state)),
   allWork: (state) => {
     const { people, jobs } = stats(state, 0);

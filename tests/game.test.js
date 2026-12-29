@@ -1,10 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BUILDINGS, BUILDS_PER_TURN, CLEAR_COST, COLS, GRIND_PAY, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, ORES, ORE_ODDS, PATCH_DISTANCE, PATCH_SPACING, RIVER_COL, ROWS, SECONDS_PER_MONTH, STAR_GOALS, SUPPLY_BONUS, UPGRADES,
-  BRIDGE_CLEAR_COST, ROAD_CLEAR_COST, chance, hasExtra, priceOf, START_MONEY, START_YEAR, UPGRADE_COST, act, advanceMonth, buyUpgrade, canAfford, costOf, currentEvent, demand, incomeBreakdown, endTurn, grinding, homeSize, isBuilt, isWater, makeLand, makeMountains, landTip, nextFactorySupplied,
-  CITY_LEVELS, PLANTS, WITHER_MONTHS, cityLevel, lockedReason, moneyShort, refreshLevels, harmsGreenery, makePlants, milestones, statusTip, monthsLeft, neighbors, newGame, plantAt, problemWith, progress, reach, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working,
-  groupLevelUp, groupProblem, groupStep,
+  BUILDINGS, BUILDS_PER_TURN, CLEAR_COST, COLS, GRIND_PAY, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, ORES, ORE_ODDS, PATCH_DISTANCE, PATCH_SPACING, RIVER_COL, ROWS, SECONDS_PER_MONTH, STAR_GOALS, SUPPLY_BONUS, UPGRADES, BRIDGE_CLEAR_COST, ROAD_CLEAR_COST, chance, hasExtra, priceOf, START_MONEY, START_YEAR, UPGRADE_COST, act, advanceMonth, buyUpgrade, canAfford, costOf, currentEvent, demand, incomeBreakdown, endTurn, grinding, homeSize, isBuilt, isWater, makeLand, makeMountains, landTip, nextFactorySupplied, CITY_LEVELS, PLANTS, WITHER_MONTHS, cityLevel, lockedReason, moneyShort, refreshLevels, harmsGreenery, makePlants, milestones, statusTip, monthsLeft, neighbors, newGame, plantAt, problemWith, progress, reach, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, groupLevelUp, groupProblem, groupStep, LEVEL_UP_COSTS, levelUpCost, kindOf, levelOf,
 } from '../src/game.js';
 
 const ROAD_ROW = ROWS / 2;
@@ -711,7 +708,8 @@ const UPGRADED = [
 const LEVELS = [...UPGRADED, ['park', 'grandpark'], ['factory', 'cleanfactory']];
 
 test('windmills, water wheels, mines and farms can level up once, by their owner', () => {
-  assert.deepEqual(Object.entries(NEXT_LEVEL), LEVELS);
+  assert.deepEqual(Object.entries(NEXT_LEVEL).slice(0, 6), [...UPGRADED, ['park', 'grandpark']]);
+  assert.equal(NEXT_LEVEL.factory, 'cleanfactory');
   for (const [from, to] of UPGRADED) {
     const spot = at(ROAD_ROW - 1, 0);
     const before = withTiles(newGame('duo'), [[ROAD_ROW - 1, 0, from]]);
@@ -728,10 +726,57 @@ test('windmills, water wheels, mines and farms can level up once, by their owner
     assert.equal(working(state, state.tiles[spot]), to);
     assert.equal(stats(state, 0).jobs, BUILDINGS[to].jobs);
     assert.ok(BUILDINGS[to].jobs > BUILDINGS[from].jobs && BUILDINGS[to].pay >= BUILDINGS[from].pay);
-    assert.match(problemWith({ ...state, current: 0, buildsLeft: 1, money: [999, 999] }, 'levelup', spot), /top level/);
     assert.match(problemWith({ ...before, current: 1 }, 'levelup', spot), /other player/);
     assert.match(problemWith({ ...before, money: [LEVEL_UP_COST - 1, 0] }, 'levelup', spot), /costs \$100/);
   }
+});
+
+const CHAINS = {
+  windmill: ['megaturbine', 'twinturbine', 'windpark'],
+  waterwheel: ['hydroplant', 'twinhydro', 'powerhouse'],
+  mine: ['deepmine', 'twinmine', 'grandmine'],
+  farm: ['greenhouse', 'orchard', 'estate'],
+  shop: ['market', 'arcade', 'bazaar'],
+  park: ['grandpark', 'fountainpark', 'botanic'],
+};
+const rich = (state) => ({ ...state, current: 0, buildsLeft: 1, money: [999, 999] });
+const bigCity = (state) => ({ ...state, levels: state.levels.map(() => 4) });
+
+test('each building goes up three times, at a price for each step, then is at the top', () => {
+  assert.deepEqual(LEVEL_UP_COSTS, [100, 160, 240]);
+  const spot = at(ROAD_ROW - 1, 0);
+  for (const [base, steps] of Object.entries(CHAINS)) {
+    let state = bigCity(withTiles(newGame('solo'), [[ROAD_ROW - 1, 0, base]]));
+    let from = base;
+    steps.forEach((to, i) => {
+      assert.equal(NEXT_LEVEL[from], to);
+      assert.equal(levelUpCost(from), LEVEL_UP_COSTS[i]);
+      assert.deepEqual([kindOf(to), levelOf(to)], [base, i + 2]);
+      for (const key of ['jobs', 'people', 'wheat', 'ore']) assert.ok((BUILDINGS[to][key] ?? 0) >= (BUILDINGS[from][key] ?? 0), `${to} ${key}`);
+      const next = must(act(rich(state), 'levelup', spot));
+      assert.equal(next.money[0], 999 - LEVEL_UP_COSTS[i]);
+      assert.equal(next.buildsLeft, 0);
+      assert.equal(working(next, next.tiles[spot]), from);
+      state = next;
+      for (let month = 0; month < BUILDINGS[to].months; month++) state = advanceMonth(state);
+      state = bigCity(state);
+      assert.equal(working(state, state.tiles[spot]), to);
+      from = to;
+    });
+    assert.equal(levelOf(base), 1);
+    assert.match(problemWith(rich(state), 'levelup', spot), /top level/);
+  }
+});
+
+test('levels 3 and 4 wait for city level 4', () => {
+  const state = rich(withTiles(newGame('duo'), [[ROAD_ROW - 1, 0, 'market'], [ROAD_ROW - 1, 1, 'arcade']]));
+  for (const col of [0, 1]) assert.match(problemWith({ ...state, allUnlocked: false, levels: [3, 3] }, 'levelup', at(ROAD_ROW - 1, col)), /city level 4/);
+});
+
+test('a saved town with a Market can make it an Arcade', () => {
+  const saved = JSON.parse(JSON.stringify(rich(withTiles(newGame('duo'), [[ROAD_ROW - 1, 0, 'market']]))));
+  const state = bigCity(saved);
+  assert.ok(act(state, 'levelup', at(ROAD_ROW - 1, 0)).ok);
 });
 
 test('nothing else can level up, and upgraded buildings are not built from scratch', () => {
@@ -892,7 +937,7 @@ test('the dock numbers the tools of each tab from 1, and no number is a zoom key
   for (const [, , list] of tabs) assert.ok(list.split(',').filter(Boolean).length <= 9);
   assert.ok(src.includes('const TOOLS = TOOL_TABS.flatMap('), 'the cards stand in tab order');
   const listed = tabs.flatMap(([, , list]) => list.split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean));
-  assert.deepEqual(listed.sort(), [...Object.keys(BUILDINGS).filter((id) => !BUILDINGS[id].from), 'clear', 'levelup', 'trees', 'pond', 'fill', 'hill'].sort(), 'every tool is in one tab');
+  assert.deepEqual(listed.sort(), [...Object.keys(BUILDINGS).filter((id) => !BUILDINGS[id].from), 'clear', 'levelup', 'trees', 'pond', 'fill', 'hill', 'avenue'].sort(), 'every tool is in one tab');
   const town = tabs.find((t) => t[1] === 'town')[2].split(',').map((x) => x.trim().replace(/'/g, ''));
   assert.deepEqual(town, ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'], 'roads, then homes, then shops, then the locked bank');
 });
