@@ -3,7 +3,7 @@
 
 import { firstRoads, layoutOf } from './maps.js';
 import {
-  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
+  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
   act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, isWater, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
   tallyKey, hasExtra,
@@ -17,13 +17,16 @@ import { buildPreview, buildingCounts, demandAdvice, homeSpot, spotFade, urgentT
 import { createHints } from './hint.js';
 import { createHold } from './hold.js';
 import { addScore, chartSeries, growthChart, newScoreLog } from './chart.js';
-import { NAME_MAX, cleanName, pack, unpack } from './save.js';
+import { NAME_MAX, STARS_KEY, bestStars, cleanName, pack, readStars, unpack } from './save.js';
+import { SCENARIOS, goalsOf } from './scenarios.js';
+import { goalList, scenarioCards, starRow } from './scenario-menu.js';
 import { createPeople } from './people.js';
 import { bubbleFor, demandFact, mayorMood, mayorPicture, neighbourLine, nextGoal, personCard, quoteFor } from './town-talk.js';
 import { createSmoke } from './motion.js';
 import { comingSoon, nextView, viewById, viewText } from './views.js';
 import { SPEEDS, SPEED_KEY, parseSpeed } from './speed.js';
 import { rotateCell, rotateLinks, rotatePoint, unrotateCell, unrotateDir, unrotatePoint } from './rotate.js';
+import { findJunctions, findRoutes, giveWay, placeOnRoutes, poseAt, timeRoute } from './traffic.js';
 import { isMuted, playBuild, playTurn, playUndo, playWin, setMuted, setWind } from './sound.js';
 import { breezeHtml, breezeOn, windGain } from './breeze.js';
 
@@ -92,8 +95,7 @@ let lastPointer = 'mouse';
 let fresh = []; // Tiles that just changed, which pop into view.
 let bounced = [];
 let carsKey = '';
-const semis = new Map(); // Which spots in traffic hold a semi-truck right now.
-let traffic = []; // The trip of each car, in the order they are drawn.
+let traffic = []; // Each car: its route, when it started on it, its element and drive animation.
 let barsHtml = '';
 let message = '';
 let idleMessage = ''; // The last status text nobody has replaced yet; it is refreshed each month.
@@ -504,6 +506,23 @@ function start(mode, noEnd = endless, name = $('town-name').value, extras = { ..
   open({ state: game, monthMs: 0, scores: newScoreLog(game.money.length), seen: [], eventYear: null, name: cleanName(name) });
 }
 
+function startScenario(id) {
+  const game = newGame('solo', 1, { scenario: id, salt: Math.floor(Math.random() * 2 ** 32) });
+  const { name, story } = SCENARIOS[id];
+  open({ state: game, monthMs: 0, scores: newScoreLog(1), seen: [], eventYear: null, name });
+  message = story;
+  render();
+}
+
+function readBest() {
+  try { return readStars(localStorage.getItem(STARS_KEY)); } catch { return {}; }
+}
+
+function openScenarios() {
+  $('scenario-cards').innerHTML = scenarioCards(readBest());
+  $('scenario-list').showModal();
+}
+
 // Puts a new or a saved game on the screen.
 function open(game, saved = false) {
   state = game.state;
@@ -627,8 +646,12 @@ function renderTownName() {
 
 // Play from the start screen: asks first if a saved city would be replaced.
 function newFromMenu(mode) {
+  replaceSave(() => start(mode));
+}
+
+function replaceSave(begin) {
   if (!unpack(readSave())) {
-    start(mode);
+    begin();
     return;
   }
   ask({
@@ -638,7 +661,7 @@ function newFromMenu(mode) {
     cancel: 'Keep my city',
     onOk: () => {
       try { localStorage.removeItem(SAVE_KEY); } catch { /* storage may be blocked */ }
-      start(mode);
+      begin();
     },
   });
 }
@@ -668,7 +691,7 @@ function showMenu() {
   if (game) {
     const year = game.state.year - START_YEAR + 1;
     const when = game.state.over ? 'Your finished city'
-      : game.state.endless ? `Year ${year}, keep going` : `Year ${year} of ${MODES[game.state.mode].years}`;
+      : game.state.endless ? `Year ${year}, keep going` : `Year ${year} of ${yearsOf(game.state)}`;
     $('continue-note').textContent = game.state.mode === 'solo' && game.name ? `${game.name} · ${when}` : when;
   }
   $(game ? 'continue' : 'play').focus({ preventScroll: true });
@@ -1307,7 +1330,11 @@ function showResult() {
   const chart = growthChart(chartSeries(scoreLog, scores), CITY_NAMES, state.mode);
   let title;
   let body;
-  if (state.mode === 'solo') {
+  if (state.scenario) {
+    try { localStorage.setItem(STARS_KEY, JSON.stringify(bestStars(readBest(), state.scenario, stars))); } catch { /* storage may be blocked */ }
+    title = ['A good first try!', 'One goal done!', 'Two goals done!', 'Every goal done!'][stars];
+    body = `<p class="stars">${starRow(stars)}</p>${goalList(state)}<p>You scored ${scores[0]} points.</p>${chart}`;
+  } else if (state.mode === 'solo') {
     title = ['A good first try!', 'A lovely town!', 'A busy city!', 'A superstar city!'][stars];
     const next = STAR_GOALS[stars];
     body = `
@@ -1321,7 +1348,7 @@ function showResult() {
   const played = EXTRAS.filter(({ id }) => hasExtra(state, id)).map((extra) => extra.name);
   if (played.length) body += `<p>Extra challenges: ${played.join(', ')}</p>`;
   ask({
-    title, body, ok: 'Play again', cancel: 'Look at the map', onOk: () => start(state.mode, state.endless, cityName, state.extras),
+    title, body, ok: 'Play again', cancel: 'Look at the map', onOk: () => (state.scenario ? startScenario(state.scenario) : start(state.mode, state.endless, cityName, state.extras)),
     extra: 'Keep playing', onExtra: carryOn,
   });
 }
@@ -1374,170 +1401,122 @@ function onMapKey(event) {
   tiles[next].focus();
 }
 
-const rollSemi = () => Math.random() < SEMI_CHANCE;
-
-// Keeps what drives in a spot when the map is redrawn, so nothing changes shape mid-road.
-// `cab` is the end of the truck that leads: right, left, top or bottom.
-function vehicleAttrs(spot, classes, cab) {
-  if (!semis.has(spot)) semis.set(spot, rollSemi());
-  return `class="car ${classes} cab-${cab}${semis.get(spot) ? ' semi' : ''}" data-spot="${spot}"`;
-}
-
-// Vehicles are faded out at the end of each trip, so that is when the next car or semi-truck is picked.
-function onTripEnd(event) {
-  const { spot } = event.target.dataset;
-  semis.set(spot, rollSemi());
-  event.target.classList.toggle('semi', semis.get(spot));
-}
-
-function roadSegments(length, hasRoad) {
-  const segs = [];
-  let start = -1;
-  for (let i = 0; i <= length; i++) {
-    if (i < length && hasRoad(i)) {
-      if (start === -1) start = i;
-    } else if (start !== -1) {
-      segs.push([start, i - 1]);
-      start = -1;
-    }
-  }
-  return segs;
-}
-
 // Stacking order of a car in 2.5D: the z-index of the tile it is on (row + col + 2, see updateTile). The drive animation
-// slides it between the two ends, so buildings nearer the camera cover it and it covers the road behind.
+// slides it along its route, so buildings nearer the camera cover it and it covers the road behind.
 const isoDepth = (depth) => Math.round(depth + 1.5);
+
+// Tiles a second at most, and tiles of route for each car, in each view.
+const CAR_PACE = { iso: { top: 3, spacing: 32 }, flat: { top: 1.1, spacing: 11 } };
+let routes = []; // The loops the cars drive, see traffic.js.
+let junctions = new Set();
+let nextCar = 0;
+const CAR_HALF = 0.19; // Half the length of a car and of a semi-truck, in tiles.
+const SEMI_HALF = 0.35;
+const TICK = 100; // Milliseconds between looks at who has to wait.
+
+const now = () => document.timeline.currentTime ?? 0;
+// How far a car is into its route, in seconds. A waiting car stays where it stopped.
+const carTime = (car) => car.stopped ?? (now() - car.start) / 1000;
+// Where a car is this many seconds from now.
+const carPose = (car, later = 0) => poseAt(routes[car.route], carTime(car) + later);
+
+// Runs or holds a car's animation. Cars that wait, or are out of view, are paused.
+function runCar(car) {
+  if (car.stopped !== null) {
+    car.drive.pause();
+    car.drive.currentTime = car.stopped * 1000;
+  } else if (car.element.hasAttribute('data-off')) {
+    car.drive.pause();
+  } else {
+    // Setting the start time again picks up where the car would be by now, so cars keep their spacing.
+    car.drive.startTime = car.start;
+  }
+}
+
+// Stops cars before a junction that is taken, or behind a car that waits, and starts them again.
+let lookedAt = 0;
+function steerCars() {
+  if (document.hidden || !traffic.length) return;
+  const passed = Math.min(0.5, (now() - lookedAt) / 1000);
+  lookedAt = now();
+  for (const car of traffic) car.time = carTime(car);
+  giveWay(routes, traffic, junctions, (TICK * 2) / 1000, passed);
+  for (const car of traffic) {
+    if (car.go === (car.stopped === null)) continue;
+    if (car.go) car.start = now() - car.stopped * 1000;
+    car.stopped = car.go ? null : car.time;
+    runCar(car);
+  }
+}
+setInterval(steerCars, TICK);
+
+// The drive animation of one car: along its route and facing the way it goes on screen.
+function driveFrames({ points, times, seconds }) {
+  let angle = null;
+  return points.map((p, i) => {
+    let at;
+    let heading = p.h;
+    if (view === 'iso') {
+      const along = (p.h * Math.PI) / 180;
+      const a = project(p.x, p.y);
+      const b = project(p.x + Math.cos(along) * 0.1, p.y + Math.sin(along) * 0.1);
+      heading = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      at = [a.x / ISO.viewW, a.y / ISO.viewW];
+    } else {
+      at = [p.x / COLS, p.y / ROWS];
+    }
+    angle = angle === null ? heading : angle + ((((heading - angle + 180) % 360) + 360) % 360) - 180;
+    // cqw (the map's width) lets the cars move with `translate`, which does not redo the page layout every frame.
+    return { offset: i === points.length - 1 ? 1 : times[i] / seconds, translate: `${at[0] * 100}cqw ${at[1] * 100}cqw`, rotate: `${angle.toFixed(1)}deg` };
+  });
+}
 
 function renderCars() {
   const nextKey = `${view}${turn}:${state.tiles.map((t) => (t?.type === 'road' ? 'R' : '.')).join('')}`;
   if (nextKey === carsKey) return;
   carsKey = nextKey;
 
-  const cars = [];
-  traffic = [];
-  const mainRow = Math.floor(ROWS / 2);
-  const { crossCol } = layoutOf(state.map);
-
-  // Find contiguous horizontal runs (main road plus any player-built horizontal streets >= 3 tiles).
-  const hRuns = [];
-  for (let row = 0; row < ROWS; row++) {
-    for (const [c0, c1] of roadSegments(COLS, (c) => isRoad(row * COLS + c))) {
-      const len = c1 - c0 + 1;
-      if (row === mainRow ? len >= 2 : len >= 3) hRuns.push([row, c0, c1]);
-    }
-  }
-  // Find contiguous vertical runs >= 3 tiles.
-  const vRuns = [];
-  for (let col = 0; col < COLS; col++) {
-    for (const [r0, r1] of roadSegments(ROWS, (r) => isRoad(r * COLS + col))) {
-      if (r1 - r0 + 1 >= 3) vRuns.push([col, r0, r1]);
-    }
-  }
-
-  if (view === 'iso') {
-    // One car along a run, from game point (x0, y0) to (x1, y1), drawn on the turned map: it faces the way it drives on screen.
-    const isoCar = (spot, color, [x0, y0], [x1, y1], seconds, delay) => {
-      const [a, b] = [project(x0, y0), project(x1, y1)];
-      const [dx, dy] = [b.x - a.x, b.y - a.y];
-      const [z0, z1] = [isoDepth(depthOf(x0, y0)), isoDepth(depthOf(x1, y1))];
-      // cqw (the map's width) lets the cars move with `translate`, which does not redo the page layout every frame.
-      const pct = (p) => [`${(p.x / ISO.viewW) * 100}cqw`, `${(p.y / ISO.viewW) * 100}cqw`];
-      const [px0, py0] = pct(a);
-      const [px1, py1] = pct(b);
-      const rot = dx * dy > 0 ? '26.5deg' : '-26.5deg';
-      return `<span ${vehicleAttrs(spot, 'car-iso', dx > 0 ? 'right' : 'left')} style="--car-color:${color};--x0:${px0};--y0:${py0};--x1:${px1};--y1:${py1};--z0:${z0};--z1:${z1};--rot:${rot};z-index:${z0};animation:drive-iso ${seconds.toFixed(2)}s linear ${delay.toFixed(2)}s infinite"></span>`;
-    };
-    hRuns.forEach(([row, c0, c1]) => {
-      const count = row === mainRow ? 4 : 1;
-      const startC = c0 === 0 ? -0.05 : c0 + 0.25;
-      const endC = c1 === COLS - 1 ? COLS + 0.05 : c1 + 0.75;
-      const span = Math.max(2, endC - startC);
-      for (let i = 0; i < count; i++) {
-        const rev = (i + row) % 2 === 1;
-        const laneR = row + (rev ? 0.39 : 0.61);
-        const dur = (span / COLS) * (9 + i * 2.1);
-        const delay = -(i * 2.6 + row * 0.9);
-        traffic.push({ row: row + (rev ? 0.39 : 0.61), from: rev ? endC : startC, to: rev ? startC : endC, seconds: dur });
-        cars.push(isoCar(`row-${row}-${c0}-${i}`, CAR_COLORS[(i + row) % CAR_COLORS.length], [rev ? endC : startC, laneR], [rev ? startC : endC, laneR], dur, delay));
-      }
-    });
-    vRuns.forEach(([col, r0, r1]) => {
-      const startR = r0 === 0 ? -0.05 : r0 + 0.25;
-      const endR = r1 === ROWS - 1 ? ROWS + 0.05 : r1 + 0.75;
-      const span = Math.max(2, endR - startR);
-      const count = col === crossCol ? 4 : 1; // A map's own second road is as busy as the main road.
-      for (let i = 0; i < count; i++) {
-        const rev = (i + col) % 2 === 1;
-        const laneC = col + (rev ? 0.39 : 0.61);
-        const dur = (span / ROWS) * (9 + (col % 3) * 1.8 + i * 2.1);
-        traffic.push({ col: laneC, from: rev ? endR : startR, to: rev ? startR : endR, seconds: dur });
-        cars.push(isoCar(`col-${col}-${r0}${i ? `-${i}` : ''}`, CAR_COLORS[(col + 1 + i) % CAR_COLORS.length], [laneC, rev ? endR : startR], [laneC, rev ? startR : endR], dur, -(col * 1.4 + i * 2.6)));
-      }
-    });
-  } else {
-    hRuns.forEach(([row, c0, c1]) => {
-      const startC = c0 === 0 ? -0.02 : c0 + 0.25;
-      const endC = c1 === COLS - 1 ? COLS + 0.02 : c1 + 0.75;
-      const sPct = `${(startC / COLS) * 100}cqw`;
-      const ePct = `${(endC / COLS) * 100}cqw`;
-      const span = Math.max(2, endC - startC);
-      const count = row === mainRow ? Math.max(6, Math.round(span / 5.5)) : Math.max(1, Math.round(span / 10));
-      for (let i = 0; i < count; i++) {
-        const rev = (i + row) % 2 === 1;
-        const laneY = ((row + (rev ? 0.39 : 0.61)) / ROWS) * 100;
-        const dur = span * (0.9 + (i % 3) * 0.14);
-        const delay = -((i / count) * dur + row * 0.7);
-        traffic.push({ row: row + (rev ? 0.39 : 0.61), from: rev ? endC : startC, to: rev ? startC : endC, seconds: dur });
-        cars.push(
-          `<span ${vehicleAttrs(`row-${row}-${c0}-${i}`, 'car-h', rev ? 'left' : 'right')} style="--car-color:${CAR_COLORS[(i + row) % CAR_COLORS.length]};--lane:${laneY}cqw;--start:${rev ? ePct : sPct};--end:${rev ? sPct : ePct};animation:drive-seg-x ${dur.toFixed(2)}s linear ${delay.toFixed(2)}s infinite"></span>`,
-        );
-      }
-    });
-    vRuns.forEach(([col, r0, r1]) => {
-      const startR = r0 === 0 ? -0.02 : r0 + 0.25;
-      const endR = r1 === ROWS - 1 ? ROWS + 0.02 : r1 + 0.75;
-      const sPct = `${(startR / ROWS) * 100}cqw`;
-      const ePct = `${(endR / ROWS) * 100}cqw`;
-      const span = Math.max(2, endR - startR);
-      const count = col === crossCol ? Math.max(6, Math.round(span / 5.5)) : 1;
-      for (let i = 0; i < count; i++) {
-        const rev = (i + col) % 2 === 1;
-        const laneX = ((col + (rev ? 0.39 : 0.61)) / COLS) * 100;
-        const dur = span * (0.95 + ((col + i) % 3) * 0.15);
-        const delay = (i / count) * dur + col * 1.4;
-        traffic.push({ col: col + (rev ? 0.39 : 0.61), from: rev ? endR : startR, to: rev ? startR : endR, seconds: dur });
-        const color = CAR_COLORS[(col + 1 + i) % CAR_COLORS.length];
-        cars.push(
-          `<span ${vehicleAttrs(`col-${col}-${r0}${i ? `-${i}` : ''}`, 'car-v', rev ? 'top' : 'bottom')} style="--car-color:${color};--lane:${laneX}cqw;--start:${rev ? ePct : sPct};--end:${rev ? sPct : ePct};animation:drive-seg-y ${dur.toFixed(2)}s linear -${delay.toFixed(2)}s infinite"></span>`,
-        );
-      }
-    });
-  }
-  $('cars').innerHTML = cars.join('');
+  // Cars already out stay where they are, as long as their road is still there.
+  const old = traffic.map((car) => ({ ...carPose(car), car }));
+  const { top, spacing } = CAR_PACE[view === 'iso' ? 'iso' : 'flat'];
+  const roadAt = (col, row) => isRoad(row * COLS + col);
+  routes = findRoutes(roadAt, COLS, ROWS).map((points) => timeRoute(points, top));
+  junctions = findJunctions(roadAt, COLS, ROWS);
+  const layer = $('cars');
+  layer.textContent = '';
+  traffic = placeOnRoutes(routes, old, spacing).map(({ route, time, car }) => {
+    const id = car?.id ?? nextCar++;
+    const color = car?.color ?? CAR_COLORS[id % CAR_COLORS.length];
+    const semi = car?.semi ?? Math.random() < SEMI_CHANCE;
+    const element = document.createElement('span');
+    element.className = `car cab-right${view === 'iso' ? ' car-iso' : ''}${semi ? ' semi' : ''}`;
+    element.style.setProperty('--car-color', color);
+    layer.append(element);
+    const drive = element.animate(driveFrames(routes[route]), { duration: routes[route].seconds * 1000, iterations: Infinity });
+    const start = now() - time * 1000;
+    drive.startTime = start;
+    const half = semi ? SEMI_HALF : CAR_HALF;
+    return { id, color, semi, half, route, start, stopped: null, waited: car?.waited, element, drive };
+  });
+  steerCars();
   placeCars();
-}
-
-// How far a car is along its trip, 0 to 1.
-function tripOf(car, i) {
-  // Asking an element for its animations is slow, so each car's is looked up once and kept.
-  if (car.drive === undefined) car.drive = $('cars').children[i]?.getAnimations?.()[0] ?? null;
-  return car.drive?.effect.getComputedTiming().progress ?? 0;
 }
 
 // Which tile a car is on decides what covers it. Animating z-index in CSS kept the whole page busy on every frame,
 // so it is set here when it changes, and cars out of view are paused.
 function placeCars() {
   if (view !== 'iso' || !sight || document.hidden) return;
-  traffic.forEach((car, i) => {
-    const element = $('cars').children[i];
-    if (!element) return;
-    const along = car.from + (car.to - car.from) * tripOf(car, i);
-    const [x, y] = car.row === undefined ? [car.col, along] : [along, car.row];
+  traffic.forEach((car) => {
+    const { x, y } = carPose(car);
     const point = project(x, y);
     const [fx, fy] = [point.x / ISO.viewW, point.y / ISO.viewH];
-    element.toggleAttribute('data-off', fx < sight.left || fx > sight.right || fy < sight.top || fy > sight.bottom);
+    const off = fx < sight.left || fx > sight.right || fy < sight.top || fy > sight.bottom;
+    if (off !== car.element.hasAttribute('data-off')) {
+      car.element.toggleAttribute('data-off', off);
+      runCar(car);
+    }
     const depth = String(isoDepth(depthOf(x, y)));
-    if (element.style.zIndex !== depth) element.style.zIndex = depth;
+    if (car.element.style.zIndex !== depth) car.element.style.zIndex = depth;
   });
 }
 setInterval(placeCars, 125); // The same beat as the turning things, see styles.css.
@@ -1546,13 +1525,12 @@ setInterval(placeCars, 125); // The same beat as the turning things, see styles.
 function roadIsClear(a, b, seconds) {
   const crossesRow = Math.abs(b.row - a.row) > Math.abs(b.col - a.col);
   const [along, across] = crossesRow ? ['col', 'row'] : ['row', 'col'];
-  return traffic.every((car, i) => {
-    const lane = car[across];
-    if (lane === undefined || lane < Math.min(a[across], b[across]) || lane > Math.max(a[across], b[across])) return true;
-    const trip = tripOf(car, i);
+  const axis = { col: 'x', row: 'y' };
+  const [low, high] = [Math.min(a[across], b[across]), Math.max(a[across], b[across])];
+  return traffic.every((car) => {
     for (let later = 0; later <= seconds + 0.1; later += 0.1) {
-      const done = (trip + later / car.seconds) % 1;
-      if (Math.abs(car.from + (car.to - car.from) * done - a[along]) < CAR_SPACE) return false;
+      const at = carPose(car, later);
+      if (at[axis[across]] >= low && at[axis[across]] <= high && Math.abs(at[axis[along]] - a[along]) < CAR_SPACE) return false;
     }
     return true;
   });
@@ -1909,7 +1887,7 @@ function renderClock() {
   $('season').textContent = season.label;
   $('date').textContent = `${MONTHS[state.month]} ${state.year}`;
   const year = state.year - START_YEAR + 1;
-  $('year').textContent = state.endless ? `Year ${year}` : `Year ${year} of ${MODES[state.mode].years}`;
+  $('year').textContent = state.endless ? `Year ${year}` : `Year ${year} of ${yearsOf(state)}`;
 
   const seconds = Math.ceil((monthsLeft(state) * MONTH_MS - monthMs) / 1000 / speed);
   const next = state.mode === 'duo' && state.current === 0 ? `${CITY_NAMES[1]}'s turn` : 'New year';
@@ -2015,7 +1993,12 @@ function renderPlayers() {
     const active = player === state.current && !state.over;
     const name = state.mode === 'duo' ? CITY_NAMES[player] : DEFAULT_NAME;
     // Stars won by the last year of a timed game are never lost.
-    const starsEarned = Math.max(state.record?.stars ?? 0, STAR_GOALS.filter((g) => score >= g).length);
+    const goals = goalsOf(state);
+    const done = goals.filter((goal) => goal.done).length;
+    const starsEarned = Math.max(state.record?.stars ?? 0, state.scenario ? done : STAR_GOALS.filter((g) => score >= g).length);
+    const goalsCard = goals.length
+      ? `<button type="button" class="goals-btn" data-tip="goals">Goals: ${done} of ${goals.length}</button>${goalList(state)}`
+      : '';
     const crown = starsEarned ? `<span class="crown" aria-label="${starsEarned} stars">${'★'.repeat(starsEarned)}</span>` : '';
     const tag = active ? (state.mode === 'duo' ? 'Your turn' : 'Building') : state.over ? 'Finished' : 'Waiting';
     const pips = active
@@ -2039,6 +2022,7 @@ function renderPlayers() {
       <section aria-label="${name}" class="player${cardsOpen ? ' more-open' : ''}" data-player="${player}" ${active ? 'data-active' : ''}>
         ${head}${more}
         ${levelButton(player, people)}
+        ${goalsCard}
         <p class="builds-row"${active ? ` data-hint-key="builds-${player}" data-hint="Builds\n${buildsLabel()}."` : ''}>${pips}<span>${builds}</span></p>
         <dl>
           ${stat('money', player, 'Money', `$${money}`, `${sign('money')}$${money} <small>+$${income}</small>`, `Money: $${money}, and $${income} more each year`,
@@ -2057,6 +2041,10 @@ function renderPlayers() {
 $('players').addEventListener('click', (event) => {
   const levelBtn = event.target.closest('.level-btn');
   if (levelBtn) { showLevels(Number(levelBtn.closest('.player').dataset.player)); return; }
+  if (event.target.closest('.goals-btn')) {
+    ask({ title: `Goals of ${SCENARIOS[state.scenario].name}`, body: goalList(state), ok: 'Got it', onOk: () => {} });
+    return;
+  }
   const button = event.target.closest('.tip-btn');
   openTip = button && openTip !== button.dataset.tip ? button.dataset.tip : null;
   if (!button && state.mode === 'duo' && event.target.closest('.player') && !event.target.closest('.tip')) cardsOpen = !cardsOpen;
@@ -2633,15 +2621,22 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 window.addEventListener('pagehide', save);
 // Enter starts a game from anywhere on the home screen, unless a button or summary has focus and uses Enter itself.
 document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || $('menu').hidden || $('dialog').open || event.target.closest?.('button, summary, a')) return;
+  if (event.key !== 'Enter' || $('menu').hidden || $('dialog').open || $('scenario-list').open || event.target.closest?.('button, summary, a')) return;
   event.preventDefault(); // Or the same key press would answer the question it opens.
   newFromMenu('solo');
 });
 document.querySelectorAll('[data-mode]').forEach((button) => {
   button.addEventListener('click', () => newFromMenu(button.dataset.mode));
 });
+$('scenarios').addEventListener('click', openScenarios);
+$('scenario-close').addEventListener('click', () => $('scenario-list').close());
+$('scenario-cards').addEventListener('click', (event) => {
+  const card = event.target.closest('[data-scenario]');
+  if (!card) return;
+  $('scenario-list').close();
+  replaceSave(() => startScenario(card.dataset.scenario));
+});
 $('map').addEventListener('keydown', onMapKey);
-$('cars').addEventListener('animationiteration', onTripEnd);
 $('undo').addEventListener('click', undo);
 $('pause').addEventListener('click', togglePause);
 {
