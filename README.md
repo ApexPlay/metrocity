@@ -41,6 +41,8 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   water towers, movie theaters and river docks at level 3; banks and train stations at level 4.
   Locked buttons stay readable and say what they need.
 - Tap the level on your city card to see what each level opens and how to level up a building.
+- With Level Up chosen, **Pick several** levels up a group at once: tap the buildings, drag a line over them, or press
+  and hold and then drag, up to as many as you have builds left. Each pays its own price and one Undo takes all back.
 - Level up your finished windmills, water wheels, mines, farms, shops, and parks for $100 and one build each. The old building keeps
   working until the new one is ready:
 
@@ -85,29 +87,47 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   building for $10, a road for $5 or a bridge for $10. It won't clear a road that some building needs (the other
   city's too), or the last road on the map. Hold and drag to clear a line of roads. A building that took 4 months or more asks
   first. On a phone, the first tap marks and the second tap clears.
+- The **Land** tab also shapes the ground, without using a build. **Plant Trees** costs $5 a tile (10 a year for each city); they grow in 6 months, help a Lumber Mill once grown, and wither near factories. **Dig a Pond** costs $30 (3 a year) and counts as water. **Fill Water** costs $40 and only fills a shallow edge (land on 2 or more sides), never the river boats use, and never beside a Water Wheel or River Dock. **Raise a Hill** costs $30; a hill stops factory smoke from spreading past it, and the Bulldozer levels it for $40.
 - A demand meter shows whether your town wants more homes, shops, or factories. It counts what is still being built.
 - The view starts close up on your town. With a building picked, the spots it fits are bright. Point at one (on a phone, press and hold it) to see what it costs and gives. The demand meter also says in words what your town wants.
 - Build cards show a picture, a short name, and a price or a lock and a level. Point at a card, a number or a demand bar (on a phone, press and hold it) to read its name and what it does.
 - Points are 10 for each person and 5 for each person with a job.
+- Homes have a mood. Parks, town services, shops and trees close by cheer a family up; factories, mines and too few jobs
+  do the opposite. A face shows on unhappy homes (and on every home when zoomed in), and tapping a home says why. The
+  extra challenge **Moving homes** (off by default, under **Extra challenges** on the start screen): after 6 unhappy
+  months in a row a person moves away, down to an empty home with a "For rent" sign, and people come back when things
+  get better. A home that stays happy for a year gains 1 person.
 - Trees and flowers grow around the map. They are just for show, and you can build right over them. A factory makes
   the ones touching it (corners too) wither from the day it is placed: over a year they turn black and fade away.
   Clear the factory in time and they recover.
 - Parks next to a factory wither the same way. They stay on the map, but after a year they no longer add people to homes.
   They grow back when there is no factory next to them anymore.
-- Cars drive on the roads, and now and then a semi-truck. They are just for show.
+- Cars drive on the roads, and now and then a semi-truck. They turn at corners, turn around at dead ends, take turns at crossroads and go slower on short roads. They are just for show.
 - People walk from home to work and back. After work, some stop to admire a park, windmill, or water wheel near their
   way home. They wait for cars before they cross. This is just for show too.
 - Pick the length on the start screen: **20 years** or **Keep going**, which has no last year. The choice is remembered on this device.
 - **1 player:** 20 years, with stars at 300, 600 and 900 points. With Keep going the points and stars go on, and Town News cheers 100, 200, 400 and 800 people.
+- **Scenarios** (1 player, on the start screen) are four ready-made towns with their own land, money, length and three goals.
+  Each goal met is a star, so score stars don't apply. The cards keep your best stars on this device, the goals card shows
+  how far you are, and **Keep playing** works as usual.
+
+  | Scenario | Money and years | Goals |
+  | --- | --- | --- |
+  | Smoky Hollow | $150, 12 | 40 people; no home beside a factory; 4 parks |
+  | Two Shores | $250, 12 | 3 bridges; 60 people; everyone has a job |
+  | Quiet Village | $80, 10 | 30 jobs; $1000 saved; a school and a clinic |
+  | Rail Town | $300, 15 | A road to the station; 80 people; 1000 points |
+
 - **2 players:** share the screen for 12 years. Blue City builds from January to June and
   Red City from July to December. The most points wins. With Keep going the game is as long as you like: the cards
   say who leads, and **Finish game** names the winner after Red's next turn ends. (The 2 player button is hidden for now.)
 - When a timed game ends, **Keep playing** carries on with the same city. The stars or the winner stay.
 - The city is saved on this device at the end of every turn and when you leave the page. **Continue** on the start screen opens it again, and a new game asks before replacing it.
 
-Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up, and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
+Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up (`G` then picks several,
+Enter or Space takes one, `Esc` clears and then leaves), and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
 
-**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Smoke** or **Jobs** (your own city's workplaces). A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
+**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Smoke**, **Jobs** (your own city's workplaces), **Happiness** or **Land value** (1 to 5 coins a tile; it only informs for now). A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
 
 ## Work on it
 

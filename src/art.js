@@ -259,6 +259,13 @@ function levelUpIcon() {
 
 
 
+// The land tools: one shape each, on a round badge.
+function landIcon(back, ink, path) {
+  return `
+    <circle cx="20" cy="20" r="17" fill="${back}" stroke="${ink}" stroke-width="2"/>
+    <path fill="${ink}" stroke="#fff" stroke-width="1" stroke-linejoin="round" d="${path}"/>`;
+}
+
 function clearIcon() {
   return `
     <circle cx="20" cy="20" r="14" fill="#f7dfd6" stroke="#c85c3f" stroke-width="2"/>
@@ -744,6 +751,10 @@ const PICTURES = {
   night: nightIcon,
   guild: guildIcon,
   clear: clearIcon,
+  trees: () => landIcon('#dcefd6', '#3d8b47', 'M20 8 28 20h-4l6 9H10l6-9h-4zM18 29h4v5h-4z'),
+  pond: () => landIcon('#dceef7', '#2f7fb5', 'M9 22c0-6 6-9 12-8s11 4 10 9-7 8-13 7-9-3-9-8z'),
+  fill: () => landIcon('#f3e6cf', '#8a6134', 'M7 29c3-8 8-11 13-11s10 3 13 11zM18 7h4v5h3l-5 5-5-5h3z'),
+  hill: () => landIcon('#eaf2d8', '#6b8a2f', 'M6 30c4-11 9-16 14-16s10 5 14 16z'),
 };
 
 // ===== Ground art. Roads, water and patches are drawn once on a 100 by 100 tile seen from above.
@@ -2706,6 +2717,16 @@ const SIGNS = {
   shops: '<path d="M2.200 1.500h11.600L15.500 6c0 1.200-1 2-2 2s-1.800-.8-1.800-.8S11 8 9.900 8 8 7.200 8 7.200 7.200 8 6.100 8s-1.800-.8-1.800-.8S3.500 8 2.500 8s-2-.8-2-2zM2 9.300h12V15H9.800v-4H6.400v4H2z"/>',
   factories: '<path d="M11.300 1H14l.8 14H1V8l4-2.500V8l4-2.500V8l2-1.200z"/>',
 };
+
+// Faces on homes. The mouth tells them apart as well as the color: a smile, a straight line, a frown.
+const face = (fill, mouth) => `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="${fill}" stroke="${INK}" stroke-width="1.6"/><g fill="${INK}"><circle cx="7" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></g><path fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" d="${mouth}"/></svg>`;
+export const FACES = {
+  happy: face('#9fd07a', 'M6 12q4 4.4 8 0'),
+  fine: face('#f7cf55', 'M6.4 13.4h7.2'),
+  unhappy: face('#f0a27c', 'M6 14.8q4-4.4 8 0'),
+};
+// The sign on an empty home.
+export const FOR_RENT = `<svg viewBox="0 0 40 24" aria-hidden="true"><path d="M20 15v8" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/><rect x="1.5" y="1.5" width="37" height="15" rx="2.5" fill="#fffaf0" stroke="${INK}" stroke-width="1.6"/><text x="20" y="12.4" font-size="9" font-weight="800" text-anchor="middle" fill="${INK}">For rent</text></svg>`;
 
 export function sign(name) {
   return `<svg class="sign sign-${name}" viewBox="0 0 16 16" aria-hidden="true">${SIGNS[name]}</svg>`;

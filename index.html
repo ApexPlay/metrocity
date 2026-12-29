@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="help.css">
   <link rel="stylesheet" href="views.css">
   <link rel="stylesheet" href="bars.css">
+  <link rel="stylesheet" href="scenarios.css">
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
@@ -42,6 +43,10 @@
           <span class="play-icon" aria-hidden="true">&#9654;</span>
           <strong>Play</strong>
         </button>
+        <button type="button" class="mode scenario-open" id="scenarios" aria-haspopup="dialog">
+          <strong>Scenarios</strong>
+          <span>Towns with their own goals</span>
+        </button>
         <button type="button" class="mode mode-duo" data-mode="duo" id="mode-duo" hidden>
           <strong>2 players</strong>
           <span id="duo-note">Take turns on this screen. The bigger city after 12 years wins.</span>
@@ -61,8 +66,8 @@
         <div class="more-body">
           <p class="more-label" id="map-label">Starting map</p>
           <div id="map-picker" class="map-picker" role="group" aria-labelledby="map-label"></div>
-          <!-- Each extra challenge adds its own checkbox here. Hidden while there are none. -->
-          <details id="extras" class="more" hidden>
+          <!-- Each extra challenge adds its own checkbox here, from the list in src/main.js. -->
+          <details id="extras" class="more">
             <summary>Extra challenges</summary>
             <div id="extra-list" class="more-body"></div>
           </details>
@@ -76,17 +81,19 @@
         <p><strong>Homes</strong> bring people, and apartments cost more but fit more. <strong>Shops</strong> and <strong>factories</strong> give them jobs. Your city earns money every month.</p>
         <p><strong>Farms</strong> go on crops and <strong>mines</strong> on coal or iron, once a road gets there. Mine both coal and iron, and a factory earns extra.</p>
         <p><strong>Mountains</strong> block building. Pick the Bulldozer, under Land, to demolish one for $40. Some have ore inside!</p>
+        <p><strong>Shape the land</strong> with the other Land tools. None of them uses a build. Plant trees ($5 a tile, 10 a year, grown in 6 months), dig a pond ($30, 3 a year), fill a shallow edge of water ($40, but never where boats sail) or raise a hill ($30). A hill stops factory smoke from spreading past it, and the Bulldozer levels it for $40.</p>
         <p><strong>Parks</strong> grow every home nearby into a bigger house. <strong>Factories</strong> shrink them, even across city lines, and make parks, trees and flowers next to them wither.</p>
         <p><strong>Water wheels</strong> go beside the river. They make hydro power and give every home right next to them 2 more people. <strong>Windmills</strong> and water wheels also grind wheat, and earn a little extra for every farm.</p>
         <p><strong>Town services</strong>, under Civic, help nearby homes grow: fire station, police station, post office and water tower. Two different kinds are enough for a home. Parks and other treats are under <strong>Fun</strong>.</p>
+        <p><strong>Happy homes:</strong> every home has a face. Parks, town services, shops and trees next door cheer a family up. Factories, mines and too few jobs do the opposite. Tap a home to see why, or look at the Happiness and Land value views. With the extra challenge <strong>Moving homes</strong>, families leave a home that stays unhappy for half a year, and come back when things get better.</p>
         <p><strong>City levels</strong> rise by themselves as people move in: Level 2 at 12 people, Level 3 at 30 and Level 4 at 60. Each one opens new buildings, and a level is never lost. Tap the level on your city card to see them all.</p>
-        <p><strong>Level Up</strong>, under Work, opens at city level 3. It turns a finished windmill, water wheel, mine, farm, shop or park into a bigger and better one for $100 and one build.</p>
+        <p><strong>Level Up</strong>, under Work, opens at city level 3. It turns a finished windmill, water wheel, mine, farm, shop or park into a bigger and better one for $100 and one build. To do several at once, press <strong>Pick several</strong> (or <kbd>G</kbd>), pick up to as many buildings as you have builds left, then press <strong>Level up</strong>. You pay for each one, they all start together, and one Undo takes them all back.</p>
         <p><strong>Upgrades</strong> make your city better for the whole game. They cost money, but don't use up a build. Where a card says Pick 1, your city gets one of the two and the other closes. There are seven pairs to choose from. The Builders' Guild, only in a game with no last year, adds a build every turn.</p>
       </section>
         </div>
       </details>
       </div>
-      <p id="version" class="version">Version 1.33.0</p>
+      <p id="version" class="version">Version 1.37.0</p>
     </div>
   </main>
 
@@ -160,6 +167,11 @@
       </div>
     </div>
     <p id="demand-pill" class="demand-pill" aria-hidden="true"></p>
+    <div id="pick-bar" class="pick-bar" role="group" aria-label="Level up several" hidden>
+      <p><strong id="pick-count"></strong> <span id="pick-note"></span></p>
+      <button type="button" id="pick-cancel" class="pick-btn">Cancel</button>
+      <button type="button" id="pick-go" class="upgrade-btn">Level up</button>
+    </div>
     <div class="panel">
       <div class="msg-wrap">
         <button type="button" id="hud-toggle" class="hud-toggle" aria-expanded="false" aria-controls="demand clock">
@@ -168,6 +180,7 @@
         </button>
         <p id="message" class="message" role="status"></p>
         <button type="button" id="upgrade-btn" class="upgrade-btn" hidden></button>
+        <button type="button" id="pick-btn" class="pick-btn" aria-pressed="false" aria-keyshortcuts="g" hidden>Pick several</button>
       </div>
       <div id="demand" class="demand" role="group" aria-label="City demand meter"></div>
       <div id="tool-tabs" class="tool-tabs" role="tablist" aria-label="Building categories"></div>
@@ -195,6 +208,14 @@
       </div>
     </div>
   </main>
+
+  <dialog id="scenario-list" aria-labelledby="scenario-title">
+    <div class="scenario-head">
+      <h2 id="scenario-title">Scenarios</h2>
+      <button type="button" id="scenario-close" class="quiet">Close</button>
+    </div>
+    <div id="scenario-cards" class="scenario-cards"></div>
+  </dialog>
 
   <dialog id="dialog" aria-labelledby="dialog-title">
     <h2 id="dialog-title"></h2>

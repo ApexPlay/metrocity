@@ -3,11 +3,14 @@
 // the state it was given, which is what makes undo and testing simple.
 
 import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from './maps.js';
+import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
+import { moveMonth } from './mood.js';
+import { SCENARIOS, goalsOf, scenarioOf } from './scenarios.js';
 
 export { COLS, RIVER_COL, ROWS, isWater };
 export const BUILDS_PER_TURN = 3;
 // Roads cost money but don't count: they can be laid even when no builds are left.
-export const usesBuild = (tool) => tool !== 'road' && tool !== 'clear';
+export const usesBuild = (tool) => tool !== 'road' && tool !== 'clear' && !LAND_TOOLS[tool];
 export const EFFECT_RANGE = 2;
 export const START_YEAR = 1900;
 export const MONTHS = [
@@ -155,8 +158,8 @@ export function buildsPerTurn(state, player = state.current) {
 }
 
 // Dry land right next to the river.
-export function isRiverside(index, map = null) {
-  return !isWater(index, map) && neighbors(index).some((n) => isWater(n, map));
+export function isRiverside(index, map = null, terrain = null) {
+  return !isWaterIn({ map, terrain }, index) && neighbors(index).some((n) => isWaterIn({ map, terrain }, n));
 }
 
 // Patches of land that only one kind of building fits on. count: how many are on each map.
@@ -302,7 +305,9 @@ export function makePlants(seed, land, mountains, map = null) {
 
 // Without a seed the land is all empty grass.
 // endless: the game has no last year. map: the id of a named map, see LAYOUTS in maps.js.
-export function newGame(mode, seed = null, { endless = false, map = null, extras = {}, salt = 0 } = {}) {
+// scenario: the id of a scenario town (see scenarios.js), which brings its own map, money and starting town.
+export function newGame(mode, seed = null, { endless = false, map = null, extras = {}, salt = 0, scenario = null } = {}) {
+  if (scenario !== null) return newScenario(SCENARIOS[scenario], scenario, salt);
   const { players } = MODES[mode];
   const land = seed === null ? Array(COLS * ROWS).fill(null) : makeLand(seed, map);
   const mountains = seed === null ? Array(COLS * ROWS).fill(null) : makeMountains(seed, land, map);
@@ -334,10 +339,31 @@ export function newGame(mode, seed = null, { endless = false, map = null, extras
     // What is in the ground. It stays there under a building.
     land,
     mountains,
+    terrain: Array(COLS * ROWS).fill(null),
     plants: seed === null ? Array(COLS * ROWS).fill(null) : makePlants(seed, land, mountains, map),
     over: false,
   };
 }
+
+// A scenario is a normal 1 player game with its starting town put in.
+function newScenario({ seed, map, money, extras = {}, start }, scenario, salt) {
+  const game = newGame('solo', seed, { map, extras, salt });
+  const [tiles, land, mountains, plants] = [game.tiles, game.land, game.mountains, game.plants].map((list) => list.slice());
+  for (const [type, col, row] of start) {
+    const index = row * COLS + col;
+    tiles[index] = { type, owner: type === 'road' ? null : 0 };
+    land[index] = mountains[index] = plants[index] = null;
+  }
+  // Parks, trees and flowers beside a factory have withered already.
+  tiles.forEach((tile, index) => {
+    if (!isFactory(tile)) return;
+    for (const i of surrounding(index)) if (plants[i]) plants[i] = { ...plants[i], withers: 0 };
+  });
+  return refreshLevels({ ...game, scenario, money: [money], tiles, land, mountains, plants });
+}
+
+// The years a timed game lasts.
+export const yearsOf = (state) => scenarioOf(state)?.years ?? MODES[state.mode].years;
 
 export const hasExtra = (state, id) => state.extras?.[id] === true;
 
@@ -390,6 +416,7 @@ export function working(state, tile) {
 export function whenFinished(state) {
   return { ...state, tiles: state.tiles.map((tile) => tile && {
     type: tile.type, owner: tile.owner, ...(tile.withers === undefined ? {} : { withers: -Infinity }),
+    ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
   }) };
 }
 
@@ -469,7 +496,7 @@ export function reachOf(state, type, index, owner) {
 const WIDEST = Math.max(...Object.values(UPGRADES).flatMap(({ range }) => Object.values(range ?? {})));
 
 // Every tile up to `range` steps away, corners too.
-function around(index, range) {
+export function around(index, range) {
   const col = index % COLS;
   const row = Math.floor(index / COLS);
   const found = [];
@@ -493,6 +520,9 @@ function nearby(state, index, kind) {
 
 export const countNearby = (state, index, kind) => nearby(state, index, kind).length;
 
+// Factories whose smoke reaches this tile: a raised hill in between stops it.
+export const smokeAt = (state, index) => nearby(state, index, 'factory').filter((n) => !hillBetween(state, n, index)).length;
+
 // People added by the best parks, mills, cafes or bandstands in reach, up to a limit. Kinds given together share it.
 function millBoost(state, index, ...kinds) {
   return best(kinds.flatMap((kind) => nearby(state, index, kind)).map((n) => {
@@ -507,6 +537,7 @@ const best = (amounts) => amounts.sort((a, b) => b - a).slice(0, MAX_EFFECTS).re
 // People the factories in reach take from a home. A city with Clean Factories has gentler ones.
 function factoryHarm(state, index) {
   return best(reach('factory', index)
+    .filter((n) => !hillBetween(state, n, index))
     .map((n) => state.tiles[n])
     .filter((tile) => working(state, tile) === 'factory')
     .map((tile) => (owns(state, tile.owner, 'clean') ? UPGRADES.clean.harm : HOME_SWING)));
@@ -523,10 +554,12 @@ export function homeSize(state, index) {
   const services = SERVICES.map((kind) => Math.max(0, ...nearby(state, index, kind)
     .map((n) => 1 + bonus(state, state.tiles[n].owner, 'boost', kind))))
     .sort((x, y) => y - x).slice(0, SERVICE_MAX).reduce((sum, amount) => sum + amount, 0);
-  return Math.max(0, BUILDINGS[tile.type].people + bonus(state, tile.owner, 'people', tile.type)
+  const size = Math.max(0, BUILDINGS[tile.type].people + bonus(state, tile.owner, 'people', tile.type)
     + millBoost(state, index, 'park') - factoryHarm(state, index)
     + civic * CIVIC_BOOST + millBoost(state, index, 'windmill') + millBoost(state, index, 'waterwheel')
     + millBoost(state, index, 'cafe', 'bakery') + millBoost(state, index, 'bandstand', 'cinema') + services);
+  // With Moving homes, a family may have moved out of an unhappy home, or one more into a happy one.
+  return hasExtra(state, 'moving') ? Math.max(0, size + (tile.moved ?? 0)) : size;
 }
 
 export function residents(state, index) {
@@ -544,7 +577,7 @@ function output(state, kind, matches = () => true) {
 
 // How many trees that still stand are close enough for a lumber mill here.
 export const treesNear = (state, index) => around(index, EFFECT_RANGE)
-  .filter((n) => ['trees', 'pines'].includes(state.plants[n]?.kind) && wither(state, n) < 1).length;
+  .filter((n) => ['trees', 'pines'].includes(state.plants[n]?.kind) && isBuilt(state, state.plants[n]) && wither(state, n) < 1).length;
 
 // Working coal and iron mines on the whole map (a deep mine counts as 2), and how many of this player's factories get both.
 // Cities share what they mine: each pair of mines supplies one factory in every city.
@@ -585,7 +618,8 @@ export function tallyKey(state) {
 export function incomeBreakdown(state, player) {
   const when = tallyKey(state);
   let last = tallies.get(state.tiles);
-  if (last?.when !== when || last.land !== state.land) tallies.set(state.tiles, last = { when, land: state.land, players: [] });
+  const parts = [state.land, state.plants, state.mountains, state.terrain];
+  if (last?.when !== when || parts.some((part, i) => part !== last.parts[i])) tallies.set(state.tiles, last = { when, parts, players: [] });
   return (last.players[player] ??= tally(state, player));
 }
 
@@ -654,11 +688,12 @@ const atNight = (state) => state.buildsLeft === 1 && owns(state, state.current, 
 function clearCost(state, index) {
   if (state.mountains[index]) return MOUNTAINS.cost;
   if (state.tiles[index]?.type !== 'road') return CLEAR_COST;
-  return isWater(index, state.map) ? BRIDGE_CLEAR_COST : ROAD_CLEAR_COST;
+  return isWaterIn(state, index) ? BRIDGE_CLEAR_COST : ROAD_CLEAR_COST;
 }
 
 // What the current player pays for this tool now. The Bulldozer's price depends on the tile.
 export function priceOf(state, tool, index) {
+  if (LAND_TOOLS[tool]) return LAND_TOOLS[tool].cost;
   if (tool === 'clear' && index !== undefined) return clearCost(state, index);
   return costOf(tool, state.upgrades[state.current]) * (usesBuild(tool) && atNight(state) ? 2 : 1);
 }
@@ -770,12 +805,20 @@ export function demand(state, player) {
 export function problemWith(state, tool, index) {
   if (state.over) return 'The game is over.';
   if (state.mountains[index]) {
-    if (tool !== 'clear') return `A mountain is in the way. The Bulldozer can demolish it for $${MOUNTAINS.cost}.`;
-    if (state.money[state.current] < MOUNTAINS.cost) return `Demolishing a mountain costs $${MOUNTAINS.cost}.`;
+    const hill = state.mountains[index].hill;
+    if (tool !== 'clear') return `A ${hill ? 'hill' : 'mountain'} is in the way. The Bulldozer can ${hill ? 'level' : 'demolish'} it for $${MOUNTAINS.cost}.`;
+    if (state.money[state.current] < MOUNTAINS.cost) return `${hill ? 'Leveling a hill' : 'Demolishing a mountain'} costs $${MOUNTAINS.cost}.`;
     return null; // Fine without builds left, because it does not use one.
   }
   if (state.buildsLeft < 1 && usesBuild(tool)) return 'No builds left. You get more next year. Roads are still fine.';
   const tile = state.tiles[index];
+
+  if (LAND_TOOLS[tool]) {
+    const problem = landProblem(state, tool, index, (type) => BUILDINGS[type].riverside);
+    if (problem) return problem;
+    const { cost } = LAND_TOOLS[tool];
+    return state.money[state.current] < cost ? `This costs $${cost}.` : null;
+  }
 
   if (tool === 'clear') {
     if (!tile) return 'There is nothing to clear here.';
@@ -805,8 +848,8 @@ export function problemWith(state, tool, index) {
   if (locked) return locked;
   if (building.once && state.tiles.some((other) => other?.type === tool && other.owner === state.current)) return `Your city has its ${building.name} already.`;
   if (tile) return 'That spot is taken.';
-  if (building.riverside && !isRiverside(index, state.map)) return building.riversideHint;
-  if (isWater(index, state.map) && tool !== 'road') return 'Build a road here for a bridge.';
+  if (building.riverside && !isRiverside(index, state.map, state.terrain)) return building.riversideHint;
+  if (isWaterIn(state, index) && tool !== 'road') return 'Build a road here for a bridge.';
   const kind = state.land[index];
   if (building.on && !building.on.includes(kind)) {
     return tool === 'farm' ? 'Farms go on crops.' : 'Mines go on coal or iron.';
@@ -884,7 +927,7 @@ export function milestones(state, player) {
   if (has('waterwheel')) found.push({ id: 'waterwheel', text: 'Town News: Hydro power from the river is online!' });
   if (open.some((type) => BUILDINGS[type].from)) found.push({ id: 'levelup', text: 'Town News: The first building has leveled up!' });
   if (grinding(state, player).income) found.push({ id: 'wheat', text: 'Town News: The first wheat is ground into flour!' });
-  if (state.tiles.some((t, i) => t?.type === 'road' && isWater(i, state.map) && i !== MAIN_ROAD * COLS + RIVER_COL)) {
+  if (state.tiles.some((t, i) => t?.type === 'road' && isWaterIn(state, i) && i !== MAIN_ROAD * COLS + RIVER_COL)) {
     found.push({ id: 'bridge', text: 'Town News: A new bridge crosses the river!' });
   }
   return found;
@@ -905,6 +948,13 @@ export function act(state, tool, index, monthPart = 0) {
   const reason = problemWith(state, tool, index);
   if (reason) return { ok: false, reason };
   if (state.mountains[index]) return demolish(state, index);
+  if (LAND_TOOLS[tool]) {
+    const money = state.money.slice();
+    money[state.current] -= LAND_TOOLS[tool].cost;
+    const now = monthsPlayed(state) + monthPart;
+    const nearFactory = surrounding(index).some((i) => isFactory(state.tiles[i]));
+    return { ok: true, state: { ...state, ...landChange(state, tool, index, now, nearFactory), money } };
+  }
   const clearing = tool === 'clear';
   const tiles = state.tiles.slice();
   const from = tool === 'levelup' ? state.tiles[index].type : null;
@@ -941,16 +991,26 @@ function payMonth(state) {
   };
 }
 
+// How many people had no job this month, for each city. Next month's moods read it.
+const noteJobs = (state) => ({
+  ...state,
+  lastJobs: state.money.map((_, player) => {
+    const { people, jobs } = stats(state, player);
+    return Math.max(0, people - jobs);
+  }),
+});
+
 export function advanceMonth(state) {
   if (state.over) return state;
-  const paid = refreshLevels(payMonth(state));
+  const paid = noteJobs(refreshLevels(moveMonth(payMonth(state))));
   if (monthsLeft(paid) > 1) return { ...paid, month: paid.month + 1 };
   return endTurn(paid);
 }
 
 export function endTurn(state) {
   if (state.over) return state;
-  const { players, years } = MODES[state.mode];
+  const { players } = MODES[state.mode];
+  const years = yearsOf(state);
   const current = (state.current + 1) % players;
   const year = current === 0 ? state.year + 1 : state.year;
   // A game only ends when a year does, so both players have had the same number of turns.
@@ -986,6 +1046,8 @@ export function keepPlaying(state) {
 
 export function result(state) {
   const scores = state.money.map((_, player) => stats(state, player).score);
+  // A scenario gives one star for each goal, not for points.
+  if (state.scenario) return { scores, stars: goalsOf(state).filter(({ done }) => done).length };
   if (state.mode === 'solo') {
     return { scores, stars: STAR_GOALS.filter((goal) => scores[0] >= goal).length };
   }
@@ -1029,8 +1091,62 @@ export function upgradeHouse(state, index, monthPart = 0) {
   const tiles = state.tiles.slice();
   const now = monthsPlayed(state);
   const extraMonths = quicker(state, state.current, Math.max(1, BUILDINGS.apartment.months - BUILDINGS.house.months));
-  tiles[index] = { type: 'apartment', owner: state.current, start: now + monthPart, ready: now + extraMonths };
+  // The family stays through the works, so its mood counters come along.
+  tiles[index] = {
+    type: 'apartment', owner: state.current, start: now + monthPart, ready: now + extraMonths,
+    ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
+  };
   const money = state.money.slice();
   money[state.current] -= price;
   return { ok: true, state: { ...state, tiles, money, buildsLeft: state.buildsLeft - 1 } };
+}
+
+// Level Up for several buildings at once. A group is only the single moves made
+// one after another, so it costs the same and ends the same.
+
+// Which single move a tile takes in a group: a house turns into apartments,
+// the others level up. null if this kind of tile never does either.
+export function groupStep(state, index) {
+  const type = state.tiles[index]?.type;
+  if (type === 'house') return 'house';
+  return NEXT_LEVEL[kindOf(type)] ? 'levelup' : null;
+}
+
+const groupPrice = (state, index) => (groupStep(state, index) === 'house' ? UPGRADE_COST : LEVEL_UP_COST);
+
+// Dearest first, so that Night Crew's double price falls on the cheapest one.
+const groupOrder = (state, indexes) =>
+  [...new Set(indexes)].sort((a, b) => groupPrice(state, b) - groupPrice(state, a) || a - b);
+
+// All of them or none: { ok: true, state, cost, builds } or { ok: false, reason, at }.
+export function groupLevelUp(state, indexes, monthPart = 0) {
+  const order = groupOrder(state, indexes);
+  if (!order.length) return { ok: false, reason: 'Pick a building first.', at: null };
+  const locked = lockedReason(state, 'levelup', state.current);
+  if (locked) return { ok: false, reason: locked, at: order[0] };
+  let next = state;
+  for (const index of order) {
+    const step = groupStep(next, index);
+    if (!step) return { ok: false, reason: 'Pick a windmill, water wheel, mine, farm, shop, park or house.', at: index };
+    const move = step === 'house' ? upgradeHouse(next, index, monthPart) : act(next, 'levelup', index, monthPart);
+    if (!move.ok) return { ok: false, reason: move.reason, at: index };
+    next = move.state;
+  }
+  return { ok: true, state: next, cost: state.money[state.current] - next.money[state.current], builds: order.length };
+}
+
+// Why this tile cannot join the tiles already picked, or null if it can.
+export function groupProblem(state, indexes, index) {
+  const all = groupOrder(state, [...indexes, index]);
+  if (groupStep(state, index) && !state.over) {
+    const builds = state.buildsLeft;
+    if (builds > 0 && all.length > builds) {
+      return `You have ${builds} build${builds === 1 ? '' : 's'} left, so pick up to ${builds}.`;
+    }
+    const night = all.length === builds && owns(state, state.current, 'night');
+    const cost = all.reduce((sum, i) => sum + groupPrice(state, i), 0) + (night ? groupPrice(state, all.at(-1)) : 0);
+    if (all.length > 1 && cost > state.money[state.current]) return 'That one would cost more than you have.';
+  }
+  const result = groupLevelUp(state, all);
+  return result.ok ? null : result.reason;
 }

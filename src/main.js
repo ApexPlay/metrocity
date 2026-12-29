@@ -3,26 +3,31 @@
 
 import { firstRoads, layoutOf } from './maps.js';
 import {
-  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
+  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
-  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, isWater, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
-  tallyKey,
+  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, groupLevelUp, groupProblem, groupStep, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
+  tallyKey, hasExtra,
 } from './game.js';
+import { LAND_TOOLS, isWaterIn } from './terrain.js';
 import {
-  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture,
+  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT,
 } from './art.js';
+import { cityMood, faceOf, forRent, landValue, moodOf, moodTip } from './mood.js';
 import { DEMAND_NOTES, demandHint, demandMood, shortClock } from './hud.js';
 import { buildPreview, buildingCounts, demandAdvice, homeSpot, spotFade, urgentTab } from './help.js';
 import { createHints } from './hint.js';
 import { createHold } from './hold.js';
 import { addScore, chartSeries, growthChart, newScoreLog } from './chart.js';
-import { NAME_MAX, cleanName, pack, unpack } from './save.js';
+import { NAME_MAX, STARS_KEY, bestStars, cleanName, pack, readStars, unpack } from './save.js';
+import { SCENARIOS, goalsOf } from './scenarios.js';
+import { goalList, scenarioCards, starRow } from './scenario-menu.js';
 import { createPeople } from './people.js';
 import { bubbleFor, demandFact, mayorMood, mayorPicture, neighbourLine, nextGoal, personCard, quoteFor } from './town-talk.js';
 import { createSmoke } from './motion.js';
 import { comingSoon, nextView, viewById, viewText } from './views.js';
 import { SPEEDS, SPEED_KEY, parseSpeed } from './speed.js';
 import { rotateCell, rotateLinks, rotatePoint, unrotateCell, unrotateDir, unrotatePoint } from './rotate.js';
+import { findJunctions, findRoutes, giveWay, placeOnRoutes, poseAt, timeRoute } from './traffic.js';
 import { isMuted, playBuild, playTurn, playUndo, playWin, setMuted, setWind } from './sound.js';
 import { breezeHtml, breezeOn, windGain } from './breeze.js';
 
@@ -34,18 +39,19 @@ const SAVE_KEY = 'metrocity-save';
 // Roads are free of the build limit, so Undo needs a limit of its own to keep a month quick to work out.
 const UNDO_STEPS = 30;
 const LENGTH_KEY = 'metrocity-length';
+const LAND_IDS = ['clear', ...Object.keys(LAND_TOOLS)]; // Tools with no city level and no building.
 const EXTRA_KEYS = { u: 'levelup', Backspace: 'clear' }; // Level Up and Clear also keep their own keys.
 const TOOL_NAMES = { clear: 'Bulldozer', levelup: 'Level Up' };
-const toolName = (id) => TOOL_NAMES[id] ?? BUILDINGS[id].name;
+const toolName = (id) => TOOL_NAMES[id] ?? LAND_TOOLS[id]?.name ?? BUILDINGS[id].name;
 // One word under each build card. A card without an entry uses its own name.
-const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station' };
+const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
 const cardName = (id) => CARD_NAMES[id] ?? toolName(id);
 const TOOL_TABS = [
   { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'] },
   { id: 'work', label: 'Work', tools: ['factory', 'farm', 'mine', 'windmill', 'waterwheel', 'lumbermill', 'levelup'] },
   { id: 'civic', label: 'Civic', tools: ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower'] },
   { id: 'fun', label: 'Fun', tools: ['park', 'bandstand', 'cinema', 'dock', 'station'] },
-  { id: 'land', label: 'Land', tools: ['clear'] },
+  { id: 'land', label: 'Land', tools: ['clear', 'trees', 'pond', 'fill', 'hill'] },
   { id: 'upgrades', label: 'Upgrades', tools: [] }, // Shows the skill tree instead.
 ];
 // Upgraded buildings have no button of their own: the Level Up tool makes them.
@@ -91,8 +97,7 @@ let lastPointer = 'mouse';
 let fresh = []; // Tiles that just changed, which pop into view.
 let bounced = [];
 let carsKey = '';
-const semis = new Map(); // Which spots in traffic hold a semi-truck right now.
-let traffic = []; // The trip of each car, in the order they are drawn.
+let traffic = []; // Each car: its route, when it started on it, its element and drive animation.
 let barsHtml = '';
 let message = '';
 let idleMessage = ''; // The last status text nobody has replaced yet; it is refreshed each month.
@@ -245,7 +250,15 @@ $('map').addEventListener('pointerleave', () => {
 // Touch screens: press and hold a bright spot to see what it would give. A tap still builds at once.
 const hold = createHold({
   onHold(index) {
-    if (!state || !buildPreview(state, tool, index)) return false;
+    if (!state) return false;
+    if (picking) {
+      startLine(index, true);
+      if (!line) return false;
+      line.used = true;
+      addPick(index);
+      return true;
+    }
+    if (!buildPreview(state, tool, index)) return false;
     peeked = index;
     if (tool === 'clear') {
       marked = index;
@@ -266,23 +279,119 @@ function clearPeek() {
 }
 $('map-frame').addEventListener('pointerdown', clearPeek, true);
 
-// Holding and dragging with the Bulldozer clears a line of roads. Only roads, so a slip costs no building.
+// Level Up for several: tiles are picked first and nothing is built until Level up is pressed.
+let picking = false;
+let picks = []; // Tile numbers, in the order they were picked. Never saved.
+const canPick = (index) => picks.includes(index) || !groupProblem(state, picks, index);
+function endPicking() {
+  picking = false;
+  picks = [];
+}
+function say(text) {
+  message = text;
+  render();
+}
+function setPicking(on) {
+  clearPeek();
+  endPicking();
+  picking = on;
+  selectedHouse = null;
+  $('report').hidden = true;
+  say(on ? 'Pick the buildings to level up, then press Level up.' : helpFor('levelup'));
+}
+const pickedWords = () => `${picks.length} of ${state.buildsLeft}, $${groupLevelUp(state, picks).cost}.`;
+function addPick(index, dragged = false) {
+  if (picks.includes(index)) return;
+  const reason = groupProblem(state, picks, index);
+  if (reason) {
+    // A dragged line passes over anything else without a word, and only says when it reaches a limit.
+    if (!dragged || !groupProblem(state, [], index)) say(reason);
+    return;
+  }
+  picks = [...picks, index];
+  say(`${BUILDINGS[state.tiles[index].type].name} picked. ${pickedWords()}`);
+}
+function togglePick(index) {
+  if (!picks.includes(index)) {
+    addPick(index);
+    return;
+  }
+  picks = picks.filter((i) => i !== index);
+  say(`${BUILDINGS[state.tiles[index].type].name} taken out. ${picks.length ? pickedWords() : 'Nothing picked.'}`);
+}
+// Months pass while picking, so every pick is checked again before anything is built.
+function levelUpPicks() {
+  const kept = [];
+  let reason = null;
+  for (const index of picks) {
+    const problem = groupProblem(state, kept, index);
+    if (problem) reason = problem;
+    else kept.push(index);
+  }
+  if (reason) {
+    picks = kept;
+    say(`Some picks were taken out. ${reason}`);
+    return;
+  }
+  const move = groupLevelUp(state, kept, monthMs / MONTH_MS);
+  if (!move.ok) {
+    say(move.reason);
+    return;
+  }
+  // One Undo takes back the whole group.
+  history = [...history, state].slice(-UNDO_STEPS);
+  bounced = changedHomes(state, move.state);
+  state = move.state;
+  held = false;
+  fresh = kept;
+  endPicking();
+  message = kept.length === 1 ? '1 building is leveling up.' : `${kept.length} buildings are leveling up.`;
+  if (!state.buildsLeft) message += ' No builds left, but you can still lay roads.';
+  playBuild('levelup');
+  render();
+}
+function renderPickUi() {
+  if (picking && (state.over || tool !== 'levelup')) endPicking();
+  const button = $('pick-btn');
+  button.hidden = tool !== 'levelup' || state.over || Boolean(lockedReason(state, 'levelup'));
+  button.setAttribute('aria-pressed', picking);
+  $('game').classList.toggle('picking', picking);
+  $('pick-bar').hidden = !picking;
+  if (!picking) return;
+  const group = picks.length ? groupLevelUp(state, picks) : null;
+  const count = picks.length;
+  $('pick-count').textContent = group?.ok
+    ? `${count} picked, $${group.cost}, ${count} build${count === 1 ? '' : 's'}`
+    : `${count} picked`;
+  const houses = group?.ok ? picks.filter((index) => groupStep(state, index) === 'house') : [];
+  const home = houses.length ? group.state.tiles[houses[0]] : null;
+  const months = home ? home.ready - home.start : 0;
+  $('pick-note').textContent = home
+    ? `${houses.length} home${houses.length === 1 ? '' : 's'} will be empty for ${months} month${months === 1 ? '' : 's'}`
+    : '';
+  $('pick-go').disabled = !count;
+}
+
+// Holding and dragging draws a line. The Bulldozer clears a line of roads (only roads, so a slip costs no
+// building), and picking for Level Up adds the buildings it crosses.
 let line = null;
 function startLine(index, touch = false) {
-  line = state && !state.over && tool === 'clear' && state.tiles[index]?.type === 'road'
-    ? { last: index, used: false, saved: false, touch }
-    : null;
+  line = null;
+  if (!state || state.over) return;
+  if (tool === 'clear' && state.tiles[index]?.type === 'road') line = { kind: 'clear', last: index, used: false, saved: false, touch };
+  else if (picking && canPick(index)) line = { kind: 'pick', last: index, used: false, touch };
 }
 function dragLine(index) {
   let [row, col] = [Math.floor(line.last / COLS), line.last % COLS];
   const [toRow, toCol] = [Math.floor(index / COLS), index % COLS];
-  if (!line.used) clearRoad(line.last);
+  const visit = line.kind === 'pick' ? (i) => addPick(i, true) : clearRoad;
+  if (!line.used) visit(line.last);
   line.used = true;
   // One step at a time, so a quick drag leaves no gaps.
   while (row !== toRow || col !== toCol) {
     if (Math.abs(toRow - row) >= Math.abs(toCol - col)) row += Math.sign(toRow - row);
     else col += Math.sign(toCol - col);
-    clearRoad(row * COLS + col);
+    visit(row * COLS + col);
   }
   line.last = index;
 }
@@ -485,10 +594,39 @@ const mapButtons = MAP_SEEDS.map((m) => {
   return button;
 });
 
-function start(mode, noEnd = endless, name = $('town-name').value) {
+// The extra challenges, all off to begin with. Each gets a checkbox on the start screen and applies to both players.
+const EXTRAS = [{ id: 'moving', name: 'Moving homes', help: 'Families move out of homes that stay unhappy, and come back when things get better.' }];
+const chosenExtras = {};
+for (const { id, name, help } of EXTRAS) {
+  const label = document.createElement('label');
+  label.className = 'extra';
+  label.innerHTML = `<input type="checkbox"> <span><strong>${name}</strong> ${help}</span>`;
+  label.querySelector('input').addEventListener('change', (event) => { chosenExtras[id] = event.target.checked; });
+  $('extra-list').append(label);
+}
+$('extras').hidden = !EXTRAS.length;
+
+function start(mode, noEnd = endless, name = $('town-name').value, extras = { ...chosenExtras }) {
   const seed = selectedMap.seed ?? Math.floor(Math.random() * 2 ** 32);
-  const game = newGame(mode, seed, { endless: noEnd, map: selectedMap.seed === null ? null : selectedMap.id, salt: Math.floor(Math.random() * 2 ** 32) });
+  const game = newGame(mode, seed, { extras, endless: noEnd, map: selectedMap.seed === null ? null : selectedMap.id, salt: Math.floor(Math.random() * 2 ** 32) });
   open({ state: game, monthMs: 0, scores: newScoreLog(game.money.length), seen: [], eventYear: null, name: cleanName(name) });
+}
+
+function startScenario(id) {
+  const game = newGame('solo', 1, { scenario: id, salt: Math.floor(Math.random() * 2 ** 32) });
+  const { name, story } = SCENARIOS[id];
+  open({ state: game, monthMs: 0, scores: newScoreLog(1), seen: [], eventYear: null, name });
+  message = story;
+  render();
+}
+
+function readBest() {
+  try { return readStars(localStorage.getItem(STARS_KEY)); } catch { return {}; }
+}
+
+function openScenarios() {
+  $('scenario-cards').innerHTML = scenarioCards(readBest());
+  $('scenario-list').showModal();
 }
 
 // Puts a new or a saved game on the screen.
@@ -513,6 +651,8 @@ function open(game, saved = false) {
   carsKey = '';
   dataView = 'normal';
   dataKey = [];
+  moodSeen = moodTrouble();
+  moodNewsSeason = '';
   drawn.length = 0; // The whole map is drawn again, even the tiles that were off screen.
   people.clear();
   boatsKey = '';
@@ -532,6 +672,7 @@ function open(game, saved = false) {
   $('news').hidden = true;
   $('turn-banner').hidden = true;
   $('upgrade-btn').hidden = true;
+  endPicking();
   $('pops').innerHTML = '';
   message = 'Pick a building, then tap a bright spot beside the road.';
   if (window.matchMedia('(pointer: coarse)').matches) message = 'Tap a bright spot to build. Hold it to see what it gives.';
@@ -612,8 +753,12 @@ function renderTownName() {
 
 // Play from the start screen: asks first if a saved city would be replaced.
 function newFromMenu(mode) {
+  replaceSave(() => start(mode));
+}
+
+function replaceSave(begin) {
   if (!unpack(readSave())) {
-    start(mode);
+    begin();
     return;
   }
   ask({
@@ -623,7 +768,7 @@ function newFromMenu(mode) {
     cancel: 'Keep my city',
     onOk: () => {
       try { localStorage.removeItem(SAVE_KEY); } catch { /* storage may be blocked */ }
-      start(mode);
+      begin();
     },
   });
 }
@@ -653,14 +798,14 @@ function showMenu() {
   if (game) {
     const year = game.state.year - START_YEAR + 1;
     const when = game.state.over ? 'Your finished city'
-      : game.state.endless ? `Year ${year}, keep going` : `Year ${year} of ${MODES[game.state.mode].years}`;
+      : game.state.endless ? `Year ${year}, keep going` : `Year ${year} of ${yearsOf(game.state)}`;
     $('continue-note').textContent = game.state.mode === 'solo' && game.name ? `${game.name} · ${when}` : when;
   }
   $(game ? 'continue' : 'play').focus({ preventScroll: true });
 }
 
 // What the info box says after switching tabs. It only talks about the cards in view.
-const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun and travel: parks, music, movies, boats and trains.', land: 'Pick the bulldozer to clear buildings, roads and mountains.', upgrades: 'Pick an upgrade for your city.' };
+const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun and travel: parks, music, movies, boats and trains.', land: 'Clear with the bulldozer, or plant trees, dig ponds, fill water and raise hills.', upgrades: 'Pick an upgrade for your city.' };
 function tabMessage(tab) {
   if (!state || state.over) return message;
   if (TAB_OF[tool] === tab) return helpFor(tool);
@@ -677,8 +822,9 @@ function helpFor(id) {
   }
   if (id === 'levelup') {
     const list = Object.keys(NEXT_LEVEL).map(nameOf);
-    return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COST} and 1 build. The old one keeps working until the new one is ready.`;
+    return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COST} and 1 build. The old one keeps working until the new one is ready. Pick several (G) does more than one at once.`;
   }
+  if (LAND_TOOLS[id]) return LAND_TOOLS[id].help;
   const { help } = BUILDINGS[id];
   const months = monthsOf(state, id);
   return months ? `${help} Takes ${months} months to build.` : help;
@@ -688,8 +834,9 @@ function pickTool(id) {
   clearPeek();
   marked = null;
   tool = id;
+  if (id !== 'levelup') endPicking();
   activeTab = TAB_OF[id] ?? activeTab;
-  const locked = id !== 'clear' && !state.over && lockedReason(state, id);
+  const locked = !LAND_IDS.includes(id) && !state.over && lockedReason(state, id);
   message = locked ? `${locked} You have ${stats(state, state.current).people}.` : helpFor(id);
   message = `${toolName(id)}, ${toolPrice(id)}. ${message}`; // The cards show no names, so this line does.
   render();
@@ -729,7 +876,7 @@ function setHovered(index) {
 // One small tooltip, shared by all tiles: what building here would give, or what a resource patch is for.
 function updateMapTip() {
   const tip = $('map-tip');
-  const preview = state && hovered != null && !state.over ? buildPreview(state, tool, hovered) : null;
+  const preview = state && hovered != null && !state.over && !picking ? buildPreview(state, tool, hovered) : null;
   const kind = state && hovered != null && !state.tiles[hovered] && !state.mountains[hovered] ? state.land[hovered] : null;
   if (!preview && !kind) {
     tip.hidden = true;
@@ -800,6 +947,10 @@ function updateRangeHighlight() {
 
 // The Bulldozer is careful: on a touch screen the first tap only marks the spot, and big buildings ask first.
 function tapTile(index) {
+  if (picking) {
+    togglePick(index);
+    return;
+  }
   const preview = tool === 'clear' && !state.over ? buildPreview(state, tool, index) : null;
   if (!preview) {
     marked = null;
@@ -838,8 +989,9 @@ function build(index) {
     const after = stats(move.state, state.current);
     const earlier = state;
     const demolished = Boolean(state.mountains[index]);
+    const hill = Boolean(state.mountains[index]?.hill);
     // No going back past a demolished mountain, or players could peek inside for free.
-    if (demolished) {
+    if (demolished && !hill) {
       history = [];
     } else {
       history = [...history, state].slice(-UNDO_STEPS);
@@ -852,7 +1004,7 @@ function build(index) {
     if (demolished) {
       message = move.found
         ? `There was ${move.found.name} in the Mountain! Earned $${move.found.worth} from it.`
-        : 'The mountain is gone. This land is free now.';
+        : `The ${hill ? 'hill' : 'mountain'} is gone. This land is free now.`;
       if (move.found) showPop(index, `+$${move.found.worth}`);
     } else {
       message = tile && !isBuilt(state, tile)
@@ -892,7 +1044,8 @@ function buy(id) {
 
 function inspectTile(index) {
   const thoughts = state.tiles[index] ? neighbourLine(state, index) : '';
-  return aboutTile(index) + (thoughts ? ` ${thoughts}` : '');
+  const value = dataView === 'value' ? landValue(state, index) : 0;
+  return aboutTile(index) + (thoughts ? ` ${thoughts}` : '') + (value ? ` Land value: ${value} ${value === 1 ? 'coin' : 'coins'}.` : '');
 }
 
 function aboutTile(index) {
@@ -904,7 +1057,8 @@ function aboutTile(index) {
   if (isHome(tile)) {
     const people = residents(state, index);
     const kind = tile.owner != null && state.mode === 'duo' ? `${CITY_NAMES[tile.owner]}'s ` : '';
-    return `${kind}${b.name}: ${people} people living here (${b.help})`;
+    const rent = forRent(state, index) ? ' For rent until a family moves back.' : '';
+    return `${kind}${b.name}: ${people} people living here (${b.help}) ${moodTip(state, index)}${rent}`;
   }
   if (tile.type === 'factory') {
     const extra = supply(state, tile.owner).supplied > 0 ? ` Coal & iron bonus +$${supplyBonus(state, tile.owner)}/yr!` : '';
@@ -948,6 +1102,7 @@ function undo() {
   state = history.pop();
   clearPeek(); // A road that is back must not come back marked for the Bulldozer.
   marked = null;
+  picks = [];
   fresh = [];
   bounced = [];
   message = 'Took that back.';
@@ -1107,6 +1262,7 @@ function nextMonth() {
   }
   history = [];
   hovered = null;
+  endPicking();
   message = state.mode === 'duo'
     ? `${CITY_NAMES[state.current]}, your turn. You have ${buildsPerTurn(state)} new builds.`
     : `Happy ${state.year}! You have ${buildsPerTurn(state)} new builds.`;
@@ -1290,7 +1446,11 @@ function showResult() {
   const chart = growthChart(chartSeries(scoreLog, scores), CITY_NAMES, state.mode);
   let title;
   let body;
-  if (state.mode === 'solo') {
+  if (state.scenario) {
+    try { localStorage.setItem(STARS_KEY, JSON.stringify(bestStars(readBest(), state.scenario, stars))); } catch { /* storage may be blocked */ }
+    title = ['A good first try!', 'One goal done!', 'Two goals done!', 'Every goal done!'][stars];
+    body = `<p class="stars">${starRow(stars)}</p>${goalList(state)}<p>You scored ${scores[0]} points.</p>${chart}`;
+  } else if (state.mode === 'solo') {
     title = ['A good first try!', 'A lovely town!', 'A busy city!', 'A superstar city!'][stars];
     const next = STAR_GOALS[stars];
     body = `
@@ -1301,8 +1461,10 @@ function showResult() {
     title = winner === null ? 'It is a tie!' : `${CITY_NAMES[winner]} wins!`;
     body = `<p>${CITY_NAMES.map((name, i) => `${name}: ${scores[i]} points`).join('<br>')}</p>${chart}`;
   }
+  const played = EXTRAS.filter(({ id }) => hasExtra(state, id)).map((extra) => extra.name);
+  if (played.length) body += `<p>Extra challenges: ${played.join(', ')}</p>`;
   ask({
-    title, body, ok: 'Play again', cancel: 'Look at the map', onOk: () => start(state.mode, state.endless, cityName),
+    title, body, ok: 'Play again', cancel: 'Look at the map', onOk: () => (state.scenario ? startScenario(state.scenario) : start(state.mode, state.endless, cityName, state.extras)),
     extra: 'Keep playing', onExtra: carryOn,
   });
 }
@@ -1355,170 +1517,122 @@ function onMapKey(event) {
   tiles[next].focus();
 }
 
-const rollSemi = () => Math.random() < SEMI_CHANCE;
-
-// Keeps what drives in a spot when the map is redrawn, so nothing changes shape mid-road.
-// `cab` is the end of the truck that leads: right, left, top or bottom.
-function vehicleAttrs(spot, classes, cab) {
-  if (!semis.has(spot)) semis.set(spot, rollSemi());
-  return `class="car ${classes} cab-${cab}${semis.get(spot) ? ' semi' : ''}" data-spot="${spot}"`;
-}
-
-// Vehicles are faded out at the end of each trip, so that is when the next car or semi-truck is picked.
-function onTripEnd(event) {
-  const { spot } = event.target.dataset;
-  semis.set(spot, rollSemi());
-  event.target.classList.toggle('semi', semis.get(spot));
-}
-
-function roadSegments(length, hasRoad) {
-  const segs = [];
-  let start = -1;
-  for (let i = 0; i <= length; i++) {
-    if (i < length && hasRoad(i)) {
-      if (start === -1) start = i;
-    } else if (start !== -1) {
-      segs.push([start, i - 1]);
-      start = -1;
-    }
-  }
-  return segs;
-}
-
 // Stacking order of a car in 2.5D: the z-index of the tile it is on (row + col + 2, see updateTile). The drive animation
-// slides it between the two ends, so buildings nearer the camera cover it and it covers the road behind.
+// slides it along its route, so buildings nearer the camera cover it and it covers the road behind.
 const isoDepth = (depth) => Math.round(depth + 1.5);
+
+// Tiles a second at most, and tiles of route for each car, in each view.
+const CAR_PACE = { iso: { top: 3, spacing: 32 }, flat: { top: 1.1, spacing: 11 } };
+let routes = []; // The loops the cars drive, see traffic.js.
+let junctions = new Set();
+let nextCar = 0;
+const CAR_HALF = 0.19; // Half the length of a car and of a semi-truck, in tiles.
+const SEMI_HALF = 0.35;
+const TICK = 100; // Milliseconds between looks at who has to wait.
+
+const now = () => document.timeline.currentTime ?? 0;
+// How far a car is into its route, in seconds. A waiting car stays where it stopped.
+const carTime = (car) => car.stopped ?? (now() - car.start) / 1000;
+// Where a car is this many seconds from now.
+const carPose = (car, later = 0) => poseAt(routes[car.route], carTime(car) + later);
+
+// Runs or holds a car's animation. Cars that wait, or are out of view, are paused.
+function runCar(car) {
+  if (car.stopped !== null) {
+    car.drive.pause();
+    car.drive.currentTime = car.stopped * 1000;
+  } else if (car.element.hasAttribute('data-off')) {
+    car.drive.pause();
+  } else {
+    // Setting the start time again picks up where the car would be by now, so cars keep their spacing.
+    car.drive.startTime = car.start;
+  }
+}
+
+// Stops cars before a junction that is taken, or behind a car that waits, and starts them again.
+let lookedAt = 0;
+function steerCars() {
+  if (document.hidden || !traffic.length) return;
+  const passed = Math.min(0.5, (now() - lookedAt) / 1000);
+  lookedAt = now();
+  for (const car of traffic) car.time = carTime(car);
+  giveWay(routes, traffic, junctions, (TICK * 2) / 1000, passed);
+  for (const car of traffic) {
+    if (car.go === (car.stopped === null)) continue;
+    if (car.go) car.start = now() - car.stopped * 1000;
+    car.stopped = car.go ? null : car.time;
+    runCar(car);
+  }
+}
+setInterval(steerCars, TICK);
+
+// The drive animation of one car: along its route and facing the way it goes on screen.
+function driveFrames({ points, times, seconds }) {
+  let angle = null;
+  return points.map((p, i) => {
+    let at;
+    let heading = p.h;
+    if (view === 'iso') {
+      const along = (p.h * Math.PI) / 180;
+      const a = project(p.x, p.y);
+      const b = project(p.x + Math.cos(along) * 0.1, p.y + Math.sin(along) * 0.1);
+      heading = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      at = [a.x / ISO.viewW, a.y / ISO.viewW];
+    } else {
+      at = [p.x / COLS, p.y / ROWS];
+    }
+    angle = angle === null ? heading : angle + ((((heading - angle + 180) % 360) + 360) % 360) - 180;
+    // cqw (the map's width) lets the cars move with `translate`, which does not redo the page layout every frame.
+    return { offset: i === points.length - 1 ? 1 : times[i] / seconds, translate: `${at[0] * 100}cqw ${at[1] * 100}cqw`, rotate: `${angle.toFixed(1)}deg` };
+  });
+}
 
 function renderCars() {
   const nextKey = `${view}${turn}:${state.tiles.map((t) => (t?.type === 'road' ? 'R' : '.')).join('')}`;
   if (nextKey === carsKey) return;
   carsKey = nextKey;
 
-  const cars = [];
-  traffic = [];
-  const mainRow = Math.floor(ROWS / 2);
-  const { crossCol } = layoutOf(state.map);
-
-  // Find contiguous horizontal runs (main road plus any player-built horizontal streets >= 3 tiles).
-  const hRuns = [];
-  for (let row = 0; row < ROWS; row++) {
-    for (const [c0, c1] of roadSegments(COLS, (c) => isRoad(row * COLS + c))) {
-      const len = c1 - c0 + 1;
-      if (row === mainRow ? len >= 2 : len >= 3) hRuns.push([row, c0, c1]);
-    }
-  }
-  // Find contiguous vertical runs >= 3 tiles.
-  const vRuns = [];
-  for (let col = 0; col < COLS; col++) {
-    for (const [r0, r1] of roadSegments(ROWS, (r) => isRoad(r * COLS + col))) {
-      if (r1 - r0 + 1 >= 3) vRuns.push([col, r0, r1]);
-    }
-  }
-
-  if (view === 'iso') {
-    // One car along a run, from game point (x0, y0) to (x1, y1), drawn on the turned map: it faces the way it drives on screen.
-    const isoCar = (spot, color, [x0, y0], [x1, y1], seconds, delay) => {
-      const [a, b] = [project(x0, y0), project(x1, y1)];
-      const [dx, dy] = [b.x - a.x, b.y - a.y];
-      const [z0, z1] = [isoDepth(depthOf(x0, y0)), isoDepth(depthOf(x1, y1))];
-      // cqw (the map's width) lets the cars move with `translate`, which does not redo the page layout every frame.
-      const pct = (p) => [`${(p.x / ISO.viewW) * 100}cqw`, `${(p.y / ISO.viewW) * 100}cqw`];
-      const [px0, py0] = pct(a);
-      const [px1, py1] = pct(b);
-      const rot = dx * dy > 0 ? '26.5deg' : '-26.5deg';
-      return `<span ${vehicleAttrs(spot, 'car-iso', dx > 0 ? 'right' : 'left')} style="--car-color:${color};--x0:${px0};--y0:${py0};--x1:${px1};--y1:${py1};--z0:${z0};--z1:${z1};--rot:${rot};z-index:${z0};animation:drive-iso ${seconds.toFixed(2)}s linear ${delay.toFixed(2)}s infinite"></span>`;
-    };
-    hRuns.forEach(([row, c0, c1]) => {
-      const count = row === mainRow ? 4 : 1;
-      const startC = c0 === 0 ? -0.05 : c0 + 0.25;
-      const endC = c1 === COLS - 1 ? COLS + 0.05 : c1 + 0.75;
-      const span = Math.max(2, endC - startC);
-      for (let i = 0; i < count; i++) {
-        const rev = (i + row) % 2 === 1;
-        const laneR = row + (rev ? 0.39 : 0.61);
-        const dur = (span / COLS) * (9 + i * 2.1);
-        const delay = -(i * 2.6 + row * 0.9);
-        traffic.push({ row: row + (rev ? 0.39 : 0.61), from: rev ? endC : startC, to: rev ? startC : endC, seconds: dur });
-        cars.push(isoCar(`row-${row}-${c0}-${i}`, CAR_COLORS[(i + row) % CAR_COLORS.length], [rev ? endC : startC, laneR], [rev ? startC : endC, laneR], dur, delay));
-      }
-    });
-    vRuns.forEach(([col, r0, r1]) => {
-      const startR = r0 === 0 ? -0.05 : r0 + 0.25;
-      const endR = r1 === ROWS - 1 ? ROWS + 0.05 : r1 + 0.75;
-      const span = Math.max(2, endR - startR);
-      const count = col === crossCol ? 4 : 1; // A map's own second road is as busy as the main road.
-      for (let i = 0; i < count; i++) {
-        const rev = (i + col) % 2 === 1;
-        const laneC = col + (rev ? 0.39 : 0.61);
-        const dur = (span / ROWS) * (9 + (col % 3) * 1.8 + i * 2.1);
-        traffic.push({ col: laneC, from: rev ? endR : startR, to: rev ? startR : endR, seconds: dur });
-        cars.push(isoCar(`col-${col}-${r0}${i ? `-${i}` : ''}`, CAR_COLORS[(col + 1 + i) % CAR_COLORS.length], [laneC, rev ? endR : startR], [laneC, rev ? startR : endR], dur, -(col * 1.4 + i * 2.6)));
-      }
-    });
-  } else {
-    hRuns.forEach(([row, c0, c1]) => {
-      const startC = c0 === 0 ? -0.02 : c0 + 0.25;
-      const endC = c1 === COLS - 1 ? COLS + 0.02 : c1 + 0.75;
-      const sPct = `${(startC / COLS) * 100}cqw`;
-      const ePct = `${(endC / COLS) * 100}cqw`;
-      const span = Math.max(2, endC - startC);
-      const count = row === mainRow ? Math.max(6, Math.round(span / 5.5)) : Math.max(1, Math.round(span / 10));
-      for (let i = 0; i < count; i++) {
-        const rev = (i + row) % 2 === 1;
-        const laneY = ((row + (rev ? 0.39 : 0.61)) / ROWS) * 100;
-        const dur = span * (0.9 + (i % 3) * 0.14);
-        const delay = -((i / count) * dur + row * 0.7);
-        traffic.push({ row: row + (rev ? 0.39 : 0.61), from: rev ? endC : startC, to: rev ? startC : endC, seconds: dur });
-        cars.push(
-          `<span ${vehicleAttrs(`row-${row}-${c0}-${i}`, 'car-h', rev ? 'left' : 'right')} style="--car-color:${CAR_COLORS[(i + row) % CAR_COLORS.length]};--lane:${laneY}cqw;--start:${rev ? ePct : sPct};--end:${rev ? sPct : ePct};animation:drive-seg-x ${dur.toFixed(2)}s linear ${delay.toFixed(2)}s infinite"></span>`,
-        );
-      }
-    });
-    vRuns.forEach(([col, r0, r1]) => {
-      const startR = r0 === 0 ? -0.02 : r0 + 0.25;
-      const endR = r1 === ROWS - 1 ? ROWS + 0.02 : r1 + 0.75;
-      const sPct = `${(startR / ROWS) * 100}cqw`;
-      const ePct = `${(endR / ROWS) * 100}cqw`;
-      const span = Math.max(2, endR - startR);
-      const count = col === crossCol ? Math.max(6, Math.round(span / 5.5)) : 1;
-      for (let i = 0; i < count; i++) {
-        const rev = (i + col) % 2 === 1;
-        const laneX = ((col + (rev ? 0.39 : 0.61)) / COLS) * 100;
-        const dur = span * (0.95 + ((col + i) % 3) * 0.15);
-        const delay = (i / count) * dur + col * 1.4;
-        traffic.push({ col: col + (rev ? 0.39 : 0.61), from: rev ? endR : startR, to: rev ? startR : endR, seconds: dur });
-        const color = CAR_COLORS[(col + 1 + i) % CAR_COLORS.length];
-        cars.push(
-          `<span ${vehicleAttrs(`col-${col}-${r0}${i ? `-${i}` : ''}`, 'car-v', rev ? 'top' : 'bottom')} style="--car-color:${color};--lane:${laneX}cqw;--start:${rev ? ePct : sPct};--end:${rev ? sPct : ePct};animation:drive-seg-y ${dur.toFixed(2)}s linear -${delay.toFixed(2)}s infinite"></span>`,
-        );
-      }
-    });
-  }
-  $('cars').innerHTML = cars.join('');
+  // Cars already out stay where they are, as long as their road is still there.
+  const old = traffic.map((car) => ({ ...carPose(car), car }));
+  const { top, spacing } = CAR_PACE[view === 'iso' ? 'iso' : 'flat'];
+  const roadAt = (col, row) => isRoad(row * COLS + col);
+  routes = findRoutes(roadAt, COLS, ROWS).map((points) => timeRoute(points, top));
+  junctions = findJunctions(roadAt, COLS, ROWS);
+  const layer = $('cars');
+  layer.textContent = '';
+  traffic = placeOnRoutes(routes, old, spacing).map(({ route, time, car }) => {
+    const id = car?.id ?? nextCar++;
+    const color = car?.color ?? CAR_COLORS[id % CAR_COLORS.length];
+    const semi = car?.semi ?? Math.random() < SEMI_CHANCE;
+    const element = document.createElement('span');
+    element.className = `car cab-right${view === 'iso' ? ' car-iso' : ''}${semi ? ' semi' : ''}`;
+    element.style.setProperty('--car-color', color);
+    layer.append(element);
+    const drive = element.animate(driveFrames(routes[route]), { duration: routes[route].seconds * 1000, iterations: Infinity });
+    const start = now() - time * 1000;
+    drive.startTime = start;
+    const half = semi ? SEMI_HALF : CAR_HALF;
+    return { id, color, semi, half, route, start, stopped: null, waited: car?.waited, element, drive };
+  });
+  steerCars();
   placeCars();
-}
-
-// How far a car is along its trip, 0 to 1.
-function tripOf(car, i) {
-  // Asking an element for its animations is slow, so each car's is looked up once and kept.
-  if (car.drive === undefined) car.drive = $('cars').children[i]?.getAnimations?.()[0] ?? null;
-  return car.drive?.effect.getComputedTiming().progress ?? 0;
 }
 
 // Which tile a car is on decides what covers it. Animating z-index in CSS kept the whole page busy on every frame,
 // so it is set here when it changes, and cars out of view are paused.
 function placeCars() {
   if (view !== 'iso' || !sight || document.hidden) return;
-  traffic.forEach((car, i) => {
-    const element = $('cars').children[i];
-    if (!element) return;
-    const along = car.from + (car.to - car.from) * tripOf(car, i);
-    const [x, y] = car.row === undefined ? [car.col, along] : [along, car.row];
+  traffic.forEach((car) => {
+    const { x, y } = carPose(car);
     const point = project(x, y);
     const [fx, fy] = [point.x / ISO.viewW, point.y / ISO.viewH];
-    element.toggleAttribute('data-off', fx < sight.left || fx > sight.right || fy < sight.top || fy > sight.bottom);
+    const off = fx < sight.left || fx > sight.right || fy < sight.top || fy > sight.bottom;
+    if (off !== car.element.hasAttribute('data-off')) {
+      car.element.toggleAttribute('data-off', off);
+      runCar(car);
+    }
     const depth = String(isoDepth(depthOf(x, y)));
-    if (element.style.zIndex !== depth) element.style.zIndex = depth;
+    if (car.element.style.zIndex !== depth) car.element.style.zIndex = depth;
   });
 }
 setInterval(placeCars, 125); // The same beat as the turning things, see styles.css.
@@ -1527,13 +1641,12 @@ setInterval(placeCars, 125); // The same beat as the turning things, see styles.
 function roadIsClear(a, b, seconds) {
   const crossesRow = Math.abs(b.row - a.row) > Math.abs(b.col - a.col);
   const [along, across] = crossesRow ? ['col', 'row'] : ['row', 'col'];
-  return traffic.every((car, i) => {
-    const lane = car[across];
-    if (lane === undefined || lane < Math.min(a[across], b[across]) || lane > Math.max(a[across], b[across])) return true;
-    const trip = tripOf(car, i);
+  const axis = { col: 'x', row: 'y' };
+  const [low, high] = [Math.min(a[across], b[across]), Math.max(a[across], b[across])];
+  return traffic.every((car) => {
     for (let later = 0; later <= seconds + 0.1; later += 0.1) {
-      const done = (trip + later / car.seconds) % 1;
-      if (Math.abs(car.from + (car.to - car.from) * done - a[along]) < CAR_SPACE) return false;
+      const at = carPose(car, later);
+      if (at[axis[across]] >= low && at[axis[across]] <= high && Math.abs(at[axis[along]] - a[along]) < CAR_SPACE) return false;
     }
     return true;
   });
@@ -1561,6 +1674,7 @@ function render() {
   renderClock();
   // Setting the same text again would make screen readers repeat it every month.
   if ($('message').textContent !== message) $('message').textContent = message;
+  renderPickUi();
   renderPlayers();
   renderDemand();
   renderDataView();
@@ -1590,7 +1704,7 @@ function render() {
   $('finish-game').hidden = !(state.endless && state.mode === 'duo' && !state.over);
   $('finish-game').disabled = Boolean(state.finishing);
   $('finish-game').textContent = state.finishing ? 'Last turns' : 'Finish game';
-  const canStillBuild = state.buildsLeft > 0 && TOOLS.some((id) => id !== 'clear' && usesBuild(id) && !lockedReason(state, id) && canAfford(state, id));
+  const canStillBuild = state.buildsLeft > 0 && TOOLS.some((id) => !LAND_IDS.includes(id) && usesBuild(id) && !lockedReason(state, id) && canAfford(state, id));
   const doneBuilding = !state.over && !canStillBuild;
   endBtn.classList.toggle('not-ready', !state.over && canStillBuild);
   endBtn.classList.toggle('ready-pulse', doneBuilding);
@@ -1754,6 +1868,14 @@ function buildsLabel() {
   return `${state.buildsLeft} of ${total} builds left${night ? ', the last costs double' : ''}`;
 }
 
+// Families that have moved out, or without Moving homes the homes that are unhappy: more of either is news.
+let moodSeen = 0;
+let moodNewsSeason = '';
+function moodTrouble() {
+  if (hasExtra(state, 'moving')) return state.tiles.reduce((sum, tile) => sum + Math.max(0, -(tile?.moved ?? 0)), 0);
+  return state.money.reduce((sum, _, player) => sum + cityMood(state, player).unhappy, 0);
+}
+
 function checkNews() {
   const ev = currentEvent(state);
   if (ev && lastEventYear !== state.year) {
@@ -1771,6 +1893,13 @@ function checkNews() {
       return;
     }
   }
+  const trouble = moodTrouble();
+  const season = `${state.year}:${Math.floor(state.month / 3)}`;
+  if (trouble > moodSeen && season !== moodNewsSeason) {
+    moodNewsSeason = season;
+    showNews(hasExtra(state, 'moving') ? 'A family moved out of an unhappy home. Tap the home to see why.' : 'A home is unhappy. Tap it to see why.', 4500);
+  }
+  moodSeen = trouble;
 }
 
 // Upgrades can change what a city pays.
@@ -1781,7 +1910,7 @@ function renderTool(button, id, { built = 0, coming = 0 } = {}) {
   button.setAttribute('aria-pressed', id === tool);
   button.disabled = state.over;
   // Still pickable, so players can read what it does while they save up.
-  const locked = !state.over && id !== 'clear' && Boolean(lockedReason(state, id));
+  const locked = !state.over && !LAND_IDS.includes(id) && Boolean(lockedReason(state, id));
   const short = id === 'clear' ? Math.max(0, ROAD_CLEAR_COST - state.money[state.current]) : moneyShort(state, id);
   const tooCostly = !state.over && !locked && short > 0;
   button.classList.toggle('locked', locked);
@@ -1864,6 +1993,7 @@ if ('ResizeObserver' in window) {
     $('views-card').style.setProperty('--hud-top', `${top + $('players').offsetHeight + 6}px`);
     $('news').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
     $('demand-pill').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
+    $('pick-bar').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
   });
   [bar, panel, $('players')].forEach((element) => measure.observe(element, { box: 'border-box' }));
 }
@@ -1875,7 +2005,7 @@ function renderClock() {
   $('season').textContent = season.label;
   $('date').textContent = `${MONTHS[state.month]} ${state.year}`;
   const year = state.year - START_YEAR + 1;
-  $('year').textContent = state.endless ? `Year ${year}` : `Year ${year} of ${MODES[state.mode].years}`;
+  $('year').textContent = state.endless ? `Year ${year}` : `Year ${year} of ${yearsOf(state)}`;
 
   const seconds = Math.ceil((monthsLeft(state) * MONTH_MS - monthMs) / 1000 / speed);
   const next = state.mode === 'duo' && state.current === 0 ? `${CITY_NAMES[1]}'s turn` : 'New year';
@@ -1981,7 +2111,12 @@ function renderPlayers() {
     const active = player === state.current && !state.over;
     const name = state.mode === 'duo' ? CITY_NAMES[player] : DEFAULT_NAME;
     // Stars won by the last year of a timed game are never lost.
-    const starsEarned = Math.max(state.record?.stars ?? 0, STAR_GOALS.filter((g) => score >= g).length);
+    const goals = goalsOf(state);
+    const done = goals.filter((goal) => goal.done).length;
+    const starsEarned = Math.max(state.record?.stars ?? 0, state.scenario ? done : STAR_GOALS.filter((g) => score >= g).length);
+    const goalsCard = goals.length
+      ? `<button type="button" class="goals-btn" data-tip="goals">Goals: ${done} of ${goals.length}</button>${goalList(state)}`
+      : '';
     const crown = starsEarned ? `<span class="crown" aria-label="${starsEarned} stars">${'★'.repeat(starsEarned)}</span>` : '';
     const tag = active ? (state.mode === 'duo' ? 'Your turn' : 'Building') : state.over ? 'Finished' : 'Waiting';
     const pips = active
@@ -2005,6 +2140,7 @@ function renderPlayers() {
       <section aria-label="${name}" class="player${cardsOpen ? ' more-open' : ''}" data-player="${player}" ${active ? 'data-active' : ''}>
         ${head}${more}
         ${levelButton(player, people)}
+        ${goalsCard}
         <p class="builds-row"${active ? ` data-hint-key="builds-${player}" data-hint="Builds\n${buildsLabel()}."` : ''}>${pips}<span>${builds}</span></p>
         <dl>
           ${stat('money', player, 'Money', `$${money}`, `${sign('money')}$${money} <small>+$${income}</small>`, `Money: $${money}, and $${income} more each year`,
@@ -2023,6 +2159,10 @@ function renderPlayers() {
 $('players').addEventListener('click', (event) => {
   const levelBtn = event.target.closest('.level-btn');
   if (levelBtn) { showLevels(Number(levelBtn.closest('.player').dataset.player)); return; }
+  if (event.target.closest('.goals-btn')) {
+    ask({ title: `Goals of ${SCENARIOS[state.scenario].name}`, body: goalList(state), ok: 'Got it', onOk: () => {} });
+    return;
+  }
   const button = event.target.closest('.tip-btn');
   openTip = button && openTip !== button.dataset.tip ? button.dataset.tip : null;
   if (!button && state.mode === 'duo' && event.target.closest('.player') && !event.target.closest('.tip')) cardsOpen = !cardsOpen;
@@ -2059,7 +2199,7 @@ let dataKey = [];
 let dataLevels = [];
 // Redraws the layer only when the tiles, the month, the player or the view change.
 function renderDataView() {
-  const key = [state.tiles, tallyKey(state), state.current, state.upgrades, dataView];
+  const key = [state.tiles, tallyKey(state), state.current, state.upgrades, dataView, state.lastJobs];
   if (key.length === dataKey.length && !key.some((part, i) => part !== dataKey[i])) return;
   dataKey = key;
   const on = dataView !== 'normal';
@@ -2111,8 +2251,14 @@ function renderTile(element, index) {
   const col = index % COLS;
   const row = Math.floor(index / COLS);
   const alt = (row + col) % 2 === 1;
-  const allowed = !problemWith(state, tool, index);
-  const showGhost = allowed && index === hovered;
+  const pickAt = picks.indexOf(index);
+  // While picking, houses count too. Only what is quick to check is here: limits are told when a tile is tapped.
+  const allowed = picking
+    ? pickAt >= 0 || (state.buildsLeft > 0 && Boolean(groupStep(state, index)) && state.tiles[index].owner === state.current
+      && isBuilt(state, state.tiles[index]) && !BUILDINGS[state.tiles[index].type].from)
+    : !problemWith(state, tool, index);
+  const hill = Boolean(state.mountains[index]?.hill);
+  const showGhost = !picking && allowed && index === hovered && !LAND_TOOLS[tool];
   const kind = state.land[index];
   const plant = plantAt(state, index);
 
@@ -2142,12 +2288,12 @@ function renderTile(element, index) {
   ], turn);
   // Water wheels stand on the side where the river is.
   // The sides (up, right, down, left) that touch water. The river runs off the edge of the map, like the roads.
-  const wet = isWater(index, state.map);
+  const wet = isWaterIn(state, index);
   const shores = [
-    row === 0 ? wet : isWater(index - COLS, state.map),
-    col < COLS - 1 && isWater(index + 1, state.map),
-    row === ROWS - 1 ? wet : isWater(index + COLS, state.map),
-    col > 0 && isWater(index - 1, state.map),
+    row === 0 ? wet : isWaterIn(state, index - COLS),
+    col < COLS - 1 && isWaterIn(state, index + 1),
+    row === ROWS - 1 ? wet : isWaterIn(state, index + COLS),
+    col > 0 && isWaterIn(state, index - 1),
   ];
   // In a bend of a creek a wheel takes the side the flat view also shows.
   const beside4 = shores[1] || shores[3] ? [false, shores[1], false, shores[3]] : shores;
@@ -2175,8 +2321,10 @@ function renderTile(element, index) {
   const people = isHome(tile) && isBuilt(state, tile) ? size : 0;
   const classes = ['tile'];
   if (alt) classes.push('alt');
+  if (hill) classes.push('hill');
+  if (plant && state.plants[index].ready && !isBuilt(state, state.plants[index])) classes.push('young');
   const leftOf = beside(index, view === 'iso' ? unrotateDir(3, turn) : 3);
-  if (leftOf >= 0 && isWater(leftOf, state.map)) classes.push('river-left'); // Turns water wheels to the river.
+  if (leftOf >= 0 && isWaterIn(state, leftOf)) classes.push('river-left'); // Turns water wheels to the river.
   if (allowed) {
     classes.push('allowed');
     if (fadeKey[0] !== state.tiles || fadeKey[1] !== state.current) { fadeKey = [state.tiles, state.current]; fadeOf = spotFade(state, state.current); }
@@ -2194,6 +2342,7 @@ function renderTile(element, index) {
     if (col > 0 && isPark(state.tiles[index - 1])) classes.push('park-link-left');
   }
   if (index === selectedHouse) classes.push('selected');
+  if (pickAt >= 0) classes.push('picked');
   if (index === peeked) classes.push('peek');
   if (fresh.includes(index)) classes.push('just-built');
   if (bounced.includes(index)) classes.push('neighbor-bounce');
@@ -2226,19 +2375,24 @@ function renderTile(element, index) {
   // A bridge throws its shadow on the water just in front of it: on screen that bridge is above or to the left.
   const shade = wet && !tile ? [0, 3].find((side) => {
     const next = flows[side] ? beside(index, view === 'iso' ? unrotateDir(side, turn) : side) : -1;
-    return next >= 0 && isWater(next, state.map) && isRoad(next);
+    return next >= 0 && isWaterIn(state, next) && isRoad(next);
   }) ?? -1 : -1;
   const shown = atWork ?? tile?.type; // While it levels up, the old building is still there.
-  const offered = tool === 'levelup' ? NEXT_LEVEL[tile?.type] : tool;
+  const offered = tool !== 'levelup' ? tool : tile?.type === 'house' ? 'apartment' : NEXT_LEVEL[tile?.type];
   // Under construction: a faint plan of the building, with the finished part drawn over it.
   const site = (plan, rising) => `<span class="site"><span class="dirt">${SITE_DIRT}</span><span class="plan">${plan}</span><span class="rising">${
     rising}</span><span class="scaffold">${SITE_SCAFFOLD}</span></span>`;
   const count = isHome(tile) && !waiting ? `<b>${people}</b>` : '';
+  // A finished home shows how its family feels, and an empty one that it is for rent.
+  const mood = isHome(tile) && !waiting ? moodOf(state, index) : null;
+  const rent = mood !== null && forRent(state, index);
+  const feeling = mood === null ? '' : `<span class="mood mood-${faceOf(mood)}" aria-hidden="true">${FACES[faceOf(mood)]}</span>${
+    rent ? `<span class="for-rent" aria-hidden="true">${FOR_RENT}</span>` : ''}`;
   // Only a park with a factory next to it gets an edge on top, which stays bright while the park withers.
   const edged = isPark(tile) && !waiting && tile.withers !== undefined;
   let nextHtml;
   if (view === 'iso') {
-    const ground = wet ? waterIso(index, flows, narrow, shade) : mountain ? mountainIso(index, builtBehind) : kind ? landIso(kind) : tile ? '' : plant ? plantsIso(plant, index, quiet) : meadowIso(index, quiet);
+    const ground = wet ? waterIso(index, flows, narrow, shade) : mountain ? mountainIso(index, builtBehind || hill) : kind ? landIso(kind) : tile ? '' : plant ? plantsIso(plant, index, quiet) : meadowIso(index, quiet);
     const art = tile ? cached('iso', isoPicture, shown, isoLinks, size, isoFace, isoWater, coatOf(shown, index), extraOf(shown, state.upgrades[tile.owner])) : { ground: '', sprite: '' };
     const bridge = wet && tile?.type === 'road' && !waiting ? BRIDGE_ISO[(turn + deckTurn) % 2] : null;
     const lamp = tile?.type === 'road' && !waiting && !wet && (row + col) % 4 === 0 ? lampIso(isoLinks) : '';
@@ -2248,7 +2402,7 @@ function renderTile(element, index) {
       ? `<span class="ghost${tool === 'road' ? ' ghost-ground' : ''}" data-player="${state.current}" aria-hidden="true">${ghostArt.ground}${ghostArt.sprite}</span>`
       : '';
     sprites[index] = tile && !waiting ? art.sprite : '';
-    nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${count}${tile ? '' : resourceBadge(kind)}${ghost}`;
+    nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${count}${feeling}${tile ? '' : resourceBadge(kind)}${ghost}`;
   } else {
     if (wet) classes.push('water');
     sprites[index] = '';
@@ -2258,8 +2412,9 @@ function renderTile(element, index) {
     const ghost = showGhost
       ? `<span class="ghost" data-player="${state.current}" aria-hidden="true">${wet && tool === 'road' ? bridgeDeck(links) : cached('ghost', ghostPicture, offered, links, 4, face, '', 0, extraOf(offered, state.upgrades[state.current]))}</span>`
       : '';
-    nextHtml = ground + picked + (edged ? parkEdge() : '') + count + (tile ? '' : resourceBadge(kind)) + ghost;
+    nextHtml = ground + picked + (edged ? parkEdge() : '') + count + feeling + (tile ? '' : resourceBadge(kind)) + ghost;
   }
+  if (pickAt >= 0) nextHtml += `<span class="pick-badge" aria-hidden="true">✓${pickAt + 1}</span>`;
   // Written once here, after the water class is known. Compared with the live value, so classes
   // added elsewhere (such as the range highlight) are still wiped as before.
   const className = classes.join(' ');
@@ -2272,13 +2427,14 @@ function renderTile(element, index) {
 
   const labelTile = tile
     ? (wet && tile.type === 'road' ? 'Bridge' : BUILDINGS[shown].name)
-    : (wet ? 'River water' : mountain ? 'Mountain' : kind ? LAND[kind].name : plant ? PLANTS[plant].name : 'Empty land');
+    : (wet ? (state.terrain?.[index] ? 'Pond water' : 'River water') : hill ? 'Hill' : mountain ? 'Mountain' : kind ? LAND[kind].name : plant ? (classes.includes('young') ? 'Young trees' : PLANTS[plant].name) : 'Empty land');
   let label = labelTile;
   if (tile && kind) label += ` on ${LAND[kind].name.toLowerCase()}`;
   else if (kind && !mountain && !wet) label += `, ${landTip(kind).split(': ')[1].slice(0, -1)}`;
   if (waiting) label += `, being built, ready in ${readyMonth(tile)}`;
   else if (tile && !isBuilt(state, tile)) label += `, becoming ${withArticle(nameOf(tile.type))}, ready in ${readyMonth(tile)}`;
   else if (isHome(tile)) label += `, ${people} people`;
+  if (mood !== null) label += `, ${faceOf(mood)}, mood ${mood}${rent ? ', for rent' : ''}`;
   const withered = wither(state, index);
   if (withered > 0) label += withered < 1 ? ', withering' : ', withered';
   if (tile?.owner != null && state.mode === 'duo') label += `, ${CITY_NAMES[tile.owner]}`;
@@ -2288,7 +2444,7 @@ function renderTile(element, index) {
     else label += tool === 'levelup' ? `, can level up to ${nameOf(offered)}` : ', can build';
   }
   if (dataView !== 'normal') label += `, ${viewText(state, dataView, index, dataLevels)}`;
-  const ariaLabel = `Row ${row + 1}, column ${col + 1}: ${label}`;
+  const ariaLabel = `Row ${row + 1}, column ${col + 1}: ${label}${pickAt >= 0 ? `, picked, ${pickAt + 1} of ${picks.length}` : ''}`;
   if (labelled[index] !== ariaLabel) {
     labelled[index] = ariaLabel;
     element.setAttribute('aria-label', ariaLabel);
@@ -2363,7 +2519,7 @@ function renderMinimap() {
   const ctx = canvas.getContext('2d');
   const scale = canvas.width / COLS;
   // The terrain only changes when a tile, mountain or plant does, so it is painted once and copied.
-  const key = [state.tiles, state.mountains, state.plants, state.land, view === 'iso' ? turn : 0, $('game').dataset.season];
+  const key = [state.tiles, state.mountains, state.plants, state.terrain, state.land, view === 'iso' ? turn : 0, $('game').dataset.season];
   if (!minimapBase || key.some((part, i) => part !== minimapKey[i])) {
     minimapKey = key;
     minimapBase ??= document.createElement('canvas');
@@ -2378,7 +2534,7 @@ function renderMinimap() {
       const [row, col] = view === 'iso' ? rotateCell(row0, col0, turn, COLS) : [row0, col0]; // The minimap turns with the 2.5D map.
       const tile = state.tiles[i];
       let color = colors.grass;
-      if (isWater(i, state.map)) color = tile?.type === 'road' ? colors.road : colors.water;
+      if (isWaterIn(state, i)) color = tile?.type === 'road' ? colors.road : colors.water;
       else if (tile) {
         if (tile.type === 'road') color = colors.road;
         else if (isPark(tile)) color = colors.park;
@@ -2593,15 +2749,22 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 window.addEventListener('pagehide', save);
 // Enter starts a game from anywhere on the home screen, unless a button or summary has focus and uses Enter itself.
 document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || $('menu').hidden || $('dialog').open || event.target.closest?.('button, summary, a')) return;
+  if (event.key !== 'Enter' || $('menu').hidden || $('dialog').open || $('scenario-list').open || event.target.closest?.('button, summary, a')) return;
   event.preventDefault(); // Or the same key press would answer the question it opens.
   newFromMenu('solo');
 });
 document.querySelectorAll('[data-mode]').forEach((button) => {
   button.addEventListener('click', () => newFromMenu(button.dataset.mode));
 });
+$('scenarios').addEventListener('click', openScenarios);
+$('scenario-close').addEventListener('click', () => $('scenario-list').close());
+$('scenario-cards').addEventListener('click', (event) => {
+  const card = event.target.closest('[data-scenario]');
+  if (!card) return;
+  $('scenario-list').close();
+  replaceSave(() => startScenario(card.dataset.scenario));
+});
 $('map').addEventListener('keydown', onMapKey);
-$('cars').addEventListener('animationiteration', onTripEnd);
 $('undo').addEventListener('click', undo);
 $('pause').addEventListener('click', togglePause);
 {
@@ -2695,6 +2858,9 @@ $('views-close').addEventListener('click', () => setDataView('normal'));
 $('night-toggle').addEventListener('click', toggleNight);
 $('sound-toggle').addEventListener('click', toggleSound);
 $('upgrade-btn').addEventListener('click', doUpgrade);
+$('pick-btn').addEventListener('click', () => setPicking(!picking));
+$('pick-go').addEventListener('click', levelUpPicks);
+$('pick-cancel').addEventListener('click', () => setPicking(false));
 $('zoom-in').addEventListener('click', () => setTilePx(tilePx * 1.25));
 $('zoom-out').addEventListener('click', () => setTilePx(tilePx / 1.25));
 $('zoom-fit').addEventListener('click', fitMap);
@@ -2747,6 +2913,23 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  // Escape first takes the picks away, and a second one stops picking.
+  if (event.key === 'Escape' && picking && !event.defaultPrevented) {
+    event.preventDefault();
+    if (!picks.length) {
+      setPicking(false);
+      return;
+    }
+    picks = [];
+    say('Nothing picked.');
+    return;
+  }
+  if (event.key.toLowerCase() === 'g') {
+    event.preventDefault();
+    if (tool !== 'levelup') pickTool('levelup');
+    if (!lockedReason(state, 'levelup')) setPicking(!picking);
+    return;
+  }
   if (event.key.toLowerCase() === 'v') {
     event.preventDefault();
     setDataView(nextView(dataView));
