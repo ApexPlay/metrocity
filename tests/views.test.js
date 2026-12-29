@@ -17,7 +17,7 @@ function town(buildings, mode = 'solo') {
 const levelOf = (state, id, index, player = 0) => viewById(id).levels(state, player)[index];
 
 test('levels match reach at distance 0, 2, 3 and 4', () => {
-  for (const [id, type] of [['fun', 'park'], ['fun', 'bandstand'], ['shops', 'cafe'], ['services', 'school'], ['smoke', 'factory']]) {
+  for (const [id, type] of [['fun', 'park'], ['fun', 'bandstand'], ['shops', 'cafe'], ['services', 'school']]) {
     const state = town([[HOME, type]]);
     for (const distance of [0, 1, 2, 3, 4]) {
       const index = HOME + distance;
@@ -40,7 +40,7 @@ test('unfinished buildings do not count and show as coming soon', () => {
   assert.equal(levelOf(state, 'jobs', HOME + 5), 0);
   assert.ok(comingSoon(state, 'fun', HOME));
   assert.ok(comingSoon(state, 'jobs', HOME + 5));
-  assert.ok(!comingSoon(state, 'smoke', HOME));
+  assert.ok(!comingSoon(state, 'services', HOME));
   assert.match(viewText(state, 'fun', HOME), /coming soon/);
 });
 

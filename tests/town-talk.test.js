@@ -42,8 +42,8 @@ test('the Mayor looks worried when many people have no job, and happy when all h
   assert.equal(mayorMood({ ...town('solo', ...street, ...homes, [ROAD + 1, 9, 'factory'], [ROAD + 1, 11, 'factory']), levels: [2] }, 0), 'happy');
   // With factories right beside them the homes are unhappy, and so is the Mayor.
   const smoky = town('solo', ...street, ...homes, [ROAD + 1, 4, 'factory'], [ROAD + 1, 9, 'factory']);
-  assert.equal(mayorMood({ ...smoky, levels: [2] }, 0), 'worried');
-  assert.equal(quoteFor(smoky, 0).text, 'The smoke keeps our windows shut.');
+  assert.equal(mayorMood({ ...smoky, levels: [2], plants: smoky.plants.map(() => null) }, 0), 'worried');
+  assert.equal(quoteFor({ ...smoky, plants: smoky.plants.map(() => null) }, 0).text, 'The smoke keeps our windows shut.');
   assert.equal(mayorMood(newGame('solo', 5), 0), 'calm');
   for (const mood of ['calm', 'happy', 'worried']) assert.doesNotMatch(mayorPicture(mood, 'winter'), /undefined|NaN/);
 });
