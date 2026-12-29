@@ -44,8 +44,9 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - Tap the level on your city card to see what each level opens and how to level up a building.
 - With Level Up chosen, **Pick several** levels up a group at once: tap the buildings, drag a line over them, or press
   and hold and then drag, up to as many as you have builds left. Each pays its own price and one Undo takes all back.
-- Level up your finished windmills, water wheels, mines, farms, shops, and parks for $100 and one build each. The old building keeps
-  working until the new one is ready:
+- Level up your finished windmills, water wheels, mines, farms, shops, and parks. Each has four levels: level 2 costs $100, level 3 $160
+  and level 4 $240, and each step is one build. Levels 3 and 4 open at city level 4. The plate in a building's corner has one
+  notch for each level. The old building keeps working until the new one is ready. Level 2:
 
   | From | To | Months | Jobs | Also |
   | --- | --- | --- | --- | --- |
@@ -55,6 +56,10 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   | Farm | Greenhouse Farm | 4 | 7 at $7 a year | Counts as 2 farms for grinding wheat |
   | Shop | Market | 4 | 7 at $7 a year | Still counts as a shop for events and Busy Shops |
   | Park | Grand Park | 3 | none | +3 people for homes within 2 tiles, instead of +2 |
+
+  Levels 3 and 4: Shopping Arcade and Grand Bazaar (shop), Orchard Farm and Farm Estate (farm), Twin Shaft Mine and Grand Mine
+  (mine), Twin Turbine and Wind Park (windmill), Twin Wheel Hydro and River Powerhouse (water wheel), Fountain Park and Botanic
+  Garden (park). Level Up shows the jobs, pay and people of each step before you buy it.
 
 - A bank costs $250 and has 4 jobs that pay $5 a year each. It changes nothing for homes nearby.
 - The Upgrades tab is a skill tree. Each city buys its own upgrades and keeps them for the whole game, and they don't use up a build.
@@ -98,7 +103,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   extra challenge **Moving homes** (off by default, under **Extra challenges** on the start screen): after 6 unhappy
   months in a row a person moves away, down to an empty home with a "For rent" sign, and people come back when things
   get better. A home that stays happy for a year gains 1 person.
-- **Clean air, safety, fire care and health.** Factories and mines make smoke; trees, parks and greenhouses close by clear
+- **Clean air, safety, fire care and health.** Factories and mines make smoke; trees, parks and greenhouse farms (leveled up or not) close by clear
   it. A police station and a park make streets safer (a town of 30 people or more needs police), a fire station or water
   tower gives fire care, and a clinic helps health. They change how happy a home feels, not people or money directly. Tap a
   to read its best and weakest of the four. Nobody is ever hurt: low safety means lost bikes and chalk.

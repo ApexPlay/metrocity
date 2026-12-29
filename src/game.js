@@ -36,6 +36,7 @@ export const MODES = {
 // from: this is the upgraded version of that building, and can only be made with Level Up.
 // output: how many farms or mines an upgraded one counts as.
 export const LEVEL_UP_COST = 100;
+export const LEVEL_UP_COSTS = [LEVEL_UP_COST, 160, 240]; // to reach levels 2, 3 and 4
 export const BUILDINGS = {
   road: { name: 'Road', cost: 10, months: 0, help: 'Connects new land. Shared by everyone. Does not use up a build.' },
   house: { name: 'House', cost: 50, months: 3, people: 4, help: 'Home for 4. Likes parks, dislikes factories.' },
@@ -70,13 +71,31 @@ export const BUILDINGS = {
   greenhouse: { name: 'Greenhouse Farm', from: 'farm', cost: LEVEL_UP_COST, months: 4, jobs: 7, pay: 7, output: 2, help: '7 jobs that pay $7 a year each. Grows as much wheat as 2 farms.' },
   market: { name: 'Market', from: 'shop', cost: LEVEL_UP_COST, months: 4, jobs: 7, pay: 7, help: '7 jobs that pay $7 a year each.' },
   grandpark: { name: 'Grand Park', from: 'park', cost: LEVEL_UP_COST, months: 3, boost: 3, help: 'Homes nearby gain 3 people. Withers next to a factory.' },
+  arcade: { name: 'Shopping Arcade', from: 'market', cost: LEVEL_UP_COSTS[1], months: 6, jobs: 11, pay: 8, help: '11 jobs that pay $8 a year each.' },
+  bazaar: { name: 'Grand Bazaar', from: 'arcade', cost: LEVEL_UP_COSTS[2], months: 8, jobs: 15, pay: 9, help: '15 jobs that pay $9 a year each.' },
+  orchard: { name: 'Orchard Farm', from: 'greenhouse', cost: LEVEL_UP_COSTS[1], months: 6, jobs: 10, pay: 8, output: 3, help: '10 jobs that pay $8 a year each. Grows as much wheat as 3 farms.' },
+  estate: { name: 'Harvest Estate', from: 'orchard', cost: LEVEL_UP_COSTS[2], months: 8, jobs: 14, pay: 9, output: 3, help: '14 jobs that pay $9 a year each. Grows as much wheat as 3 farms.' },
+  twinmine: { name: 'Twin-Shaft Mine', from: 'deepmine', cost: LEVEL_UP_COSTS[1], months: 7, jobs: 10, pay: 7, output: 3, help: '10 jobs that pay $7 a year each. Digs up as much as 3 mines.' },
+  grandmine: { name: 'Grand Mine', from: 'twinmine', cost: LEVEL_UP_COSTS[2], months: 9, jobs: 14, pay: 8, output: 4, help: '14 jobs that pay $8 a year each. Digs up as much as 4 mines.' },
+  twinturbine: { name: 'Twin Turbines', from: 'megaturbine', cost: LEVEL_UP_COSTS[1], months: 6, jobs: 4, pay: 8, boost: 3, help: '4 jobs that pay $8 a year each. Homes nearby gain 3 people. Grinds wheat: $5 a year extra for each farm.' },
+  windpark: { name: 'Wind Park', from: 'twinturbine', cost: LEVEL_UP_COSTS[2], months: 8, jobs: 7, pay: 9, boost: 3, help: '7 jobs that pay $9 a year each. Homes nearby gain 3 people. Grinds wheat: $5 a year extra for each farm.' },
+  twinhydro: { name: 'Twin Hydro', from: 'hydroplant', cost: LEVEL_UP_COSTS[1], months: 7, jobs: 7, pay: 8, boost: 4, help: '7 jobs that pay $8 a year each. Homes right next to it gain 4 people. Grinds wheat: $5 a year extra for each farm.' },
+  powerhouse: { name: 'River Power House', from: 'twinhydro', cost: LEVEL_UP_COSTS[2], months: 9, jobs: 10, pay: 9, boost: 4, help: '10 jobs that pay $9 a year each. Homes right next to it gain 4 people. Grinds wheat: $5 a year extra for each farm.' },
+  fountainpark: { name: 'Fountain Park', from: 'grandpark', cost: LEVEL_UP_COSTS[1], months: 5, boost: 4, help: 'Homes nearby gain 4 people. Withers next to a factory.' },
+  botanic: { name: 'Botanic Garden', from: 'fountainpark', cost: LEVEL_UP_COSTS[2], months: 7, boost: 5, help: 'Homes nearby gain 5 people. Withers next to a factory.' },
 };
 // What each building turns into when it levels up. The skill tree is a separate thing.
 export const NEXT_LEVEL = Object.fromEntries(
   Object.entries(BUILDINGS).filter(([, { from }]) => from).map(([type, { from }]) => [from, type]),
 );
+// The building each leveled one started as, and which of its 1 to 4 levels it is.
+const firstOf = (type, steps = 1) => (BUILDINGS[type]?.from ? firstOf(BUILDINGS[type].from, steps + 1) : [type, steps]);
+const LINEAGE = Object.fromEntries(Object.keys(BUILDINGS).map((type) => [type, firstOf(type)]));
 // An upgraded building still counts as the kind it was.
-export const kindOf = (type) => BUILDINGS[type]?.from ?? type;
+export const kindOf = (type) => LINEAGE[type]?.[0] ?? type;
+export const levelOf = (type) => LINEAGE[type]?.[1] ?? 1;
+// What leveling up this building costs. At the top level, or with no building, it is the lowest price.
+export const levelUpCost = (type) => BUILDINGS[NEXT_LEVEL[type]]?.cost ?? LEVEL_UP_COST;
 // What the Bulldozer charges for a building of your own, a road, and a bridge. Nothing is paid back.
 export const CLEAR_COST = 10;
 export const ROAD_CLEAR_COST = 5;
@@ -712,7 +731,10 @@ function clearCost(state, index) {
 export function priceOf(state, tool, index) {
   if (LAND_TOOLS[tool]) return LAND_TOOLS[tool].cost;
   if (tool === 'clear' && index !== undefined) return clearCost(state, index);
-  return costOf(tool, state.upgrades[state.current]) * (usesBuild(tool) && atNight(state) ? 2 : 1);
+  const cost = tool === 'levelup' && index !== undefined
+    ? levelUpCost(state.tiles[index]?.type)
+    : costOf(tool, state.upgrades[state.current]);
+  return cost * (usesBuild(tool) && atNight(state) ? 2 : 1);
 }
 
 export function canAfford(state, tool, index) {
@@ -862,8 +884,10 @@ export function problemWith(state, tool, index) {
     if (!NEXT_LEVEL[kindOf(tile?.type)]) return 'Only a windmill, water wheel, mine, farm, shop or park can level up.';
     if (tile.owner !== state.current) return 'That belongs to the other player.';
     if (!isBuilt(state, tile)) return 'Wait until this is finished.';
-    if (BUILDINGS[tile.type].from) return 'This is already at the top level.';
-    if (!canAfford(state, tool)) return `Leveling up costs $${priceOf(state, tool)}.`;
+    if (!NEXT_LEVEL[tile.type]) return 'This is already at the top level.';
+    // Levels 3 and 4 open later than the first level up.
+    if (levelOf(tile.type) >= 2 && cityLevel(state, state.current) < 4) return 'This level up opens at city level 4.';
+    if (!canAfford(state, tool, index)) return `Leveling up costs $${priceOf(state, tool, index)}.`;
     return null;
   }
 
@@ -1142,10 +1166,10 @@ export function upgradeHouse(state, index, monthPart = 0) {
 export function groupStep(state, index) {
   const type = state.tiles[index]?.type;
   if (type === 'house') return 'house';
-  return NEXT_LEVEL[kindOf(type)] ? 'levelup' : null;
+  return NEXT_LEVEL[type] ? 'levelup' : null;
 }
 
-const groupPrice = (state, index) => (groupStep(state, index) === 'house' ? UPGRADE_COST : LEVEL_UP_COST);
+const groupPrice = (state, index) => (groupStep(state, index) === 'house' ? UPGRADE_COST : levelUpCost(state.tiles[index].type));
 
 // Dearest first, so that Night Crew's double price falls on the cheapest one.
 const groupOrder = (state, indexes) =>

@@ -3,7 +3,7 @@
 
 import { firstRoads, layoutOf } from './maps.js';
 import {
-  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
+  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COSTS, levelOf, levelUpCost, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
   act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, groupLevelUp, groupProblem, groupStep, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
   tallyKey, hasExtra,
@@ -873,8 +873,8 @@ function helpFor(id) {
     return `Clears your own building for $10, a road for $${ROAD_CLEAR_COST}, a bridge for $10 or a mountain for $${MOUNTAINS.cost}. It does not use up a build, and no money comes back.`;
   }
   if (id === 'levelup') {
-    const list = Object.keys(NEXT_LEVEL).map(nameOf);
-    return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COST} and 1 build. The old one keeps working until the new one is ready. Pick several (G) does more than one at once.`;
+    const list = Object.keys(NEXT_LEVEL).filter((type) => levelOf(type) === 1).map(nameOf);
+    return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COSTS[0]} and 1 build. Levels 3 and 4 open at city level 4 and cost more. The old one keeps working until the new one is ready. Pick several (G) does more than one at once.`;
   }
   if (LAND_TOOLS[id]) return LAND_TOOLS[id].help;
   if (id === 'avenue') return AVENUE.help;
@@ -1128,7 +1128,7 @@ function aboutTile(index) {
   }
   const next = NEXT_LEVEL[tile.type];
   const canUpgrade = next && tile.owner === state.current && !state.over;
-  return `${b.name}: ${b.help}${canUpgrade ? ` Level it up to ${withArticle(nameOf(next))} for $${LEVEL_UP_COST}.` : ''}`;
+  return `${b.name}: ${b.help}${canUpgrade ? ` Level it up to ${withArticle(nameOf(next))} for $${levelUpCost(tile.type)}.` : ''}${levelOf(tile.type) > 1 ? ` Level ${levelOf(tile.type)} of 4.` : ''}`;
 }
 
 // Homes that were there already and got bigger or smaller.
@@ -2128,21 +2128,25 @@ function levelsBody(player) {
   const nameIn = (id) => (id === 'levelup' ? 'Level Up' : BUILDINGS[id].name);
   const rows = CITY_LEVELS.map((need, i) => {
     const n = i + 1;
-    const opens = TOOLS.filter((id) => id !== 'clear' && unlockLevel(id) === n).map(nameIn);
+    const opens = TOOLS.filter((id) => (BUILDINGS[id] || id === 'levelup') && unlockLevel(id) === n).map(nameIn);
     if (Object.values(UPGRADES).some((u) => u.level === n && !u.endless)) opens.push(n === 1 ? 'upgrades' : 'new upgrades');
     const left = Math.max(1, need - people);
     const note = n === level ? 'You are here' : n < level ? '✓ Open' : n === level + 1 ? `${left} more to go` : '';
     return `<li class="${n === level ? 'here' : n > level ? 'later' : ''}"><p><strong>Level ${n}</strong> ${
       i ? `<span>${need} people</span>` : '<span>Start</span>'}<em>${note}</em></p><p>${opens.join(', ')}</p></li>`;
   }).join('');
-  const pairs = Object.entries(NEXT_LEVEL).map(([from, to]) =>
-    `<li>${picture(to)}<span>${BUILDINGS[from].name} <span aria-hidden="true">→</span><strong><span class="sr-only">becomes </span>${BUILDINGS[to].name}</strong></span></li>`).join('');
+  const chains = Object.keys(NEXT_LEVEL).filter((type) => levelOf(type) === 1).map((type) => {
+    const steps = [type];
+    while (NEXT_LEVEL[steps.at(-1)]) steps.push(NEXT_LEVEL[steps.at(-1)]);
+    return `<li><ol aria-label="${BUILDINGS[type].name}">${steps.map((step, i) =>
+      `<li>${picture(step)}<span><strong>${BUILDINGS[step].name}</strong> ${i ? `${i + 1}: $${LEVEL_UP_COSTS[i - 1]}` : '1'}</span></li>`).join('')}</ol></li>`;
+  }).join('');
   return `<p>Your city levels up by itself as people move in. It never drops back.</p>
     <ol class="level-list">${rows}</ol>
     <h3>Level Up a building</h3>
-    <p>From city level ${unlockLevel('levelup')}. Costs $${LEVEL_UP_COST} and 1 build.</p>
-    <p>Pick <strong>Level Up</strong> in the Work tab, then tap one of these when it is finished:</p>
-    <ul class="level-pairs">${pairs}</ul>
+    <p>From city level ${unlockLevel('levelup')}. Levels 3 and 4 open at city level 4. Each step is 1 build.</p>
+    <p>Pick <strong>Level Up</strong> in the Work tab, then tap your building when it is finished. The number under each name is its level:</p>
+    <ul class="level-pairs">${chains}</ul>
     <p>The old one keeps working until the new one is ready.</p>`;
 }
 
@@ -2327,7 +2331,7 @@ function renderTile(element, index) {
   // While picking, houses count too. Only what is quick to check is here: limits are told when a tile is tapped.
   const allowed = picking
     ? pickAt >= 0 || (state.buildsLeft > 0 && Boolean(groupStep(state, index)) && state.tiles[index].owner === state.current
-      && isBuilt(state, state.tiles[index]) && !BUILDINGS[state.tiles[index].type].from)
+      && isBuilt(state, state.tiles[index]) && (levelOf(state.tiles[index].type) < 2 || cityLevel(state, state.current) >= 4))
     : !problemWith(state, tool, index);
   const hill = Boolean(state.mountains[index]?.hill);
   const showGhost = !picking && allowed && index === hovered && !LAND_TOOLS[tool];
@@ -2505,6 +2509,7 @@ function renderTile(element, index) {
   let label = labelTile;
   if (tile && kind) label += ` on ${LAND[kind].name.toLowerCase()}`;
   else if (kind && !mountain && !wet) label += `, ${landTip(kind).split(': ')[1].slice(0, -1)}`;
+  if (tile && levelOf(shown) > 1) label += `, level ${levelOf(shown)} of 4`;
   if (waiting) label += `, being built, ready in ${readyMonth(tile)}`;
   else if (tile && !isBuilt(state, tile)) label += `, becoming ${withArticle(nameOf(tile.type))}, ready in ${readyMonth(tile)}`;
   else if (isHome(tile)) label += `, ${people} people`;

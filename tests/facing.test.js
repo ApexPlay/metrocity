@@ -63,7 +63,7 @@ test('a house with its road behind has a different picture, with a lamp at the e
 });
 
 const ISO_BUILDINGS = ['house', 'duplex', 'cafe', 'bandstand', 'lumbermill', 'apartment', 'shop', 'market', 'bank', 'farm', 'greenhouse', 'school', 'library', 'clinic', 'townhall', 'factory',
-  'mine', 'deepmine', 'windmill', 'megaturbine', 'waterwheel', 'hydroplant',
+  'mine', 'deepmine', 'windmill', 'megaturbine', 'waterwheel', 'hydroplant', 'arcade', 'bazaar', 'orchard', 'estate', 'twinmine', 'grandmine', 'twinturbine', 'windpark', 'twinhydro', 'powerhouse',
   'bakery', 'fire', 'police', 'post', 'watertower', 'cinema', 'dock', 'station'];
 const FACES = ['front', 'side', 'up', 'left'];
 
@@ -100,7 +100,7 @@ test('the mines and windmills look different for a road on each side in 2.5D', (
 });
 
 test('every building that can be placed has its own 2.5D drawing, not the flat picture', () => {
-  for (const type of Object.keys(BUILDINGS).filter((t) => t !== 'road' && t !== 'park' && t !== 'grandpark')) {
+  for (const type of Object.keys(BUILDINGS).filter((t) => !['road', 'park', 'grandpark', 'fountainpark', 'botanic'].includes(t))) {
     assert.ok(ISO_BUILDINGS.includes(type), type);
     assert.ok(isoPicture(type).sprite.includes('class="cast-shadow"'), type);
   }
@@ -113,10 +113,12 @@ test('the wheel of a mill stands on the river side, whichever way the map is tur
   assert.deepEqual([0, 1, 2, 3].map((turn) => isoRiver(east, turn)), ['left', 'up', 'side', 'front']);
   // Where the hub is on screen: right or left of the middle of the tile, and in front of it or behind.
   const hub = (sprite) => {
-    const [, x, y] = sprite.match(/<g transform="matrix\(1 -?0?\.5 0 1 ([-\d.]+) ([-\d.]+)\)"><g class="rotor rotor-wheel">/);
-    return [Math.sign(x - 20), Number(y)];
+    // The middle of the wheels, for a mill with two of them.
+    const hubs = [...sprite.matchAll(/<g transform="matrix\(1 -?0?\.5 0 1 ([-\d.]+) ([-\d.]+)\)"><g class="rotor rotor-wheel">/g)];
+    const [x, y] = [1, 2].map((i) => hubs.reduce((sum, hit) => sum + Number(hit[i]), 0) / hubs.length);
+    return [Math.sign(x - 20), y];
   };
-  for (const type of ['waterwheel', 'hydroplant']) {
+  for (const type of ['waterwheel', 'hydroplant', 'twinhydro', 'powerhouse']) {
     for (const face of FACES) {
       const at = Object.fromEntries(FACES.map((river) => [river, hub(isoPicture(type, undefined, 4, face, river).sprite)]));
       assert.deepEqual(FACES.map((river) => at[river][0]), [-1, 1, 1, -1], `${type} ${face}`);
@@ -131,7 +133,7 @@ test('the wheel of a mill stands on the river side, whichever way the map is tur
 
 test('sails, blades and wheels spin about their own hub in 2.5D', () => {
   // The rotor is drawn around 0,0 of an upright group, with its hub cap next to it at the same point.
-  for (const [type, count] of [['windmill', 1], ['megaturbine', 2], ['waterwheel', 1], ['hydroplant', 1]]) {
+  for (const [type, count] of [['windmill', 1], ['megaturbine', 2], ['waterwheel', 1], ['hydroplant', 1], ['twinturbine', 2], ['windpark', 3], ['twinhydro', 2], ['powerhouse', 1]]) {
     for (const face of FACES) {
       const { sprite } = isoPicture(type, undefined, 4, face);
       assert.equal(sprite.match(/<g class="rotor/g).length, count, `${type} ${face}`);

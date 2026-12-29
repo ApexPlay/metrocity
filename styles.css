@@ -2520,9 +2520,10 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
 .level-list li p { margin: 0; }
 .level-list li p:first-child { display: flex; gap: .4rem; align-items: baseline; color: var(--ink); }
 .level-list em { margin-left: auto; font-size: .8rem; font-style: normal; font-weight: 700; color: var(--city); }
-.level-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
-.level-pairs li { display: flex; align-items: center; gap: .35rem; }
-.level-pairs svg { flex: none; width: 2.2rem; height: 2.2rem; }
+.level-pairs { display: grid; gap: .5rem; }
+.level-pairs ol { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.level-pairs ol li { text-align: center; font-size: .76rem; line-height: 1.2; overflow-wrap: anywhere; }
+.level-pairs svg { display: block; margin: 0 auto; width: 2.4rem; height: 2.4rem; }
 .level-pairs strong { display: block; color: var(--ink); }
 
 @media (max-width: 859px), (max-height: 500px) and (pointer: coarse) {
@@ -2540,7 +2541,6 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
 }
 @media (min-width: 860px) and (min-height: 501px) {
   dialog:has(.level-list) { max-width: 36rem; }
-  .level-pairs { grid-template-columns: repeat(3, 1fr); }
 }
 
 .game[data-season="winter"] .map .chimney-puff circle { fill: #b4c1cd; stroke: #8496a6; stroke-width: .4; animation: puff-winter 5.5s ease-out infinite; }

@@ -118,6 +118,7 @@ There is nothing to install. Node 22 or newer is enough.
   inside them), and the plants, so the same seed always gives the same map. `src/main.js` picks a random seed. Without one the land is bare, which keeps tests simple.
 - **Buildings take time.** A building does nothing until `isBuilt` says so. Roads are instant.
   While a building levels up, the old one keeps working, so ask `working` which type counts right now.
+  Upgraded types have their own names: use `kindOf` to ask what kind a building is and `levelOf` for its level.
 - **Rule changes need tests** in `tests/game.test.js`. If you change costs, pay, or starting
   money, check that neither player gets an edge from going first or second.
 - **Everyone can play.** Everything works by touch, mouse, and keyboard, on a phone and on a
