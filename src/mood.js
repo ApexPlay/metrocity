@@ -3,6 +3,7 @@
 // and a mood never reads homeSize: the two would call each other.
 import { around, countNearby, hasExtra, homeSize, isBuilt, isHome, kindOf, neighbors, plantAt, smokeAt, wither, working } from './game.js';
 import { isWaterIn } from './terrain.js';
+import { JAM_TILES, jamsOnWay } from './traffic.js';
 
 export const MOOD_BASE = 50;
 export const HAPPY_AT = 65;
@@ -51,6 +52,7 @@ export function moodReasons(state, index) {
   add('service', 6 * Math.min(3, count(state, index, SERVICES)), 'Good town services are close by.');
   add('shop', 5 * Math.min(2, count(state, index, SHOPS)), 'The shops are handy.');
   add('green', greenBeside(state, index) ? 4 : 0, 'The trees and flowers next door look lovely.');
+  add('rush', hasExtra(state, 'rushhour') && jamsOnWay(state, index) >= JAM_TILES ? -10 : 0, 'The way to work is jammed.');
   return reasons.sort((a, b) => (a.points < 0) === (b.points < 0) ? Math.abs(b.points) - Math.abs(a.points) : a.points - b.points);
 }
 
@@ -68,6 +70,7 @@ export function moodTip(state, index) {
   let help = '';
   if (face !== 'happy') {
     if (reasons[0]?.key === 'jobs') help = 'More jobs would help.';
+    else if (reasons[0]?.key === 'rush') help = 'An avenue or a second road would help.';
     else if (!has('fun', 20)) help = 'A park would help.';
     else if (!has('service', 18)) help = 'A school or clinic would help.';
     else if (!has('shop', 10)) help = 'A shop would help.';

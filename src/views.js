@@ -1,5 +1,6 @@
 // Data views: how well each tile is covered. Views only read the state and use the same
 // range helpers as the rules, so the map never disagrees with the score. No DOM.
+import { trafficLevel } from './traffic.js';
 import { BUILDINGS, COLS, ROWS, countNearby, isBuilt, isHome, jobsOf, kindOf, working } from './game.js';
 import { faceOf, landValue, moodOf } from './mood.js';
 
@@ -42,6 +43,13 @@ export const VIEWS = [
     name: 'Land value',
     legend: ['1 coin or water', '2 coins', '3 coins', '4 or 5 coins'],
     levels: (state) => SIZE().map((i) => Math.max(0, Math.min(3, landValue(state, i) - 1))),
+    source: () => false,
+  },
+  {
+    id: 'traffic',
+    name: 'Traffic',
+    legend: ['No road', 'Quiet', 'Busy', 'Jammed'],
+    levels: (state) => SIZE().map((i) => trafficLevel(state, i)),
     source: () => false,
   },
   {

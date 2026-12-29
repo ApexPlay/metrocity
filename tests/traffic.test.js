@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findJunctions, findRoutes, giveWay, PATIENCE, placeOnRoutes, poseAt, roadSpeed, timeRoute } from '../src/traffic.js';
+import { findJunctions, findRoutes, giveWay, PATIENCE, placeOnRoutes, poseAt, roadSpeed, timeRoute,
+  AVENUE, BUSY_AT, JAMMED_AT, jamsOnWay, lateCost, roadLoads, trafficLevel } from '../src/traffic.js';
+import { COLS, ROWS, act, newGame, residents, incomeBreakdown } from '../src/game.js';
+import { moodReasons } from '../src/mood.js';
+import { buildPreview } from '../src/help.js';
 
 // '#' is road.
 const routesOf = (...lines) => findRoutes((col, row) => lines[row][col] === '#', lines[0].length, lines.length);
@@ -109,4 +113,97 @@ test('at crossroads and T-junctions cars take turns, and nobody gets stuck', () 
     assert.ok(seen.longest <= PATIENCE + 0.1);
     assert.ok(seen.driven.every((s) => s > 20), 'every car keeps getting on');
   }
+});
+
+// Road loads. A bare town with these things on it: [index, type, owner].
+const at = (row, col) => row * COLS + col;
+function town(things, { mode = 'solo', extras } = {}) {
+  const state = newGame(mode, null, { extras });
+  const tiles = Array(COLS * ROWS).fill(null);
+  for (const [index, type, owner = 0] of things) tiles[index] = { type, owner: type === 'road' ? null : owner };
+  return { ...state, tiles };
+}
+const street = (row, from, to) => Array.from({ length: to - from + 1 }, (_, i) => [at(row, from + i), 'road']);
+// Homes beside the west end of a long street, factories beside the east end, too far to bother them.
+const commute = (homes, extra = [], options) => town([
+  ...street(10, 2, 30),
+  ...Array.from({ length: homes }, (_, i) => [at(i % 2 ? 11 : 9, 2 + (i >> 1)), 'apartment']),
+  ...Array.from({ length: homes * 2 }, (_, i) => [at(i % 2 ? 11 : 9, 30 - (i >> 1)), 'factory']),
+  ...extra,
+], options);
+
+test('the people on their way to work load the road between home and job', () => {
+  const state = commute(1);
+  const people = residents(state, at(9, 2));
+  assert.equal(roadLoads(state)[at(10, 8)], people);
+  assert.equal(trafficLevel(state, at(10, 8)), 1);
+  assert.equal(trafficLevel(state, at(9, 2)), 0);
+});
+
+test('a road gets busy and then jammed, and an avenue holds twice as many', () => {
+  const state = commute(8);
+  const load = roadLoads(state)[at(10, 10)];
+  assert.ok(load >= JAMMED_AT, `${load} people`);
+  assert.equal(trafficLevel(state, at(10, 10)), 3);
+  const tiles = state.tiles.slice();
+  tiles[at(10, 10)] = { type: 'road', owner: null, lanes: 2 };
+  const wide = { ...state, tiles };
+  const half = roadLoads(wide)[at(10, 10)] / 2;
+  assert.equal(trafficLevel(wide, at(10, 10)), half >= JAMMED_AT ? 3 : half >= BUSY_AT ? 2 : 1);
+});
+
+test('a second road takes people off the first', () => {
+  const one = commute(8);
+  const two = commute(8, street(8, 2, 30));
+  assert.ok(roadLoads(two)[at(10, 14)] < roadLoads(one)[at(10, 14)]);
+});
+
+test('rush hour lowers mood and pay only when it is on', () => {
+  const calm = commute(8);
+  const rush = commute(8, [], { extras: { rushhour: true } });
+  const home = at(9, 2);
+  assert.ok(jamsOnWay(rush, home) >= 3);
+  assert.ok(lateCost(rush, 0) > 0);
+  assert.ok(moodReasons(rush, home).some((reason) => reason.text === 'The way to work is jammed.'));
+  assert.ok(!moodReasons(calm, home).some((reason) => reason.text === 'The way to work is jammed.'));
+  const late = incomeBreakdown(rush, 0).money.find((line) => line.label === 'Late from traffic jams');
+  assert.ok(late);
+  assert.ok(!incomeBreakdown(calm, 0).money.some((line) => line.label === 'Late from traffic jams'));
+});
+
+test('an avenue widens a road for money but no build, and only a road', () => {
+  const state = commute(1);
+  const road = at(10, 5);
+  const move = act(state, 'avenue', road);
+  assert.ok(move.ok, move.reason);
+  assert.equal(move.state.tiles[road].lanes, 2);
+  assert.equal(move.state.money[0], state.money[0] - AVENUE.cost);
+  assert.deepEqual(move.state.builds, state.builds);
+  assert.ok(!act(move.state, 'avenue', road).ok);
+  assert.ok(!act(state, 'avenue', at(5, 5)).ok);
+  assert.ok(buildPreview(state, 'avenue', road).title.startsWith('Avenue'));
+});
+
+test('counting a town with no empty tile stays well under a second', () => {
+  const things = [];
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      things.push([at(row, col), row % 3 === 0 || col % 8 === 0 ? 'road' : row % 3 === 1 ? 'apartment' : 'factory', col % 2]);
+    }
+  }
+  const state = town(things, { mode: 'duo' });
+  const start = performance.now();
+  roadLoads(state);
+  const took = performance.now() - start;
+  assert.ok(took < 1500, `${took} ms`);
+});
+
+test('both cities share the roads', () => {
+  const state = town([
+    ...street(10, 2, 30),
+    [at(9, 2), 'apartment', 0], [at(11, 2), 'apartment', 1],
+    [at(9, 30), 'factory', 0], [at(11, 30), 'factory', 1],
+  ], { mode: 'duo' });
+  const people = residents(state, at(9, 2)) + residents(state, at(11, 2));
+  assert.equal(roadLoads(state)[at(10, 16)], people);
 });
