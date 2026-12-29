@@ -818,6 +818,55 @@ const glassHouse = (x, y) => `<g transform="translate(${x} ${y})"><path fill="#c
 const fountainpark = () => `${gardenBase()}${gardenTrees()}${bigFountain(20, 25)}`;
 const botanic = () => `${gardenBase()}${parkPine(6, 16, 0.6)}${parkPine(34, 16, 0.6)}${glassHouse(20, 29)}${parkTree(7, 37, 0.55)}${parkTree(33, 37, 0.55)}`;
 
+// The solar field: three rows of blue panels on posts.
+function solarfield() {
+  const row = (y) => `<path stroke="${INK}" stroke-width="1.6" d="M8 ${y + 6}v3M31 ${y + 6}v3"/>`
+    + poly([[6, y], [36, y], [33, y + 6], [3, y + 6]], '#2f5d9e', 1.2)
+    + `<path stroke="#bcd8f5" stroke-width=".7" d="M13.5 ${y}l-3 6M21 ${y}l-3 6M28.500 ${y}l-3 6M4.5 ${y + 3}h30"/>`;
+  const flag = `<path stroke="${INK}" stroke-width="1.4" d="M36.5 2v14"/>${poly([[36.5, 2], [29, 4.5], [36.5, 7]], 'var(--city)', 1)}`;
+  return `${row(7)}${row(18)}${row(29)}${flag}`;
+}
+
+// A pole with two cross bars, for the tool card.
+function powerline() {
+  return `<path stroke="${INK}" stroke-width="3.4" stroke-linecap="round" d="M20 7v30M11 11h18M13 17h14"/><path stroke="#a9743f" stroke-width="1.6" stroke-linecap="round" d="M20 7v30M11 11h18M13 17h14"/><path fill="none" stroke="${INK}" stroke-width="1" d="M0 13q6 3 11-2M29 11q5 5 11 2"/>`;
+}
+
+const WIRE_ENDS = [[20, 0], [40, 20], [20, 40], [0, 20]];
+
+// A power line on a tile: a pole, with wires to the sides it goes on to ([up, right, down, left]).
+export function wires(links) {
+  const d = links.map((on, side) => (on ? `M20 9L${WIRE_ENDS[side].join(' ')}` : '')).join('');
+  return `<svg class="wires" viewBox="0 0 40 40" aria-hidden="true"><path fill="none" stroke="${INK}" stroke-width="1.2" d="${d}"/><path stroke="${INK}" stroke-width="3.4" stroke-linecap="round" d="M20 9v22M14 11h12"/><path stroke="#c8935a" stroke-width="1.6" stroke-linecap="round" d="M20 9v22M14 11h12"/></svg>`;
+}
+
+// The same in 2.5D: the wires run at pole height to the middle of each side of the diamond.
+export function wiresIso(links) {
+  const ends = [[50, 0], [100, 50], [50, 100], [0, 50]].map(([x, y]) => isoPlace(x, y));
+  const [cx, cy] = isoPlace(50, 50);
+  const d = links.map((on, side) => (on ? `M${cx} ${cy - 22}L${ends[side][0]} ${ends[side][1] - 22}` : '')).join('');
+  return `<svg class="iso-ground-svg wires" viewBox="0 0 100 50" aria-hidden="true" style="overflow:visible"><path fill="none" stroke="${INK}" stroke-width="2.8" d="${d}"/><path stroke="${INK}" stroke-width="4" stroke-linecap="round" d="M${cx} ${cy}v-24M${cx - 7} ${cy - 22}h14"/><path stroke="#c8935a" stroke-width="2" stroke-linecap="round" d="M${cx} ${cy}v-24M${cx - 7} ${cy - 22}h14"/></svg>`;
+}
+
+// An engine shed at the back and two tilted rows of panels in front.
+function isoSolarField(face) {
+  const lay = layout(face);
+  const { hidden, at, front } = lay;
+  const shed = hidden ? [-4, 4, 4, 9] : [-4, -10, 4, -5];
+  const H = 6;
+  const panel = (y) => {
+    const quad = [at(-10, y - 2.4, 6), at(10, y - 2.4, 6), at(10, y + 2.4, 2.4), at(-10, y + 2.4, 2.4)];
+    const mids = [-3.4, 3.4].map((x) => [at(x, y - 2.4, 6), at(x, y + 2.4, 2.4)]);
+    return lines3([[at(-9, y, 0), at(-9, y, 4)], [at(9, y, 0), at(9, y, 4)]], INK, 1.6) + hull(loop3(quad), 1.6) + flat3(loop3(quad), '#2f5d9e') + lines3(mids, '#bcd8f5', 0.8);
+  };
+  const way = wallsIso(lay, shed, 0, H, '#e6d9c0');
+  const roof = pitchIso(lay, shed, H, 3, '#e6d9c0', front('#6d6470'), { seams: false });
+  const hut = hull(way.d + roof.d) + way.art + roof.art.replace('class="roof" ', '');
+  const rows = panel(hidden ? -7 : 0) + panel(hidden ? -1 : 7);
+  const flag = flagIso(at(shed[2], shed[3], H + 1), 6);
+  return castIso(...footprint(at, -10.5, -10, 10.5, 9.5), 5, false) + footIso(...footprint(at, ...shed)) + (hidden ? rows + hut : hut + rows) + flag;
+}
+
 const PICTURES = {
   bakery: () => bakery(),
   fire: () => fireStation(),
@@ -843,6 +892,8 @@ const PICTURES = {
   clinic,
   windmill,
   waterwheel,
+  solarfield,
+  powerline,
   farm,
   mine,
   bank,
@@ -2848,6 +2899,7 @@ const isoGrandMine = (face) => isoDeepMine(face) + headframe(24, 24, -8) + highT
 const ISO_CUSTOM = {
   fire: isoFire,
   watertower: isoWaterTower,
+  solarfield: isoSolarField,
   station: isoStation,
   dock: (face, river) => isoDock(face, river),
   bandstand: isoBandstand, lumbermill: isoLumberMill,
@@ -2920,6 +2972,9 @@ export const FACES = {
 };
 // The sign on an empty home.
 export const FOR_RENT = `<svg viewBox="0 0 40 24" aria-hidden="true"><path d="M20 15v8" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/><rect x="1.5" y="1.5" width="37" height="15" rx="2.5" fill="#fffaf0" stroke="${INK}" stroke-width="1.6"/><text x="20" y="12.4" font-size="9" font-weight="800" text-anchor="middle" fill="${INK}">For rent</text></svg>`;
+
+// A crossed out plug: this building has no power.
+export const NO_POWER = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff3cf" stroke="${INK}" stroke-width="1.6"/><path fill="${INK}" d="M8 4h2v4h4V4h2v4h2v4a6 6 0 0 1-5 6v3h-2v-3a6 6 0 0 1-5-6V8h2z"/><path stroke="#c0392b" stroke-width="3" stroke-linecap="round" d="M4 20L20 4"/></svg>`;
 
 export function sign(name) {
   return `<svg class="sign sign-${name}" viewBox="0 0 16 16" aria-hidden="true">${SIGNS[name]}</svg>`;

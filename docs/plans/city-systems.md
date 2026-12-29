@@ -300,6 +300,15 @@ This is the largest art job. If it grows, ship rail as 1.42.0 and highway as its
 
 **Tests** `tests/networks.test.js`: join, split by the bulldozer, furthest first, ties by index, first year, off is unchanged, both cities share.
 
+**As built** (1.44.0; "release 10" below means this one)
+- "Large home" is a duplex or apartments. Every other working building uses 1; makers use none.
+- Levels the plan does not name make: Twin Turbines 35, Twin Hydro 40, Wind Park 45, River Power House 50.
+- The Solar Field opens at city level 2, like the windmill. It and the Power line stand last in their tabs.
+- A working building beside two networks ties them together. The town generator stands on the map's first road.
+- Supply is strict: once one building does not fit, all further ones go without. First year means the first 12 months.
+- The power line costs $5 to clear too. No building, pond or hill goes on a line; roads do. One tap per tile, no dragging.
+- Half pay covers job pay and home taxes, as one "Buildings without power" line.
+
 ## 1.44.0: Water and sewage
 
 **Rules** Extra **Water and pipes**. Pipes run under roads by themselves; there is no second layer to draw.
