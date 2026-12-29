@@ -1,7 +1,8 @@
 // Where people live, work and walk. Pure functions only, like game.js, and just for show:
 // nothing here changes money or points.
 
-import { BUILDINGS, COLS, ROWS, isWater, jobsOf, residents, wither, working } from './game.js';
+import { BUILDINGS, COLS, ROWS, jobsOf, residents, wither, working } from './game.js';
+import { isWaterIn } from './terrain.js';
 
 // Places people like to stop and admire on the way home.
 export const SIGHTS = ['park', 'windmill', 'megaturbine', 'waterwheel', 'hydroplant', 'grandpark', 'bandstand', 'dock', 'station'];
@@ -49,7 +50,7 @@ const distance = (a, b) => Math.hypot(a.col - b.col, a.row - b.row);
 
 // The spot to admire a sight from: at the front, and on the dry side of a water wheel.
 function sightSpot(state, index) {
-  const riverOnRight = ['waterwheel', 'hydroplant', 'dock'].includes(state.tiles[index].type) && index % COLS < COLS - 1 && isWater(index + 1, state.map);
+  const riverOnRight = ['waterwheel', 'hydroplant', 'dock'].includes(state.tiles[index].type) && index % COLS < COLS - 1 && isWaterIn(state, index + 1);
   return { x: riverOnRight ? 0.12 : 0.88, y: 0.86 };
 }
 

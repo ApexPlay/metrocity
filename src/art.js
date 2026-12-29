@@ -259,6 +259,13 @@ function levelUpIcon() {
 
 
 
+// The land tools: one shape each, on a round badge.
+function landIcon(back, ink, path) {
+  return `
+    <circle cx="20" cy="20" r="17" fill="${back}" stroke="${ink}" stroke-width="2"/>
+    <path fill="${ink}" stroke="#fff" stroke-width="1" stroke-linejoin="round" d="${path}"/>`;
+}
+
 function clearIcon() {
   return `
     <circle cx="20" cy="20" r="14" fill="#f7dfd6" stroke="#c85c3f" stroke-width="2"/>
@@ -744,6 +751,10 @@ const PICTURES = {
   night: nightIcon,
   guild: guildIcon,
   clear: clearIcon,
+  trees: () => landIcon('#dcefd6', '#3d8b47', 'M20 8 28 20h-4l6 9H10l6-9h-4zM18 29h4v5h-4z'),
+  pond: () => landIcon('#dceef7', '#2f7fb5', 'M9 22c0-6 6-9 12-8s11 4 10 9-7 8-13 7-9-3-9-8z'),
+  fill: () => landIcon('#f3e6cf', '#8a6134', 'M7 29c3-8 8-11 13-11s10 3 13 11zM18 7h4v5h3l-5 5-5-5h3z'),
+  hill: () => landIcon('#eaf2d8', '#6b8a2f', 'M6 30c4-11 9-16 14-16s10 5 14 16z'),
 };
 
 // ===== Ground art. Roads, water and patches are drawn once on a 100 by 100 tile seen from above.
