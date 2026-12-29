@@ -5,6 +5,7 @@
 
 import { BUILDINGS, jobsOf, kindOf, residents, tallyKey, working } from './game.js';
 import { COLS, ROWS } from './maps.js';
+import { linesOf, ridersOf } from './transport.js';
 
 const LANE = 0.11; // How far right of the middle of the road a car drives.
 const BEND = 0.25; // How far before the corner of its lane a car starts to turn.
@@ -364,6 +365,7 @@ function countLoads(state) {
   const from = new Int16Array(TILES);
   const queue = new Int16Array(TILES);
   const trips = [];
+  const lines = linesOf(state);
   homes.forEach(([home, living], turn) => {
     const stamp = turn + 1;
     const owner = tiles[home].owner;
@@ -392,7 +394,7 @@ function countLoads(state) {
       const at = queue[head];
       for (const next of near(at)) {
         if (visitors && shop[next]) {
-          walk(at, visitors);
+          walk(at, visitors - ridersOf(lines, home, next, visitors, at));
           visitors = 0;
         }
         if (seeking && free[next] > 0 && tiles[next].owner === owner) {
@@ -401,7 +403,7 @@ function countLoads(state) {
           free[next] -= people;
           for (const id of networksOf(next)) freeIn[owner][id] -= people;
           looking = jobsLeft();
-          trips.push({ home, work: next, people, path: walk(at, people) });
+          trips.push({ home, work: next, people, path: walk(at, people - ridersOf(lines, home, next, people, at)) });
         }
         if (paved[next] && seen[next] !== stamp) {
           seen[next] = stamp;

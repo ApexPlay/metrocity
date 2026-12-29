@@ -8,12 +8,13 @@ import { AVENUE, lateCost } from './traffic.js';
 import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
 import { moveMonth } from './mood.js';
 import { SCENARIOS, goalsOf, scenarioOf } from './scenarios.js';
+import { STOP_GAP, stopTooClose } from './transport.js';
 import { TAX, PUBLIC, taxOf, fundingOf, payLoan, settleLoans } from './budget.js';
 
 export { COLS, RIVER_COL, ROWS, isWater };
 export const BUILDS_PER_TURN = 3;
 // Roads cost money but don't count: they can be laid even when no builds are left.
-export const usesBuild = (tool) => tool !== 'road' && tool !== 'clear' && tool !== 'avenue' && tool !== 'powerline' && !LAND_TOOLS[tool];
+export const usesBuild = (tool) => tool !== 'road' && tool !== 'clear' && tool !== 'avenue' && tool !== 'powerline' && tool !== 'busstop' && !LAND_TOOLS[tool];
 export const EFFECT_RANGE = 2;
 export const START_YEAR = 1900;
 export const MONTHS = [
@@ -66,6 +67,7 @@ export const BUILDINGS = {
   watertower: { name: 'Water Tower', cost: 60, months: 3, boost: 1, help: 'Fresh water: homes up to 3 tiles away gain 1 person. One is enough for each area.' },
   cinema: { name: 'Movie Theater', cost: 150, months: 5, jobs: 4, pay: 6, boost: 1, help: '4 jobs ($6/yr). Movie night: homes up to 3 tiles away gain 1 person.' },
   dock: { name: 'River Dock', cost: 100, months: 4, jobs: 4, pay: 6, riverside: true, riversideHint: 'River docks go on land right beside the river.', help: 'Goes beside the river. 4 jobs ($6/yr) with the river boats.' },
+  busstop: { name: 'Bus Stop', cost: 30, months: 1, jobs: 1, pay: 2, help: '1 job ($2/yr). Two stops on the same road make a bus line: half the trips near them leave the road. Stops stand 3 steps apart. Does not use up a build.' },
   station: { name: 'Train Station', cost: 240, months: 8, jobs: 6, pay: 7, once: true, help: '6 jobs ($7/yr). All aboard! One for each city.' },
   megaturbine: { name: 'Mega Turbine', from: 'windmill', cost: LEVEL_UP_COST, months: 4, jobs: 2, pay: 8, boost: 2, help: '2 jobs that pay $8 a year each. Homes nearby gain 2 people. Grinds wheat: $5 a year extra for each farm.' },
   hydroplant: { name: 'Hydro Plant', from: 'waterwheel', cost: LEVEL_UP_COST, months: 5, jobs: 4, pay: 7, boost: 3, help: '4 jobs that pay $7 a year each. Homes right next to it gain 3 people. Grinds wheat: $5 a year extra for each farm.' },
@@ -952,6 +954,7 @@ export function problemWith(state, tool, index) {
   if (!neighbors(index).some((n) => state.tiles[n]?.type === 'road')) {
     return building.on ? 'Build a road to this patch first.' : 'Build next to a road.';
   }
+  if (tool === 'busstop' && stopTooClose(state, index)) return `Bus stops stand at least ${STOP_GAP} steps apart. Try a little farther along.`;
   if (building.trees && treesNear(state, index) < building.trees) return `A ${building.name} needs ${building.trees} trees within ${EFFECT_RANGE} tiles. Here: ${treesNear(state, index)}.`;
   if (!canAfford(state, tool)) return `You need $${priceOf(state, tool)} for that.`;
   return null;

@@ -32,6 +32,7 @@ import { wellbeingTip } from './wellbeing.js';
 import { SPEEDS, SPEED_KEY, parseSpeed } from './speed.js';
 import { rotateCell, rotateLinks, rotatePoint, unrotateCell, unrotateDir, unrotatePoint } from './rotate.js';
 import { findJunctions, findRoutes, giveWay, placeOnRoutes, poseAt, paceRoutes, trafficLevel, AVENUE } from './traffic.js';
+import { busRoutes, linesOf } from './transport.js';
 import { isMuted, playBuild, playTurn, playUndo, playWin, setMuted, setWind } from './sound.js';
 import { breezeHtml, breezeOn, windGain } from './breeze.js';
 
@@ -49,19 +50,21 @@ const EXTRA_KEYS = { u: 'levelup', Backspace: 'clear' }; // Level Up and Clear a
 const TOOL_NAMES = { clear: 'Bulldozer', levelup: 'Level Up', avenue: AVENUE.name, powerline: LINE.name };
 const toolName = (id) => TOOL_NAMES[id] ?? LAND_TOOLS[id]?.name ?? BUILDINGS[id].name;
 // One word under each build card. A card without an entry uses its own name.
-const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', powerline: 'Line', solarfield: 'Solar', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
+const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', busstop: 'Bus', powerline: 'Line', solarfield: 'Solar', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
 const cardName = (id) => CARD_NAMES[id] ?? toolName(id);
 const TOOL_TABS = [
   { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'] },
   { id: 'work', label: 'Work', tools: ['factory', 'farm', 'mine', 'windmill', 'waterwheel', 'lumbermill', 'levelup', 'solarfield'] },
   { id: 'civic', label: 'Civic', tools: ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower'] },
-  { id: 'fun', label: 'Fun', tools: ['park', 'bandstand', 'cinema', 'dock', 'station'] },
-  { id: 'land', label: 'Land', tools: ['clear', 'trees', 'pond', 'fill', 'hill', 'avenue', 'powerline'] },
+  { id: 'fun', label: 'Fun', tools: ['park', 'bandstand', 'cinema'] },
+  { id: 'travel', label: 'Travel', tools: ['road', 'avenue', 'busstop', 'station', 'dock'] },
+  { id: 'land', label: 'Land', tools: ['clear', 'trees', 'pond', 'fill', 'hill', 'powerline'] },
   { id: 'upgrades', label: 'Upgrades', tools: [] }, // Shows the skill tree instead.
 ];
 // Upgraded buildings have no button of their own: the Level Up tool makes them.
 // The cards stand in the order of the tabs, so their numbers run from left to right.
-const TOOLS = TOOL_TABS.flatMap((t) => t.tools);
+// Road stands in two tabs, but has one card.
+const TOOLS = [...new Set(TOOL_TABS.flatMap((t) => t.tools))];
 // Tools of an extra challenge are hidden while it is off. They stand last in their tab, so numbers stay.
 const toolOn = (id) => (id !== 'powerline' && id !== 'solarfield') || hasExtra(state, 'power');
 // A tool's number is its place in its tab, so the keys follow the cards in view, from 1 to at most 9.
@@ -69,7 +72,9 @@ const toolNumber = (id) => {
   const tab = TOOL_TABS.find((t) => t.tools.includes(id));
   return tab ? tab.tools.indexOf(id) + 1 : '';
 };
-const TAB_OF = Object.fromEntries(TOOL_TABS.flatMap((t) => t.tools.map((id) => [id, t.id])));
+// The first tab a tool stands in.
+const TAB_OF = Object.fromEntries(TOOL_TABS.flatMap((t) => t.tools.map((id) => [id, t.id])).reverse());
+const inTab = (id, tab) => Boolean(TOOL_TABS.find((t) => t.id === tab)?.tools.includes(id));
 const CAR_COLORS = ['#c0674a', '#8da586', '#6b7f9e', '#ece3c8', '#d3a24e']; // Terracotta, sage, slate, cream, ochre.
 const CAR_SPACE = 0.55; // Tiles to keep between people and the middle of a car. Fits a semi-truck.
 const SEMI_CHANCE = 0.15; // The rest of the traffic is cars.
@@ -928,10 +933,10 @@ function showMenu() {
 }
 
 // What the info box says after switching tabs. It only talks about the cards in view.
-const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun and travel: parks, music, movies, boats and trains.', land: 'Clear with the bulldozer, or plant trees, dig ponds, fill water, raise hills or widen busy roads.', upgrades: 'Pick an upgrade for your city.' };
+const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun: parks, music and movies.', travel: 'Travel: roads, avenues, bus stops, trains and boats.', land: 'Clear with the bulldozer, or plant trees, dig ponds, fill water or raise hills.', upgrades: 'Pick an upgrade for your city.' };
 function tabMessage(tab) {
   if (!state || state.over) return message;
-  if (TAB_OF[tool] === tab) return helpFor(tool);
+  if (inTab(tool, tab)) return helpFor(tool);
   return TAB_PROMPT[tab];
 }
 
@@ -961,7 +966,7 @@ function pickTool(id) {
   marked = null;
   tool = id;
   if (id !== 'levelup') endPicking();
-  activeTab = TAB_OF[id] ?? activeTab;
+  if (!inTab(id, activeTab)) activeTab = TAB_OF[id] ?? activeTab;
   const locked = !LAND_IDS.includes(id) && !state.over && lockedReason(state, id);
   message = locked ? `${locked} You have ${stats(state, state.current).people}.` : helpFor(id);
   message = `${toolName(id)}, ${toolPrice(id)}. ${message}`; // The cards show no names, so this line does.
@@ -1205,6 +1210,10 @@ function aboutTile(index) {
     return wither(state, index) < 1
       ? 'Park: withering, because a factory is next to it. Soon it will not help homes.'
       : 'Park: withered, so it does not help homes. It grows back if the factory next to it is cleared.';
+  }
+  if (tile.type === 'busstop') {
+    const line = linesOf(state).find((l) => l.stops.includes(index));
+    return `${b.name}: ${line ? `On a bus line with ${line.stops.length} stops.` : 'Put another stop beside the same road to make a line.'}`;
   }
   if (tile.type === 'road') {
     const traffic = TRAFFIC_WORDS[trafficLevel(state, index)];
@@ -1673,6 +1682,7 @@ const CAR_PACE = { iso: { top: 3, spacing: 32 }, flat: { top: 1.1, spacing: 11 }
 let routes = []; // The loops the cars drive, see traffic.js.
 let junctions = new Set();
 let nextCar = 0;
+const BUS_HALF = 0.3;
 const CAR_HALF = 0.19; // Half the length of a car and of a semi-truck, in tiles.
 const SEMI_HALF = 0.35;
 const TICK = 100; // Milliseconds between looks at who has to wait.
@@ -1735,7 +1745,8 @@ function driveFrames({ points, times, seconds }) {
 }
 
 function renderCars() {
-  const nextKey = `${view}${turn}:${state.tiles.map((t, i) => (t?.type === 'road' ? trafficLevel(state, i) : '.')).join('')}`;
+  const lines = linesOf(state);
+  const nextKey = `${view}${turn}:${lines.map((l) => l.stops).join(';')}:${state.tiles.map((t, i) => (t?.type === 'road' ? trafficLevel(state, i) : '.')).join('')}`;
   if (nextKey === carsKey) return;
   carsKey = nextKey;
 
@@ -1747,18 +1758,22 @@ function renderCars() {
   junctions = findJunctions(roadAt, COLS, ROWS);
   const layer = $('cars');
   layer.textContent = '';
+  const busOn = busRoutes(lines, routes.map((route) => route.points));
   traffic = placeOnRoutes(routes, old, pace.spacing).map(({ route, time, car }) => {
     const id = car?.id ?? nextCar++;
     const color = car?.color ?? CAR_COLORS[id % CAR_COLORS.length];
-    const semi = car?.semi ?? Math.random() < SEMI_CHANCE;
+    // The first car on a line's loop is its bus.
+    const bus = busOn.includes(route);
+    if (bus) busOn.splice(busOn.indexOf(route), 1);
+    const semi = !bus && (car?.semi ?? Math.random() < SEMI_CHANCE);
     const element = document.createElement('span');
-    element.className = `car cab-right${view === 'iso' ? ' car-iso' : ''}${semi ? ' semi' : ''}`;
+    element.className = `car cab-right${view === 'iso' ? ' car-iso' : ''}${semi ? ' semi' : ''}${bus ? ' bus' : ''}`;
     element.style.setProperty('--car-color', color);
     layer.append(element);
     const drive = element.animate(driveFrames(routes[route]), { duration: routes[route].seconds * 1000, iterations: Infinity });
     const start = now() - time * 1000;
     drive.startTime = start;
-    const half = semi ? SEMI_HALF : CAR_HALF;
+    const half = bus ? BUS_HALF : semi ? SEMI_HALF : CAR_HALF;
     return { id, color, semi, half, route, start, stopped: null, waited: car?.waited, element, drive };
   });
   steerCars();
