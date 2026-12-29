@@ -4,6 +4,7 @@ import {
   BUILDINGS, BUILDS_PER_TURN, CLEAR_COST, COLS, GRIND_PAY, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, ORES, ORE_ODDS, PATCH_DISTANCE, PATCH_SPACING, RIVER_COL, ROWS, SECONDS_PER_MONTH, STAR_GOALS, SUPPLY_BONUS, UPGRADES,
   BRIDGE_CLEAR_COST, ROAD_CLEAR_COST, chance, hasExtra, priceOf, START_MONEY, START_YEAR, UPGRADE_COST, act, advanceMonth, buyUpgrade, canAfford, costOf, currentEvent, demand, incomeBreakdown, endTurn, grinding, homeSize, isBuilt, isWater, makeLand, makeMountains, landTip, nextFactorySupplied,
   CITY_LEVELS, PLANTS, WITHER_MONTHS, cityLevel, lockedReason, moneyShort, refreshLevels, harmsGreenery, makePlants, milestones, statusTip, monthsLeft, neighbors, newGame, plantAt, problemWith, progress, reach, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working,
+  groupLevelUp, groupProblem, groupStep,
 } from '../src/game.js';
 
 const ROAD_ROW = ROWS / 2;
@@ -1011,4 +1012,73 @@ test('chance is repeatable, and extras are off unless chosen', () => {
   assert.ok(chance(state, 5) >= 0 && chance(state, 5) < 1);
   assert.equal(hasExtra(state, 'anything'), false);
   assert.equal(hasExtra(newGame('solo', 7, { extras: { anything: true } }), 'anything'), true);
+});
+
+// A two-player town that may level up: finished buildings in a row, plenty of money.
+function groupTown(placed, patch = {}) {
+  const state = withTiles(newGame('duo'), placed.map((type, col) => [ROAD_ROW - 1, col, type, 0]));
+  return { ...state, level: CITY_LEVELS.length, money: [1000, 1000], buildsLeft: 3, ...patch };
+}
+const spot = (col) => at(ROAD_ROW - 1, col);
+
+test('a group level up is the same as the same moves one at a time', () => {
+  const state = groupTown(['farm', 'house', 'shop']);
+  const before = JSON.stringify(state);
+  const group = groupLevelUp(state, [spot(2), spot(1), spot(0), spot(2)]);
+  assert.equal(group.ok, true);
+  // Dearest first, then tile order; a tile listed twice counts once.
+  const singly = must(upgradeHouse(must(act(must(act(state, 'levelup', spot(0))), 'levelup', spot(2))), spot(1)));
+  assert.deepEqual(group.state, singly);
+  assert.equal(group.builds, 3);
+  assert.equal(group.cost, 2 * LEVEL_UP_COST + UPGRADE_COST);
+  assert.equal(group.state.buildsLeft, 0);
+  assert.equal(JSON.stringify(state), before);
+  assert.equal(groupStep(state, spot(1)), 'house');
+  assert.equal(groupStep(state, spot(0)), 'levelup');
+  assert.equal(groupStep(state, spot(5)), null);
+});
+
+test('a group level up is all or nothing, with a reason for the tile that cannot join', () => {
+  const state = groupTown(['farm', 'shop', 'park', 'mine']);
+  const three = [spot(0), spot(1), spot(2)];
+  assert.equal(groupProblem(state, three.slice(0, 2), spot(2)), null);
+  assert.equal(groupProblem(state, three, spot(3)), 'You have 3 builds left, so pick up to 3.');
+  assert.equal(groupLevelUp(state, [...three, spot(3)]).ok, false);
+
+  const poor = { ...state, money: [LEVEL_UP_COST + 1, 1000] };
+  assert.equal(groupProblem(poor, [spot(0)], spot(1)), 'That one would cost more than you have.');
+  const refused = groupLevelUp(poor, [spot(0), spot(1)]);
+  assert.equal(refused.ok, false);
+  assert.equal(refused.at, spot(1));
+  assert.equal(refused.state, undefined);
+
+  const theirs = groupTown(['farm', 'shop']);
+  theirs.tiles[spot(1)] = { ...theirs.tiles[spot(1)], owner: 1 };
+  assert.equal(groupProblem(theirs, [spot(0)], spot(1)), 'That belongs to the other player.');
+  assert.equal(groupLevelUp(theirs, [spot(0), spot(1)]).ok, false);
+
+  const unfinished = groupTown(['farm', 'house']);
+  unfinished.tiles[spot(1)] = { ...unfinished.tiles[spot(1)], ready: 999 };
+  assert.equal(groupLevelUp(unfinished, [spot(0), spot(1)]).ok, false);
+  assert.equal(groupLevelUp(state, []).ok, false);
+});
+
+test('Night Crew doubles the cheapest of a group', () => {
+  const state = groupTown(['house', 'farm', 'shop'], { upgrades: [['night'], []] });
+  const group = groupLevelUp(state, [spot(0), spot(1), spot(2)]);
+  assert.equal(group.cost, 2 * LEVEL_UP_COST + 2 * UPGRADE_COST);
+  // Enough for the three at normal price, but not for the doubled one.
+  const short = { ...state, money: [2 * LEVEL_UP_COST + UPGRADE_COST, 0] };
+  assert.equal(groupProblem(short, [spot(1), spot(2)], spot(0)), 'That one would cost more than you have.');
+});
+
+test('Moving homes: an unhappy home loses a family after half a year of months', () => {
+  const base = newGame('duo', null, { extras: { moving: true } });
+  const home = (ROWS / 2 - 1) * COLS + 8;
+  const tiles = [...base.tiles];
+  tiles[home] = { type: 'house', owner: 0 };
+  tiles[home + 1] = { type: 'factory', owner: 1 };
+  const start = { ...base, tiles };
+  const later = Array.from({ length: 6 }).reduce((state) => advanceMonth(state), start);
+  assert.equal(homeSize(later, home), homeSize(start, home) - 1);
 });

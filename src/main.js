@@ -5,13 +5,14 @@ import { firstRoads, layoutOf } from './maps.js';
 import {
   BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
-  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
-  tallyKey,
+  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, groupLevelUp, groupProblem, groupStep, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
+  tallyKey, hasExtra,
 } from './game.js';
 import { LAND_TOOLS, isWaterIn } from './terrain.js';
 import {
-  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture,
+  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT,
 } from './art.js';
+import { cityMood, faceOf, forRent, landValue, moodOf, moodTip } from './mood.js';
 import { DEMAND_NOTES, demandHint, demandMood, shortClock } from './hud.js';
 import { buildPreview, buildingCounts, demandAdvice, homeSpot, spotFade, urgentTab } from './help.js';
 import { createHints } from './hint.js';
@@ -249,7 +250,15 @@ $('map').addEventListener('pointerleave', () => {
 // Touch screens: press and hold a bright spot to see what it would give. A tap still builds at once.
 const hold = createHold({
   onHold(index) {
-    if (!state || !buildPreview(state, tool, index)) return false;
+    if (!state) return false;
+    if (picking) {
+      startLine(index, true);
+      if (!line) return false;
+      line.used = true;
+      addPick(index);
+      return true;
+    }
+    if (!buildPreview(state, tool, index)) return false;
     peeked = index;
     if (tool === 'clear') {
       marked = index;
@@ -270,23 +279,119 @@ function clearPeek() {
 }
 $('map-frame').addEventListener('pointerdown', clearPeek, true);
 
-// Holding and dragging with the Bulldozer clears a line of roads. Only roads, so a slip costs no building.
+// Level Up for several: tiles are picked first and nothing is built until Level up is pressed.
+let picking = false;
+let picks = []; // Tile numbers, in the order they were picked. Never saved.
+const canPick = (index) => picks.includes(index) || !groupProblem(state, picks, index);
+function endPicking() {
+  picking = false;
+  picks = [];
+}
+function say(text) {
+  message = text;
+  render();
+}
+function setPicking(on) {
+  clearPeek();
+  endPicking();
+  picking = on;
+  selectedHouse = null;
+  $('report').hidden = true;
+  say(on ? 'Pick the buildings to level up, then press Level up.' : helpFor('levelup'));
+}
+const pickedWords = () => `${picks.length} of ${state.buildsLeft}, $${groupLevelUp(state, picks).cost}.`;
+function addPick(index, dragged = false) {
+  if (picks.includes(index)) return;
+  const reason = groupProblem(state, picks, index);
+  if (reason) {
+    // A dragged line passes over anything else without a word, and only says when it reaches a limit.
+    if (!dragged || !groupProblem(state, [], index)) say(reason);
+    return;
+  }
+  picks = [...picks, index];
+  say(`${BUILDINGS[state.tiles[index].type].name} picked. ${pickedWords()}`);
+}
+function togglePick(index) {
+  if (!picks.includes(index)) {
+    addPick(index);
+    return;
+  }
+  picks = picks.filter((i) => i !== index);
+  say(`${BUILDINGS[state.tiles[index].type].name} taken out. ${picks.length ? pickedWords() : 'Nothing picked.'}`);
+}
+// Months pass while picking, so every pick is checked again before anything is built.
+function levelUpPicks() {
+  const kept = [];
+  let reason = null;
+  for (const index of picks) {
+    const problem = groupProblem(state, kept, index);
+    if (problem) reason = problem;
+    else kept.push(index);
+  }
+  if (reason) {
+    picks = kept;
+    say(`Some picks were taken out. ${reason}`);
+    return;
+  }
+  const move = groupLevelUp(state, kept, monthMs / MONTH_MS);
+  if (!move.ok) {
+    say(move.reason);
+    return;
+  }
+  // One Undo takes back the whole group.
+  history = [...history, state].slice(-UNDO_STEPS);
+  bounced = changedHomes(state, move.state);
+  state = move.state;
+  held = false;
+  fresh = kept;
+  endPicking();
+  message = kept.length === 1 ? '1 building is leveling up.' : `${kept.length} buildings are leveling up.`;
+  if (!state.buildsLeft) message += ' No builds left, but you can still lay roads.';
+  playBuild('levelup');
+  render();
+}
+function renderPickUi() {
+  if (picking && (state.over || tool !== 'levelup')) endPicking();
+  const button = $('pick-btn');
+  button.hidden = tool !== 'levelup' || state.over || Boolean(lockedReason(state, 'levelup'));
+  button.setAttribute('aria-pressed', picking);
+  $('game').classList.toggle('picking', picking);
+  $('pick-bar').hidden = !picking;
+  if (!picking) return;
+  const group = picks.length ? groupLevelUp(state, picks) : null;
+  const count = picks.length;
+  $('pick-count').textContent = group?.ok
+    ? `${count} picked, $${group.cost}, ${count} build${count === 1 ? '' : 's'}`
+    : `${count} picked`;
+  const houses = group?.ok ? picks.filter((index) => groupStep(state, index) === 'house') : [];
+  const home = houses.length ? group.state.tiles[houses[0]] : null;
+  const months = home ? home.ready - home.start : 0;
+  $('pick-note').textContent = home
+    ? `${houses.length} home${houses.length === 1 ? '' : 's'} will be empty for ${months} month${months === 1 ? '' : 's'}`
+    : '';
+  $('pick-go').disabled = !count;
+}
+
+// Holding and dragging draws a line. The Bulldozer clears a line of roads (only roads, so a slip costs no
+// building), and picking for Level Up adds the buildings it crosses.
 let line = null;
 function startLine(index, touch = false) {
-  line = state && !state.over && tool === 'clear' && state.tiles[index]?.type === 'road'
-    ? { last: index, used: false, saved: false, touch }
-    : null;
+  line = null;
+  if (!state || state.over) return;
+  if (tool === 'clear' && state.tiles[index]?.type === 'road') line = { kind: 'clear', last: index, used: false, saved: false, touch };
+  else if (picking && canPick(index)) line = { kind: 'pick', last: index, used: false, touch };
 }
 function dragLine(index) {
   let [row, col] = [Math.floor(line.last / COLS), line.last % COLS];
   const [toRow, toCol] = [Math.floor(index / COLS), index % COLS];
-  if (!line.used) clearRoad(line.last);
+  const visit = line.kind === 'pick' ? (i) => addPick(i, true) : clearRoad;
+  if (!line.used) visit(line.last);
   line.used = true;
   // One step at a time, so a quick drag leaves no gaps.
   while (row !== toRow || col !== toCol) {
     if (Math.abs(toRow - row) >= Math.abs(toCol - col)) row += Math.sign(toRow - row);
     else col += Math.sign(toCol - col);
-    clearRoad(row * COLS + col);
+    visit(row * COLS + col);
   }
   line.last = index;
 }
@@ -489,9 +594,21 @@ const mapButtons = MAP_SEEDS.map((m) => {
   return button;
 });
 
-function start(mode, noEnd = endless, name = $('town-name').value) {
+// The extra challenges, all off to begin with. Each gets a checkbox on the start screen and applies to both players.
+const EXTRAS = [{ id: 'moving', name: 'Moving homes', help: 'Families move out of homes that stay unhappy, and come back when things get better.' }];
+const chosenExtras = {};
+for (const { id, name, help } of EXTRAS) {
+  const label = document.createElement('label');
+  label.className = 'extra';
+  label.innerHTML = `<input type="checkbox"> <span><strong>${name}</strong> ${help}</span>`;
+  label.querySelector('input').addEventListener('change', (event) => { chosenExtras[id] = event.target.checked; });
+  $('extra-list').append(label);
+}
+$('extras').hidden = !EXTRAS.length;
+
+function start(mode, noEnd = endless, name = $('town-name').value, extras = { ...chosenExtras }) {
   const seed = selectedMap.seed ?? Math.floor(Math.random() * 2 ** 32);
-  const game = newGame(mode, seed, { endless: noEnd, map: selectedMap.seed === null ? null : selectedMap.id, salt: Math.floor(Math.random() * 2 ** 32) });
+  const game = newGame(mode, seed, { extras, endless: noEnd, map: selectedMap.seed === null ? null : selectedMap.id, salt: Math.floor(Math.random() * 2 ** 32) });
   open({ state: game, monthMs: 0, scores: newScoreLog(game.money.length), seen: [], eventYear: null, name: cleanName(name) });
 }
 
@@ -534,6 +651,8 @@ function open(game, saved = false) {
   carsKey = '';
   dataView = 'normal';
   dataKey = [];
+  moodSeen = moodTrouble();
+  moodNewsSeason = '';
   drawn.length = 0; // The whole map is drawn again, even the tiles that were off screen.
   people.clear();
   boatsKey = '';
@@ -553,6 +672,7 @@ function open(game, saved = false) {
   $('news').hidden = true;
   $('turn-banner').hidden = true;
   $('upgrade-btn').hidden = true;
+  endPicking();
   $('pops').innerHTML = '';
   message = 'Pick a building, then tap a bright spot beside the road.';
   if (window.matchMedia('(pointer: coarse)').matches) message = 'Tap a bright spot to build. Hold it to see what it gives.';
@@ -702,7 +822,7 @@ function helpFor(id) {
   }
   if (id === 'levelup') {
     const list = Object.keys(NEXT_LEVEL).map(nameOf);
-    return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COST} and 1 build. The old one keeps working until the new one is ready.`;
+    return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COST} and 1 build. The old one keeps working until the new one is ready. Pick several (G) does more than one at once.`;
   }
   if (LAND_TOOLS[id]) return LAND_TOOLS[id].help;
   const { help } = BUILDINGS[id];
@@ -714,6 +834,7 @@ function pickTool(id) {
   clearPeek();
   marked = null;
   tool = id;
+  if (id !== 'levelup') endPicking();
   activeTab = TAB_OF[id] ?? activeTab;
   const locked = !LAND_IDS.includes(id) && !state.over && lockedReason(state, id);
   message = locked ? `${locked} You have ${stats(state, state.current).people}.` : helpFor(id);
@@ -755,7 +876,7 @@ function setHovered(index) {
 // One small tooltip, shared by all tiles: what building here would give, or what a resource patch is for.
 function updateMapTip() {
   const tip = $('map-tip');
-  const preview = state && hovered != null && !state.over ? buildPreview(state, tool, hovered) : null;
+  const preview = state && hovered != null && !state.over && !picking ? buildPreview(state, tool, hovered) : null;
   const kind = state && hovered != null && !state.tiles[hovered] && !state.mountains[hovered] ? state.land[hovered] : null;
   if (!preview && !kind) {
     tip.hidden = true;
@@ -826,6 +947,10 @@ function updateRangeHighlight() {
 
 // The Bulldozer is careful: on a touch screen the first tap only marks the spot, and big buildings ask first.
 function tapTile(index) {
+  if (picking) {
+    togglePick(index);
+    return;
+  }
   const preview = tool === 'clear' && !state.over ? buildPreview(state, tool, index) : null;
   if (!preview) {
     marked = null;
@@ -919,7 +1044,8 @@ function buy(id) {
 
 function inspectTile(index) {
   const thoughts = state.tiles[index] ? neighbourLine(state, index) : '';
-  return aboutTile(index) + (thoughts ? ` ${thoughts}` : '');
+  const value = dataView === 'value' ? landValue(state, index) : 0;
+  return aboutTile(index) + (thoughts ? ` ${thoughts}` : '') + (value ? ` Land value: ${value} ${value === 1 ? 'coin' : 'coins'}.` : '');
 }
 
 function aboutTile(index) {
@@ -931,7 +1057,8 @@ function aboutTile(index) {
   if (isHome(tile)) {
     const people = residents(state, index);
     const kind = tile.owner != null && state.mode === 'duo' ? `${CITY_NAMES[tile.owner]}'s ` : '';
-    return `${kind}${b.name}: ${people} people living here (${b.help})`;
+    const rent = forRent(state, index) ? ' For rent until a family moves back.' : '';
+    return `${kind}${b.name}: ${people} people living here (${b.help}) ${moodTip(state, index)}${rent}`;
   }
   if (tile.type === 'factory') {
     const extra = supply(state, tile.owner).supplied > 0 ? ` Coal & iron bonus +$${supplyBonus(state, tile.owner)}/yr!` : '';
@@ -975,6 +1102,7 @@ function undo() {
   state = history.pop();
   clearPeek(); // A road that is back must not come back marked for the Bulldozer.
   marked = null;
+  picks = [];
   fresh = [];
   bounced = [];
   message = 'Took that back.';
@@ -1134,6 +1262,7 @@ function nextMonth() {
   }
   history = [];
   hovered = null;
+  endPicking();
   message = state.mode === 'duo'
     ? `${CITY_NAMES[state.current]}, your turn. You have ${buildsPerTurn(state)} new builds.`
     : `Happy ${state.year}! You have ${buildsPerTurn(state)} new builds.`;
@@ -1332,8 +1461,10 @@ function showResult() {
     title = winner === null ? 'It is a tie!' : `${CITY_NAMES[winner]} wins!`;
     body = `<p>${CITY_NAMES.map((name, i) => `${name}: ${scores[i]} points`).join('<br>')}</p>${chart}`;
   }
+  const played = EXTRAS.filter(({ id }) => hasExtra(state, id)).map((extra) => extra.name);
+  if (played.length) body += `<p>Extra challenges: ${played.join(', ')}</p>`;
   ask({
-    title, body, ok: 'Play again', cancel: 'Look at the map', onOk: () => (state.scenario ? startScenario(state.scenario) : start(state.mode, state.endless, cityName)),
+    title, body, ok: 'Play again', cancel: 'Look at the map', onOk: () => (state.scenario ? startScenario(state.scenario) : start(state.mode, state.endless, cityName, state.extras)),
     extra: 'Keep playing', onExtra: carryOn,
   });
 }
@@ -1543,6 +1674,7 @@ function render() {
   renderClock();
   // Setting the same text again would make screen readers repeat it every month.
   if ($('message').textContent !== message) $('message').textContent = message;
+  renderPickUi();
   renderPlayers();
   renderDemand();
   renderDataView();
@@ -1736,6 +1868,14 @@ function buildsLabel() {
   return `${state.buildsLeft} of ${total} builds left${night ? ', the last costs double' : ''}`;
 }
 
+// Families that have moved out, or without Moving homes the homes that are unhappy: more of either is news.
+let moodSeen = 0;
+let moodNewsSeason = '';
+function moodTrouble() {
+  if (hasExtra(state, 'moving')) return state.tiles.reduce((sum, tile) => sum + Math.max(0, -(tile?.moved ?? 0)), 0);
+  return state.money.reduce((sum, _, player) => sum + cityMood(state, player).unhappy, 0);
+}
+
 function checkNews() {
   const ev = currentEvent(state);
   if (ev && lastEventYear !== state.year) {
@@ -1753,6 +1893,13 @@ function checkNews() {
       return;
     }
   }
+  const trouble = moodTrouble();
+  const season = `${state.year}:${Math.floor(state.month / 3)}`;
+  if (trouble > moodSeen && season !== moodNewsSeason) {
+    moodNewsSeason = season;
+    showNews(hasExtra(state, 'moving') ? 'A family moved out of an unhappy home. Tap the home to see why.' : 'A home is unhappy. Tap it to see why.', 4500);
+  }
+  moodSeen = trouble;
 }
 
 // Upgrades can change what a city pays.
@@ -1846,6 +1993,7 @@ if ('ResizeObserver' in window) {
     $('views-card').style.setProperty('--hud-top', `${top + $('players').offsetHeight + 6}px`);
     $('news').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
     $('demand-pill').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
+    $('pick-bar').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
   });
   [bar, panel, $('players')].forEach((element) => measure.observe(element, { box: 'border-box' }));
 }
@@ -2051,7 +2199,7 @@ let dataKey = [];
 let dataLevels = [];
 // Redraws the layer only when the tiles, the month, the player or the view change.
 function renderDataView() {
-  const key = [state.tiles, tallyKey(state), state.current, state.upgrades, dataView];
+  const key = [state.tiles, tallyKey(state), state.current, state.upgrades, dataView, state.lastJobs];
   if (key.length === dataKey.length && !key.some((part, i) => part !== dataKey[i])) return;
   dataKey = key;
   const on = dataView !== 'normal';
@@ -2103,9 +2251,14 @@ function renderTile(element, index) {
   const col = index % COLS;
   const row = Math.floor(index / COLS);
   const alt = (row + col) % 2 === 1;
-  const allowed = !problemWith(state, tool, index);
+  const pickAt = picks.indexOf(index);
+  // While picking, houses count too. Only what is quick to check is here: limits are told when a tile is tapped.
+  const allowed = picking
+    ? pickAt >= 0 || (state.buildsLeft > 0 && Boolean(groupStep(state, index)) && state.tiles[index].owner === state.current
+      && isBuilt(state, state.tiles[index]) && !BUILDINGS[state.tiles[index].type].from)
+    : !problemWith(state, tool, index);
   const hill = Boolean(state.mountains[index]?.hill);
-  const showGhost = allowed && index === hovered && !LAND_TOOLS[tool];
+  const showGhost = !picking && allowed && index === hovered && !LAND_TOOLS[tool];
   const kind = state.land[index];
   const plant = plantAt(state, index);
 
@@ -2189,6 +2342,7 @@ function renderTile(element, index) {
     if (col > 0 && isPark(state.tiles[index - 1])) classes.push('park-link-left');
   }
   if (index === selectedHouse) classes.push('selected');
+  if (pickAt >= 0) classes.push('picked');
   if (index === peeked) classes.push('peek');
   if (fresh.includes(index)) classes.push('just-built');
   if (bounced.includes(index)) classes.push('neighbor-bounce');
@@ -2224,11 +2378,16 @@ function renderTile(element, index) {
     return next >= 0 && isWaterIn(state, next) && isRoad(next);
   }) ?? -1 : -1;
   const shown = atWork ?? tile?.type; // While it levels up, the old building is still there.
-  const offered = tool === 'levelup' ? NEXT_LEVEL[tile?.type] : tool;
+  const offered = tool !== 'levelup' ? tool : tile?.type === 'house' ? 'apartment' : NEXT_LEVEL[tile?.type];
   // Under construction: a faint plan of the building, with the finished part drawn over it.
   const site = (plan, rising) => `<span class="site"><span class="dirt">${SITE_DIRT}</span><span class="plan">${plan}</span><span class="rising">${
     rising}</span><span class="scaffold">${SITE_SCAFFOLD}</span></span>`;
   const count = isHome(tile) && !waiting ? `<b>${people}</b>` : '';
+  // A finished home shows how its family feels, and an empty one that it is for rent.
+  const mood = isHome(tile) && !waiting ? moodOf(state, index) : null;
+  const rent = mood !== null && forRent(state, index);
+  const feeling = mood === null ? '' : `<span class="mood mood-${faceOf(mood)}" aria-hidden="true">${FACES[faceOf(mood)]}</span>${
+    rent ? `<span class="for-rent" aria-hidden="true">${FOR_RENT}</span>` : ''}`;
   // Only a park with a factory next to it gets an edge on top, which stays bright while the park withers.
   const edged = isPark(tile) && !waiting && tile.withers !== undefined;
   let nextHtml;
@@ -2243,7 +2402,7 @@ function renderTile(element, index) {
       ? `<span class="ghost${tool === 'road' ? ' ghost-ground' : ''}" data-player="${state.current}" aria-hidden="true">${ghostArt.ground}${ghostArt.sprite}</span>`
       : '';
     sprites[index] = tile && !waiting ? art.sprite : '';
-    nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${count}${tile ? '' : resourceBadge(kind)}${ghost}`;
+    nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${count}${feeling}${tile ? '' : resourceBadge(kind)}${ghost}`;
   } else {
     if (wet) classes.push('water');
     sprites[index] = '';
@@ -2253,8 +2412,9 @@ function renderTile(element, index) {
     const ghost = showGhost
       ? `<span class="ghost" data-player="${state.current}" aria-hidden="true">${wet && tool === 'road' ? bridgeDeck(links) : cached('ghost', ghostPicture, offered, links, 4, face, '', 0, extraOf(offered, state.upgrades[state.current]))}</span>`
       : '';
-    nextHtml = ground + picked + (edged ? parkEdge() : '') + count + (tile ? '' : resourceBadge(kind)) + ghost;
+    nextHtml = ground + picked + (edged ? parkEdge() : '') + count + feeling + (tile ? '' : resourceBadge(kind)) + ghost;
   }
+  if (pickAt >= 0) nextHtml += `<span class="pick-badge" aria-hidden="true">✓${pickAt + 1}</span>`;
   // Written once here, after the water class is known. Compared with the live value, so classes
   // added elsewhere (such as the range highlight) are still wiped as before.
   const className = classes.join(' ');
@@ -2274,6 +2434,7 @@ function renderTile(element, index) {
   if (waiting) label += `, being built, ready in ${readyMonth(tile)}`;
   else if (tile && !isBuilt(state, tile)) label += `, becoming ${withArticle(nameOf(tile.type))}, ready in ${readyMonth(tile)}`;
   else if (isHome(tile)) label += `, ${people} people`;
+  if (mood !== null) label += `, ${faceOf(mood)}, mood ${mood}${rent ? ', for rent' : ''}`;
   const withered = wither(state, index);
   if (withered > 0) label += withered < 1 ? ', withering' : ', withered';
   if (tile?.owner != null && state.mode === 'duo') label += `, ${CITY_NAMES[tile.owner]}`;
@@ -2283,7 +2444,7 @@ function renderTile(element, index) {
     else label += tool === 'levelup' ? `, can level up to ${nameOf(offered)}` : ', can build';
   }
   if (dataView !== 'normal') label += `, ${viewText(state, dataView, index, dataLevels)}`;
-  const ariaLabel = `Row ${row + 1}, column ${col + 1}: ${label}`;
+  const ariaLabel = `Row ${row + 1}, column ${col + 1}: ${label}${pickAt >= 0 ? `, picked, ${pickAt + 1} of ${picks.length}` : ''}`;
   if (labelled[index] !== ariaLabel) {
     labelled[index] = ariaLabel;
     element.setAttribute('aria-label', ariaLabel);
@@ -2697,6 +2858,9 @@ $('views-close').addEventListener('click', () => setDataView('normal'));
 $('night-toggle').addEventListener('click', toggleNight);
 $('sound-toggle').addEventListener('click', toggleSound);
 $('upgrade-btn').addEventListener('click', doUpgrade);
+$('pick-btn').addEventListener('click', () => setPicking(!picking));
+$('pick-go').addEventListener('click', levelUpPicks);
+$('pick-cancel').addEventListener('click', () => setPicking(false));
 $('zoom-in').addEventListener('click', () => setTilePx(tilePx * 1.25));
 $('zoom-out').addEventListener('click', () => setTilePx(tilePx / 1.25));
 $('zoom-fit').addEventListener('click', fitMap);
@@ -2749,6 +2913,23 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  // Escape first takes the picks away, and a second one stops picking.
+  if (event.key === 'Escape' && picking && !event.defaultPrevented) {
+    event.preventDefault();
+    if (!picks.length) {
+      setPicking(false);
+      return;
+    }
+    picks = [];
+    say('Nothing picked.');
+    return;
+  }
+  if (event.key.toLowerCase() === 'g') {
+    event.preventDefault();
+    if (tool !== 'levelup') pickTool('levelup');
+    if (!lockedReason(state, 'levelup')) setPicking(!picking);
+    return;
+  }
   if (event.key.toLowerCase() === 'v') {
     event.preventDefault();
     setDataView(nextView(dataView));

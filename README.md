@@ -41,6 +41,8 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   water towers, movie theaters and river docks at level 3; banks and train stations at level 4.
   Locked buttons stay readable and say what they need.
 - Tap the level on your city card to see what each level opens and how to level up a building.
+- With Level Up chosen, **Pick several** levels up a group at once: tap the buildings, drag a line over them, or press
+  and hold and then drag, up to as many as you have builds left. Each pays its own price and one Undo takes all back.
 - Level up your finished windmills, water wheels, mines, farms, shops, and parks for $100 and one build each. The old building keeps
   working until the new one is ready:
 
@@ -90,6 +92,11 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - The view starts close up on your town. With a building picked, the spots it fits are bright. Point at one (on a phone, press and hold it) to see what it costs and gives. The demand meter also says in words what your town wants.
 - Build cards show a picture, a short name, and a price or a lock and a level. Point at a card, a number or a demand bar (on a phone, press and hold it) to read its name and what it does.
 - Points are 10 for each person and 5 for each person with a job.
+- Homes have a mood. Parks, town services, shops and trees close by cheer a family up; factories, mines and too few jobs
+  do the opposite. A face shows on unhappy homes (and on every home when zoomed in), and tapping a home says why. The
+  extra challenge **Moving homes** (off by default, under **Extra challenges** on the start screen): after 6 unhappy
+  months in a row a person moves away, down to an empty home with a "For rent" sign, and people come back when things
+  get better. A home that stays happy for a year gains 1 person.
 - Trees and flowers grow around the map. They are just for show, and you can build right over them. A factory makes
   the ones touching it (corners too) wither from the day it is placed: over a year they turn black and fade away.
   Clear the factory in time and they recover.
@@ -117,9 +124,10 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - When a timed game ends, **Keep playing** carries on with the same city. The stars or the winner stay.
 - The city is saved on this device at the end of every turn and when you leave the page. **Continue** on the start screen opens it again, and a new game asks before replacing it.
 
-Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up, and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
+Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up (`G` then picks several,
+Enter or Space takes one, `Esc` clears and then leaves), and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
 
-**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Smoke** or **Jobs** (your own city's workplaces). A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
+**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Smoke**, **Jobs** (your own city's workplaces), **Happiness** or **Land value** (1 to 5 coins a tile; it only informs for now). A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
 
 ## Work on it
 
