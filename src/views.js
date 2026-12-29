@@ -1,8 +1,9 @@
 // Data views: how well each tile is covered. Views only read the state and use the same
 // range helpers as the rules, so the map never disagrees with the score. No DOM.
-import { POWER_MADE, powerOf, powerUse } from './networks.js';
+import { CLOUD_RANGE, POWER_MADE, WATER_MADE, powerOf, powerUse, sewageOf, waterOf, waterUse } from './networks.js';
 import { trafficLevel } from './traffic.js';
-import { BUILDINGS, COLS, ROWS, countNearby, hasExtra, isBuilt, isHome, jobsOf, kindOf, working } from './game.js';
+import { BUILDINGS, COLS, ROWS, around, countNearby, hasExtra, isBuilt, isHome, jobsOf, kindOf, working } from './game.js';
+import { isWaterIn } from './terrain.js';
 import { faceOf, landValue, moodOf } from './mood.js';
 import { WORDS, fireLevel, healthLevel, safetyLevel, smokeLevel } from './wellbeing.js';
 
@@ -83,6 +84,41 @@ export const VIEWS = [
       });
     },
     source: (state, tile) => Boolean(POWER_MADE[tile.type]),
+  },
+  {
+    id: 'water',
+    group: 'City',
+    name: 'Water',
+    extra: 'water',
+    legend: ['Needs none', 'No water', 'Has water', 'Makes water'],
+    levels: (state) => {
+      const water = waterOf(state);
+      return SIZE().map((i) => {
+        const type = water && working(state, state.tiles[i]);
+        if (!type) return 0;
+        if (WATER_MADE[type]) return 3;
+        if (!waterUse(type)) return 0;
+        return water.off.has(i) ? 1 : 2;
+      });
+    },
+    source: (state, tile) => Boolean(WATER_MADE[tile.type]),
+  },
+  {
+    id: 'sewage',
+    group: 'City',
+    name: 'Used water',
+    extra: 'water',
+    legend: ['All fine', 'Cloudy water near', 'Cloudy water', 'Cleans water'],
+    levels: (state) => {
+      const cloudy = Boolean(sewageOf(state)?.cloudy);
+      return SIZE().map((i) => {
+        if (working(state, state.tiles[i]) === 'waterworks') return 3;
+        if (!cloudy) return 0;
+        if (isWaterIn(state, i)) return 2;
+        return around(i, CLOUD_RANGE).some((n) => isWaterIn(state, n)) ? 1 : 0;
+      });
+    },
+    source: (state, tile) => tile.type === 'waterworks',
   },
   {
     id: 'jobs',

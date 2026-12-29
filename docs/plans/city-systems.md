@@ -324,6 +324,13 @@ This is the largest art job. If it grows, ship rail as 1.42.0 and highway as its
 
 **Tests** Supply, shortage order, no works under 20 people, cloudy tiles, clearing up, each extra alone and both together.
 
+**As built** (1.46.0)
+- Makers and water works use no water; every other working building uses 1 unless listed. A pump needs no power.
+- No free first year. The Pump opens at level 1 (Work tab), the Water Works at level 2 (Civic tab). Water Works pays $5 a job and works beside any road.
+- "20 people" means room for 20 in built homes, both cities together. Only water that is delivered needs cleaning. Cleaning is one total for the whole map.
+- When short, all river and pond tiles are cloudy. "Within 3 steps" is the same square reach a Bandstand uses.
+- The one badge shows the drop when both are missing.
+
 ## 1.45.0: Garbage and recycling
 
 **Rules** Extra **Clean streets**. Each home makes 1 bag a month per 4 people, a shop or factory 1.

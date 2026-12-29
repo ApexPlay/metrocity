@@ -3,7 +3,7 @@
 // the state it was given, which is what makes undo and testing simple.
 
 import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from './maps.js';
-import { LINE, unpowered } from './networks.js';
+import { LINE, unpowered, unwatered } from './networks.js';
 import { AVENUE, lateCost } from './traffic.js';
 import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
 import { moveMonth } from './mood.js';
@@ -55,6 +55,8 @@ export const BUILDINGS = {
   bank: { name: 'Bank', cost: 250, months: 5, jobs: 4, pay: 5, help: '4 jobs that pay $5 a year each. Homes nearby stay the same.' },
   waterwheel: { name: 'Water Wheel', cost: 80, months: 4, jobs: 2, pay: 6, boost: 2, riverside: true, riversideHint: 'Water wheels go on land right beside the river.', help: 'Goes beside the river. Hydro power! 2 jobs that pay $6 a year each. Homes right next to it gain 2 people. Grinds wheat: $5 a year extra for each farm.' },
   solarfield: { name: 'Solar Field', cost: 120, months: 4, jobs: 1, pay: 5, help: '1 job ($5/yr). Sunshine makes power for 15 homes.' },
+  pump: { name: 'Pump', cost: 60, months: 2, riverside: true, riversideHint: 'Pumps go on land right beside water.', help: 'Goes beside water. Pumps clean water for 20 homes along the roads.' },
+  waterworks: { name: 'Water Works', cost: 110, months: 4, jobs: 3, pay: 5, help: '3 jobs ($5/yr). Cleans the used water of 40 homes.' },
   duplex: { name: 'Duplex', cost: 90, months: 4, people: 6, help: 'Two homes in one, for 6. Likes parks, dislikes factories.' },
   cafe: { name: 'Cafe', cost: 80, months: 3, jobs: 2, pay: 6, boost: 1, help: '2 jobs ($6/yr). Homes right next to it gain 1 person.' },
   bandstand: { name: 'Bandstand', cost: 60, months: 2, boost: 1, help: 'Music for the whole neighborhood: homes up to 3 tiles away gain 1 person.' },
@@ -120,7 +122,7 @@ export const BRIDGE_CLEAR_COST = 10;
 // Level Up (the tool) is unlocked too. Everything not listed here is there from level 1.
 export const CITY_LEVELS = [0, 12, 30, 60]; // people needed for levels 1, 2, 3, 4
 export const UNLOCKS = {
-  school: 2, library: 2, windmill: 2, solarfield: 2, mine: 2, waterwheel: 2, duplex: 2, lumbermill: 2, bandstand: 2, bakery: 2, fire: 2, post: 2,
+  school: 2, library: 2, windmill: 2, solarfield: 2, waterworks: 2, mine: 2, waterwheel: 2, duplex: 2, lumbermill: 2, bandstand: 2, bakery: 2, fire: 2, post: 2,
   factory: 3, apartment: 3, clinic: 3, townhall: 3, police: 3, watertower: 3, cinema: 3, dock: 3, levelup: 3,
   bank: 4, station: 4,
 };
@@ -674,6 +676,7 @@ function tally(state, player) {
   let services = 0;
   let darkPeople = 0;
   const darkJobs = new Map();
+  const dryJobs = new Map(); // Farms without water, unless they are already dark.
   state.tiles.forEach((tile, index) => {
     const type = working(state, tile);
     if (!type || tile.owner !== player) return;
@@ -684,6 +687,8 @@ function tally(state, player) {
     if (unpowered(state, index)) {
       darkPeople += residents(state, index);
       if (building.jobs) darkJobs.set(building, (darkJobs.get(building) ?? 0) + jobsOf(state, type, player));
+    } else if (kindOf(type) === 'farm' && unwatered(state, index)) {
+      dryJobs.set(building, (dryJobs.get(building) ?? 0) + jobsOf(state, type, player));
     }
     if (ev && kindOf(type) === ev.target) eventBonus += ev.bonus;
   });
@@ -691,12 +696,14 @@ function tally(state, player) {
   let workers = 0;
   const pay = new Map();
   let darkPay = 0;
+  let dryPay = 0;
   for (const [building, count] of open) {
     const hired = Math.min(people - workers, count);
     jobs += count;
     workers += hired;
     if (hired) pay.set(building.name, (pay.get(building.name) ?? 0) + hired * building.pay);
     if (hired) darkPay += hired * building.pay * ((darkJobs.get(building) ?? 0) / count);
+    if (hired) dryPay += hired * building.pay * ((dryJobs.get(building) ?? 0) / count);
   }
   const tax = taxOf(state, player);
   const funding = fundingOf(state, player);
@@ -710,10 +717,11 @@ function tally(state, player) {
   );
   // A building without power pays half.
   money.push({ label: 'Buildings without power', amount: -Math.floor((darkPeople * tax.perPerson + darkPay) / 2) });
+  if (hasExtra(state, 'water')) money.push({ label: 'Farms without water', amount: -Math.floor(dryPay / 2) });
   if (hasExtra(state, 'rushhour')) {
     // Never more than the jobs pay.
     const paid = [...pay.values()].reduce((sum, amount) => sum + amount, 0);
-    money.push({ label: 'Late from traffic jams', amount: -Math.min(lateCost(state, player), paid - Math.floor(darkPay / 2)) });
+    money.push({ label: 'Late from traffic jams', amount: -Math.min(lateCost(state, player), paid - Math.floor(darkPay / 2) - Math.floor(dryPay / 2)) });
   }
   const score = [
     { label: 'People x10', amount: people * 10 },
@@ -895,6 +903,7 @@ export function problemWith(state, tool, index) {
   const tile = state.tiles[index];
 
   if ((tool === 'powerline' || tool === 'solarfield') && !hasExtra(state, 'power')) return 'That is part of the Power and lights challenge.';
+  if ((tool === 'pump' || tool === 'waterworks') && !hasExtra(state, 'water')) return 'That is part of the Water and pipes challenge.';
   if (tool === 'powerline') {
     if (state.lines?.[index]) return 'There is a power line here already.';
     if (isWaterIn(state, index)) return 'Power lines need dry land.';

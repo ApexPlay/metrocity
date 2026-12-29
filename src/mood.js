@@ -3,7 +3,7 @@
 // and a mood never reads homeSize: the two would call each other.
 import { around, countNearby, hasExtra, homeSize, isBuilt, isHome, kindOf, neighbors, plantAt, smokeAt, wither, working } from './game.js';
 import { fireLevel, healthLevel, safetyLevel, smokeFrom } from './wellbeing.js';
-import { unpowered } from './networks.js';
+import { nearCloudy, unpowered, unwatered } from './networks.js';
 import { isWaterIn } from './terrain.js';
 import { fundingOf, taxMood } from './budget.js';
 import { JAM_TILES, jamsOnWay } from './traffic.js';
@@ -62,6 +62,8 @@ export function moodReasons(state, index) {
   add('rush', hasExtra(state, 'rushhour') && jamsOnWay(state, index) >= JAM_TILES ? -10 : 0, 'The way to work is jammed.');
   const tax = isHome(state.tiles[index]) ? taxMood(state, state.tiles[index].owner) : 0;
   add('power', unpowered(state, index) ? -15 : 0, 'The lights are off: there is not enough power.');
+  add('water', unwatered(state, index) ? -15 : 0, 'There is no clean water here.');
+  add('cloudy', nearCloudy(state, index) ? -8 : 0, 'The water nearby is cloudy.');
   add('tax', tax, tax < 0 ? 'Taxes are high.' : 'Low taxes are welcome.');
   return reasons.sort((a, b) => (a.points < 0) === (b.points < 0) ? Math.abs(b.points) - Math.abs(a.points) : a.points - b.points);
 }
@@ -83,6 +85,8 @@ export function moodTip(state, index) {
     if (worst === 'jobs') help = 'More jobs would help.';
     else if (worst === 'rush') help = 'An avenue or a second road would help.';
     else if (worst === 'power') help = 'A windmill, solar field or power line would help.';
+    else if (worst === 'water') help = 'A pump or water tower on this road would help.';
+    else if (worst === 'cloudy') help = 'A water works would help.';
     else if (worst === 'tax') help = 'A lower tax would help.';
     else if (worst === 'safety') help = 'A police station would help.';
     else if (worst === 'fire') help = 'A fire station or water tower would help.';
