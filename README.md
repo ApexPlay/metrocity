@@ -41,6 +41,8 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   water towers, movie theaters and river docks at level 3; banks and train stations at level 4.
   Locked buttons stay readable and say what they need.
 - Tap the level on your city card to see what each level opens and how to level up a building.
+- With Level Up chosen, **Pick several** levels up a group at once: tap the buildings, drag a line over them, or press
+  and hold and then drag, up to as many as you have builds left. Each pays its own price and one Undo takes all back.
 - Level up your finished windmills, water wheels, mines, farms, shops, and parks for $100 and one build each. The old building keeps
   working until the new one is ready:
 
@@ -122,7 +124,8 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - When a timed game ends, **Keep playing** carries on with the same city. The stars or the winner stay.
 - The city is saved on this device at the end of every turn and when you leave the page. **Continue** on the start screen opens it again, and a new game asks before replacing it.
 
-Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up, and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
+Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up (`G` then picks several,
+Enter or Space takes one, `Esc` clears and then leaves), and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
 
 **Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Smoke**, **Jobs** (your own city's workplaces), **Happiness** or **Land value** (1 to 5 coins a tile; it only informs for now). A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
 

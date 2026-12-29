@@ -261,3 +261,31 @@
   .game > .panel .clock-row { flex-wrap: wrap; row-gap: .1rem; }
   .game > .panel #countdown { flex: 1 0 100%; white-space: nowrap; }
 }
+
+/* Level Up for several: the button beside the help, the bar above the build tray and the marks on picked tiles. */
+.pick-btn { position: relative; flex: none; min-height: 40px; padding: .2rem .6rem; border: 2px solid var(--city); border-radius: 10px; background: var(--card); color: inherit; font: inherit; font-size: .8rem; font-weight: 800; cursor: pointer; }
+.pick-btn::after { content: ""; position: absolute; inset: -4px 0; } /* At least 44px to touch. */
+.pick-btn[hidden], .pick-bar[hidden] { display: none; }
+.pick-btn[aria-pressed="true"] { background: var(--city); color: #fff; box-shadow: inset 0 2px 5px rgb(0 0 0 / .35); }
+.pick-bar {
+  position: absolute; z-index: 27; left: 50%; bottom: calc(var(--hud-bottom, 11rem) + .4rem); transform: translateX(-50%);
+  display: flex; align-items: center; gap: .5rem; box-sizing: border-box; width: max-content; max-width: calc(100% - .8rem);
+  padding: .35rem .5rem .35rem .8rem; border: 2px solid var(--city); border-radius: 12px; background: var(--card); box-shadow: 0 3px 10px rgb(0 0 0 / .25);
+}
+.pick-bar p { margin: 0; min-width: 0; font-size: .85rem; line-height: 1.25; }
+.pick-bar span { display: block; font-size: .75rem; }
+.pick-bar span:empty { display: none; }
+.pick-bar .pick-btn, .pick-bar .upgrade-btn { flex: none; min-height: 44px; }
+#game.picking .demand-pill, #game.picking .report { display: none; }
+.game.picking > .news { margin-bottom: 4.6rem; }
+/* A thick outline and a numbered check, so color is not the only clue. */
+[data-view="flat"] .tile.picked { outline: 4px solid var(--ink, #1d2b1f); outline-offset: -4px; }
+[data-view="iso"] .tile.picked::before {
+  content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: #14210f;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%, 50% 0, 50% 12%, 12% 50%, 50% 88%, 88% 50%, 50% 12%);
+}
+.pick-badge {
+  position: absolute; top: 1px; right: 1px; z-index: 6; pointer-events: none; padding: 0 .25em; border: 2px solid #fff; border-radius: 999px;
+  background: #14210f; color: #fff; font-size: .72rem; font-weight: 900; line-height: 1.4; white-space: nowrap;
+}
+[data-view="iso"] .pick-badge { top: -20%; right: 30%; }
