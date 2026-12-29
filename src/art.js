@@ -818,6 +818,109 @@ const glassHouse = (x, y) => `<g transform="translate(${x} ${y})"><path fill="#c
 const fountainpark = () => `${gardenBase()}${gardenTrees()}${bigFountain(20, 25)}`;
 const botanic = () => `${gardenBase()}${parkPine(6, 16, 0.6)}${parkPine(34, 16, 0.6)}${glassHouse(20, 29)}${parkTree(7, 37, 0.55)}${parkTree(33, 37, 0.55)}`;
 
+// Joined pairs: each tile draws its own half, so two side by side read as one long building.
+function terrace() {
+  const look = LOOKS.terrace;
+  return `${blk({ x: 2, w: 30, top: 16, bot: 34, look, roof: 'pitch', h: 9 })}
+    ${chimney(8, 6, 3, 7)}${chimney(23, 6, 3, 7)}
+    ${win(5, 19, 4.4, 4.4, true)}${win(13, 19, 4.4, 4.4)}${win(21, 19, 4.4, 4.4, true)}${win(5, 27, 4.4, 4.4)}${win(24, 27, 4.4, 4.4)}
+    ${door(12, 26, 4.4, 8, TEAM)}${door(18, 26, 4.4, 8, TEAM)}${sideWin(32, 1.4, 5, 20, 4.4)}`;
+}
+
+function twintower() {
+  const rows = [4, 10.4, 16.8, 23.2];
+  return `${blk({ x: 8, w: 20, top: 1, bot: 34.5, look: LOOKS.twintower })}
+    ${rows.map((y) => `${win(11, y, 4, 4, y > 10)}${win(21, y, 4, 4, y < 10)}${sideWin(28, 1.4, 5, y, 4)}`).join('')}
+    ${door(15.6, 29, 5, 5.5, TEAM)}${pennant(18, -1)}`;
+}
+
+function markethall() {
+  return `${blk({ x: 2, w: 30, top: 18, bot: 34, look: LOOKS.markethall })}
+    <path fill="#c4e6ee" stroke="${INK}" stroke-width="1.4" d="M2 18C3 5 31 5 32 18z"/><path fill="none" stroke="#fff" stroke-width=".9" d="M10 10V18M17 8.4V18M24 10V18M4.6 13.4H29.4"/>
+    ${awn(3, 31, 22, 3, 8, TEAM)}${win(6, 26.4, 7, 5, true)}${door(15, 25.6, 5, 8.4, TEAM)}${win(22, 26.4, 7, 5, true)}`;
+}
+
+// The buildings made of four, drawn once over two tiles by two: flat on an 80 by 80 square.
+const BIG_FLAT = {
+  courtyard() {
+    const look = LOOKS.terrace;
+    const windows = (y, xs) => xs.map((x, i) => win(x, y, 4.6, 4.8, i % 2 === 0)).join('');
+    return `${blk({ x: 6, w: 62, top: 16, bot: 30, look, roof: 'pitch', h: 9 })}${windows(19, [11, 22, 33, 44, 55])}
+      <path fill="var(--park-grass, #b3cf7f)" stroke="${INK}" stroke-width="1.1" d="M6 30H68V72H6z"/><path fill="#e8dcc0" d="M33 30h8v42h-8z"/>
+      ${roundTree(27, 48)}${roundTree(47, 44)}${bush(48, 55, 3)}${bush(26, 56, 3)}
+      ${blk({ x: 4, w: 14, top: 36, bot: 62, look, roof: 'pitch', h: 8 })}${windows(42, [8.5])}${windows(52, [8.5])}
+      ${blk({ x: 54, w: 14, top: 36, bot: 62, look, roof: 'pitch', h: 8 })}${windows(42, [58.5])}${windows(52, [58.5])}
+      ${blk({ x: 4, w: 25, top: 63, bot: 76, look, roof: 'pitch', h: 7 })}${windows(66, [8, 16])}${door(23, 66, 4.4, 10, TEAM)}
+      ${blk({ x: 45, w: 23, top: 63, bot: 76, look, roof: 'pitch', h: 7 })}${windows(66, [55, 62])}${door(47, 66, 4.4, 10, TEAM)}`;
+  },
+  tower() {
+    const look = LOOKS.twintower;
+    const grid = (xs, ys) => ys.map((y, r) => xs.map((x, i) => win(x, y, 4.6, 4.4, (r + i) % 3 === 0)).join('')).join('');
+    return `${blk({ x: 6, w: 62, top: 58, bot: 76, look: LOOKS.apartment })}${grid([11, 21, 51, 61], [63])}${door(34, 64, 9, 12, TEAM)}
+      ${blk({ x: 18, w: 38, top: 20, bot: 58, look })}${grid([22, 30.5, 39, 47.5], [25, 34, 43, 50.5])}
+      ${blk({ x: 26, w: 22, top: -2, bot: 20, look })}${grid([30, 40], [2.5, 11])}${pennant(37, -5, 11)}`;
+  },
+  mall() {
+    const look = LOOKS.markethall;
+    return `${blk({ x: 3, w: 68, top: 40, bot: 74, look })}
+      <path fill="#c4e6ee" stroke="${INK}" stroke-width="1.6" d="M5 40C7 10 67 10 69 40z"/><path fill="none" stroke="#fff" stroke-width="1.2" d="M16 24V40M27 19V40M37 17.6V40M47 19V40M58 24V40M10 30H64"/>
+      <g transform="translate(37 16) scale(1.5)">${BASKET}</g>${pennant(9, 40, 12)}${pennant(65, 40, 12)}
+      ${awn(5, 33, 48, 4, 8, BUSY)}${awn(41, 69, 48, 4, 8, TEAM)}
+      ${win(8, 58, 10, 10, true)}${win(21, 58, 10, 10, true)}${door(33, 56, 8, 18, TEAM)}${win(43, 58, 10, 10, true)}${win(56, 58, 10, 10, true)}`;
+  },
+};
+
+// The same three in 2.5D, on a ground twice as wide. 'walls' is one wing or storey with its roof.
+const wing = (lay, box, z0, z1, wall, roof, R = 0) => {
+  const walls = wallsIso(lay, box, z0, z1, wall);
+  const top = R ? pitchIso(lay, box, z1, R, wall, roof, { seams: false }) : deckIso(lay, box, z1, roof);
+  return hull(walls.d + top.d) + walls.art + top.art;
+};
+const wallWindows = (lay, y, us, z) => windowsIso(lay, y, us.map((u, i) => [u, z, 3, 3.8, i % 2 === 0]));
+const ground = (x, fill, extra = 0) => skin(loop3([[-x, -x, 0], [x + extra, -x, 0], [x + extra, x, 0], [-x, x, 0]]), fill);
+
+const BIG_ISO = {
+  courtyard(lay, side) {
+    const { wall, roof } = LOOKS.terrace;
+    // Wings from the back to the front, with the garden in the middle and a gate in front.
+    const along = (box, z) => wing(side, [box[1], box[0], box[3], box[2]], 0, z, wall, roof, 5);
+    return ground(21, '#e8dcc0') + along([-20, -20, 20, -11], 10) + ground(9, '#b3cf7f')
+      + wing(lay, [-20, -9, -11, 11], 0, 10, wall, roof, 5) + wallWindows(side, -11, [-5, 3], 3)
+      + roundTree(17, 31) + roundTree(24, 35) + roundTree(22, 28)
+      + wing(lay, [11, -9, 20, 11], 0, 10, wall, roof, 5) + wallWindows(side, 20, [-5, 3], 3)
+      + along([-20, 12, -4, 20], 10) + along([4, 12, 20, 20], 10) + wallWindows(lay, 20, [-16, -9, 9, 16], 3);
+  },
+  tower(lay, side) {
+    const { wall, roof } = LOOKS.twintower;
+    const storeys = (half, z0, z1, us, zs) => wing(lay, [-half, -half, half, half], z0, z1, wall, roof)
+      + zs.map((z) => wallWindows(lay, half, us, z) + wallWindows(side, half, us, z)).join('');
+    return ground(21, '#e8dcc0') + storeys(18, 0, 8, [-12, -5, 5, 12], [2]) + storeys(12, 8.7, 30, [-7, 0, 7], [11, 17, 23])
+      + storeys(7, 30.7, 44, [-3, 3], [33, 38]) + flagIso([0, 0, 45], 10);
+  },
+  mall(lay, side) {
+    const { wall } = LOOKS.markethall;
+    const [x0, y0, x1, y1] = [-20, -16, 18, 14];
+    const walls = wallsIso(lay, [x0, y0, x1, y1], 0, 13, wall);
+    const arc = Array.from({ length: 7 }, (_, i) => [(y0 + y1) / 2 - ((y1 - y0) / 2) * Math.cos((i * Math.PI) / 6), 13 + 13 * Math.sin((i * Math.PI) / 6)]);
+    const strips = arc.slice(1).map(([v, z], i) => loop3([lay.at(x0, arc[i][0], arc[i][1]), lay.at(x1, arc[i][0], arc[i][1]), lay.at(x1, v, z), lay.at(x0, v, z)]));
+    const end = loop3(arc.map(([v, z]) => lay.at(x1, v, z)));
+    return ground(21, '#e8dcc0') + hull(walls.d) + walls.art + wallWindows(lay, y1, [-15, -8, 6, 13], 3) + wallWindows(side, x1, [-9, 0, 7], 3)
+      + doorIso(lay, y1, -1, 3, 10) + hull(strips.join('') + end) + strips.map((d, i) => skin(d, i < 3 ? '#c4e6ee' : '#dff4f3')).join('')
+      + skin(end, '#a9d3de') + lines3([-12, -3, 6].map((x) => arc.map(([v, z]) => lay.at(x, v, z))), '#fff', 0.8)
+      + flagIso(lay.at(x0, -1, 26), 9);
+  },
+};
+
+export const isBig = (type) => Object.hasOwn(BIG_ISO, type);
+
+// The one picture of a building made of four, over two tiles by two.
+export function bigPicture(type, iso) {
+  const wash = (shapes) => shapes.replace(ROOF, (roof, d) => `${roof}<path fill="url(#roof-wash)" d="${d}"/>`);
+  if (!iso) return cached(`big-${type}`, () => `<svg class="bldg big-flat" viewBox="0 0 80 80" aria-hidden="true">${BIG_FLAT[type]()}</svg>`);
+  const lay = layout('front');
+  return `<svg class="iso-sprite iso-building big-sprite" viewBox="-20 -20 80 80" aria-hidden="true">${wash(BIG_ISO[type](lay, turnedLayout(lay)))}</svg>`;
+}
+
 // The solar field: three rows of blue panels on posts.
 function solarfield() {
   const row = (y) => `<path stroke="${INK}" stroke-width="1.6" d="M8 ${y + 6}v3M31 ${y + 6}v3"/>`
@@ -914,6 +1017,13 @@ const PICTURES = {
   deepmine,
   greenhouse,
   market,
+  terrace,
+  twintower,
+  markethall,
+  // In the shop cards and help, the big ones are shown at half size.
+  courtyard: () => `<g transform="scale(.5)">${BIG_FLAT.courtyard()}</g>`,
+  tower: () => `<g transform="scale(.5)">${BIG_FLAT.tower()}</g>`,
+  mall: () => `<g transform="scale(.5)">${BIG_FLAT.mall()}</g>`,
   grandpark: grandPark,
   levelup: levelUpIcon,
   night: nightIcon,
@@ -1090,7 +1200,7 @@ function cached(key, make) {
 
 // Buildings in the city are stretched up from their base, so roofs and chimneys rise above the
 // top of their cell (the road, park and bridge stay flat).
-const TALL = new Set(['house', 'apartment', 'shop', 'factory', 'cleanfactory', 'school', 'library', 'clinic', 'townhall', 'bank', 'windmill', 'market', 'duplex', 'cafe', 'lumbermill', 'bakery', 'fire', 'police', 'post', 'cinema', 'station', 'arcade', 'bazaar']);
+const TALL = new Set(['house', 'apartment', 'shop', 'factory', 'cleanfactory', 'school', 'library', 'clinic', 'townhall', 'bank', 'windmill', 'market', 'duplex', 'cafe', 'lumbermill', 'bakery', 'fire', 'police', 'post', 'cinema', 'station', 'arcade', 'bazaar', 'terrace', 'twintower', 'markethall']);
 const tall = (shapes) => `<g transform="translate(0 -10.8) scale(1 1.3)">${shapes}</g>`;
 
 export function housePicture(people = 4, coat = 0, extra = '') {
@@ -1726,6 +1836,9 @@ export function houseCoat(col, row) {
 }
 const LINE = { edge: 1.2, door: 1, part: 0.9, trim: 0.8, seam: 0.6, fine: 0.5 };
 const LOOKS = {
+  terrace: { wall: '#f6d9a8', wall2: '#cfe0e8', roof: '#8d6a9c' },
+  twintower: { wall: '#cfdde8', roof: '#5f7488' },
+  markethall: { wall: '#f4e3c1', roof: '#4f8f8a' },
   // The four coats of paint a house can have: cream and terracotta, sage and brown, warm white and slate, blush and rose.
   house: [
     { wall: '#fdeecb', roof: '#dd7a4e' },
@@ -1769,6 +1882,9 @@ const LOOKS = {
 // the awning, so a building says what it is and whose it is at the same time.
 // Merged paths keep the number of shapes low: one path for all the window glass on a wall, one for a row of bushes.
 const TOWN = {
+  terrace: { p: 9.4, H: 13, R: 5.6, floors: 2, cols: 4, home: true, twin: true },
+  twintower: { p: 7, H: 28, floors: 5, cols: 3, balconies: true, flag: true },
+  markethall: { p: 10, H: 10, floors: 1, cols: 3, awning: true },
   house0: { p: 6.2, H: 7.4, R: 5.4, floors: 1, cols: 2, home: true },
   house1: { p: 7.4, H: 8.6, R: 6, floors: 1, cols: 3, home: true },
   house2: { p: 6.8, H: 13, R: 5.6, floors: 2, cols: 3, home: true, balcony: true },

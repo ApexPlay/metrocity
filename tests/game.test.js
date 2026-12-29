@@ -937,7 +937,7 @@ test('the dock numbers the tools of each tab from 1, and no number is a zoom key
   for (const [, , list] of tabs) assert.ok(list.split(',').filter(Boolean).length <= 9);
   assert.ok(src.includes('const TOOLS = TOOL_TABS.flatMap('), 'the cards stand in tab order');
   const listed = tabs.flatMap(([, , list]) => list.split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean));
-  assert.deepEqual(listed.sort(), [...Object.keys(BUILDINGS).filter((id) => !BUILDINGS[id].from), 'clear', 'levelup', 'trees', 'pond', 'fill', 'hill', 'avenue', 'powerline'].sort(), 'every tool is in one tab');
+  assert.deepEqual(listed.sort(), [...Object.keys(BUILDINGS).filter((id) => !BUILDINGS[id].from && !BUILDINGS[id].joins), 'clear', 'levelup', 'trees', 'pond', 'fill', 'hill', 'avenue', 'powerline'].sort(), 'every tool is in one tab');
   const town = tabs.find((t) => t[1] === 'town')[2].split(',').map((x) => x.trim().replace(/'/g, ''));
   assert.deepEqual(town, ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'], 'roads, then homes, then shops, then the locked bank');
 });

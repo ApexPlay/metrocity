@@ -91,12 +91,13 @@
         <p><strong>Power and lights</strong>, an extra challenge: power runs along the roads from windmills, water wheels and new <strong>Solar Fields</strong>. A town generator powers everything in the first year, and always gives a little after that. When there is not enough, the buildings furthest from a source go without: they pay half, and homes are less happy. A <strong>Power line</strong>, under Land, joins roads that do not touch.</p>
         <p><strong>City levels</strong> rise by themselves as people move in: Level 2 at 12 people, Level 3 at 30 and Level 4 at 60. Each one opens new buildings, and a level is never lost. Tap the level on your city card to see them all.</p>
         <p><strong>Level Up</strong>, under Work, opens at city level 3. It turns a finished windmill, water wheel, mine, farm, shop, park or factory into a better one for $100 and one build. A <strong>Clean Factory</strong> has filter caps and makes one step less smoke; the rest works like any factory. To do several at once, press <strong>Pick several</strong> (or <kbd>G</kbd>), pick up to as many buildings as you have builds left, then press <strong>Level up</strong>. You pay for each one, they all start together, and one Undo takes them all back.</p>
+        <p><strong>Join</strong>: in Pick several, pick two matching finished buildings side by side, or four in a square, then press <strong>Join</strong>. After one house, <strong>Pick the square of 4</strong> finds the rest. It takes one build, and the old ones keep working until it is ready. Houses become a <strong>Terrace</strong> ($100, 12 people) or <strong>Courtyard</strong> ($200, 24); apartments a <strong>Twin Tower</strong> ($150, 20) or <strong>Tower</strong> ($300, 40); markets a <strong>Market Hall</strong> ($150, 18 jobs) or <strong>Mall</strong> ($300, 36). A joined building can't be split or leveled up, and the Bulldozer clears all of it.</p>
         <p><strong>Upgrades</strong> make your city better for the whole game. They cost money, but don't use up a build. Where a card says Pick 1, your city gets one of the two and the other closes. There are seven pairs to choose from. The Builders' Guild, only in a game with no last year, adds a build every turn.</p>
       </section>
         </div>
       </details>
       </div>
-      <p id="version" class="version">Version 1.44.0</p>
+      <p id="version" class="version">Version 1.45.0</p>
     </div>
   </main>
 
@@ -176,7 +177,9 @@
     <p id="demand-pill" class="demand-pill" aria-hidden="true"></p>
     <div id="pick-bar" class="pick-bar" role="group" aria-label="Level up several" hidden>
       <p><strong id="pick-count"></strong> <span id="pick-note"></span></p>
+      <button type="button" id="pick-square" class="pick-btn" hidden>Pick the square of 4</button>
       <button type="button" id="pick-cancel" class="pick-btn">Cancel</button>
+      <button type="button" id="pick-join" class="upgrade-btn" hidden></button>
       <button type="button" id="pick-go" class="upgrade-btn">Level up</button>
     </div>
     <div class="panel">

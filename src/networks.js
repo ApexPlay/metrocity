@@ -2,7 +2,7 @@
 // Power and lights uses it now; water can use the same spread later.
 // game.js imports this file too, so nothing here may use game.js until a function is called.
 import { firstRoads } from './maps.js';
-import { START_YEAR, hasExtra, kindOf, neighbors, working } from './game.js';
+import { START_YEAR, blockOf, hasExtra, kindOf, neighbors, working } from './game.js';
 
 // The power line is a Land tool. It lies in state.lines, so it can cross a road.
 export const LINE = { name: 'Power line', cost: 5, help: 'Joins road networks that do not touch, so power can cross. Goes on dry land and over roads. Does not use up a build.' };
@@ -65,7 +65,8 @@ export function spread(state, { carries, makes, uses, extra = null }) {
     far[i] = 0;
     queue.push(i);
   };
-  const beside = (index) => neighbors(index).filter((n) => of[n] >= 0);
+  // A joined building is one: a road beside any of its tiles serves them all.
+  const beside = (index) => blockOf(state, index).flatMap(neighbors).filter((n) => of[n] >= 0);
   if (extra) {
     net(of[extra.at]).left += extra.amount;
     reachFrom(extra.at);
@@ -101,6 +102,8 @@ export function spread(state, { carries, makes, uses, extra = null }) {
       }
     }
   }
+  // And if one of its tiles goes without, all of it does.
+  for (const index of [...off]) for (const part of blockOf(state, index)) off.add(part);
   const total = (list) => list.reduce((sum, n) => sum + n, 0);
   return { of, off, made: total(made) + (extra?.amount ?? 0), need: total(need) };
 }
