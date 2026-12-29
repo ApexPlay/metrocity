@@ -131,4 +131,4 @@ Enter or Space takes one, `Esc` clears and then leaves), and `Backspace` picks t
 
 ## Work on it
 
-Read [CLAUDE.md](CLAUDE.md) first. Run `npm run check` before every commit.
+Read [CLAUDE.md](CLAUDE.md) first. Run `npm run check` before every commit. `npm run playtest` plays a short 1 player and 2 player game in headless Edge and reports errors.
