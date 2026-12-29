@@ -852,7 +852,9 @@ const ZEBRA = ['M31 22H69', 'M78 31V69', 'M31 78H69', 'M22 31V69'];
 const EDGE = ['M50 0V', 'M100 50H', 'M50 100V', 'M0 50H'];
 
 // links: which sides (up, right, down, left) touch another road.
-function roadShapes(links) {
+// An avenue is a little wider, and has a planted strip with bushes down the middle instead of dashes.
+function roadShapes(links, avenue) {
+  const lanes = avenue ? LANES + 3 : LANES;
   const sides = [0, 1, 2, 3].filter((side) => links[side]);
   const junction = sides.length >= 3;
   const middle = junction
@@ -860,10 +862,11 @@ function roadShapes(links) {
     : sides.map((side) => `${EDGE[side]}50`).join('');
   return `<path fill="var(--road-rim, rgb(70 70 50 / .26))" d="${roadShape(links, PAVE + 1.8, 17, 5)}"/>
     <path fill="var(--pave, #e9e2d3)" d="${roadShape(links, PAVE, 16, 6, 1.5)}"/>
-    <path fill="var(--kerb, #bdb6a8)" d="${roadShape(links, LANES + 2.2, 12, 9, 2)}"/>
-    <path fill="var(--road, #8d9096)" d="${roadShape(links, LANES, 11, 10, 3)}"/>
+    <path fill="var(--kerb, #bdb6a8)" d="${roadShape(links, lanes + 2.2, 12, 9, 2)}"/>
+    <path fill="var(--road, #8d9096)" d="${roadShape(links, lanes, 11, 10, 3)}"/>
     ${junction ? `<path fill="none" stroke="#f6f1e4" stroke-width="8" stroke-dasharray="4.2 4.2" opacity=".8" d="${sides.map((side) => ZEBRA[side]).join('')}"/>` : ''}
-    ${middle ? `<path fill="none" stroke="#f6eed6" stroke-width="2.6" stroke-dasharray="12 13" stroke-dashoffset="-6.5" opacity=".75" d="${middle}"/>` : ''}`;
+    ${middle && avenue ? `<path fill="none" stroke="#e9e2d3" stroke-width="9" stroke-linecap="round" d="${middle}"/><path fill="none" stroke="#6f9f52" stroke-width="6" stroke-linecap="round" d="${middle}"/><path fill="none" stroke="#3f6f34" stroke-width="5.4" stroke-linecap="round" stroke-dasharray="0 13" d="${middle}"/>` : ''}
+    ${middle && !avenue ? `<path fill="none" stroke="#f6eed6" stroke-width="2.6" stroke-dasharray="12 13" stroke-dashoffset="-6.5" opacity=".75" d="${middle}"/>` : ''}`;
 }
 
 // Winter footprints: two rows of steps along each pavement of a straight road. One path, shown only in winter.
@@ -879,7 +882,7 @@ const footprints = (links) => {
   return `<path class="snow-cap" fill="none" stroke="#54687a" stroke-opacity=".5" stroke-width="2.3" stroke-linecap="round"${along ? '' : ' transform="matrix(0 1 1 0 0 0)"'} d="${PRINTS}"/>`;
 };
 
-const road = (links) => `<g transform="scale(.4)">${roadShapes(links)}</g>`;
+const road = (links, avenue) => `<g transform="scale(.4)">${roadShapes(links, avenue)}</g>`;
 
 // A bridge from bank to bank: its stone side stands in the water, and low walls with four posts line the road.
 const WALL = '#efe4cb';
@@ -931,7 +934,7 @@ const buildingArt = (type, extra = '') => cached(`${type}-${extra}`, () => (extr
 
 // A building on a flat map tile: taller than its cell, drawn over the rows behind it.
 export function tilePicture(type, links, people = 4, face = 'front', river = undefined, coat = 0, extra = '') {
-  if (!TALL.has(type)) return picture(type, links, people, face);
+  if (!TALL.has(type)) return picture(type, links, people, face, extra);
   const shapes = type === 'house' ? housePicture(people, coat, extra) : buildingArt(type, extra);
   return `<svg class="bldg" viewBox="0 0 40 40" aria-hidden="true">${turned(type, tall(shapes), face)}</svg>`;
 }
@@ -951,7 +954,7 @@ const turned = (type, shapes, face) => (face === 'side' && turns(type) ? `<g tra
 
 export function picture(type, links = [false, true, false, true], people = 4, face = 'front', extra = '') {
   let shapes;
-  if (type === 'road') shapes = road(links);
+  if (type === 'road') shapes = road(links, extra === 'avenue');
   else if (type === 'house') shapes = turned(type, housePicture(people, 0, extra), face);
   else shapes = turned(type, buildingArt(type, extra), face);
   return `<svg viewBox="0 0 40 40" aria-hidden="true">${shapes}</svg>`;
@@ -1389,8 +1392,8 @@ export function isoSlab(cols, rows) {
 }
 
 // A road tile, laid on the diamond.
-function roadIso(links) {
-  return `<svg class="iso-ground-svg" viewBox="0 0 100 50" aria-hidden="true">${laid(roadShapes(links) + footprints(links))}</svg>`;
+function roadIso(links, avenue) {
+  return `<svg class="iso-ground-svg" viewBox="0 0 100 50" aria-hidden="true">${laid(roadShapes(links, avenue) + footprints(links))}</svg>`;
 }
 
 // A street lamp on the far pavement of a straight road. At night its light falls on the ground (.lamp-glow).
@@ -2688,7 +2691,7 @@ export const extraOf = (type, owned = []) => EXTRAS[type]?.find((id) => owned.in
 // Returns { ground, sprite } for isometric tiles so ground lies flush on the diamond
 // and buildings/trees stand upright above the footprint.
 export function isoPicture(type, links = [false, true, false, true], people = 4, face = 'front', river = 'side', coat = 0, extra = '') {
-  if (type === 'road') return { ground: roadIso(links), sprite: '' };
+  if (type === 'road') return { ground: roadIso(links, extra === 'avenue'), sprite: '' };
   if (type === 'park') return { ground: parkGroundIso(), sprite: parkTreesIso() };
   if (type === 'grandpark') return grandParkIso();
   const key = type === 'house' ? `house${houseKind(people)}` : type;
