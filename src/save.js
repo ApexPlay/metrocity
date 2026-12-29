@@ -47,6 +47,10 @@ export function unpack(text) {
     // Games saved before the named maps had their own shape don't say which map they are on: all had the straight river.
     const state = { ...small, map: small.map ?? null };
     for (const name of MAPS) state[name] = grow(small[name], FITS[name]);
+    // Cities saved before the extra challenges existed have neither.
+    const { extras, salt } = state;
+    state.extras = extras && typeof extras === 'object' && !Array.isArray(extras) ? extras : {};
+    state.salt = Number.isInteger(salt) ? salt : 0;
     const whole = (n, below = Infinity) => Number.isInteger(n) && n >= 0 && n < below;
     const perCity = (list, fits) => Array.isArray(list) && list.length === players && list.every(fits);
     const good = (state.map === null || has(LAYOUTS, state.map)) && whole(state.year) && whole(state.month, 12) && whole(state.current, players) && whole(state.buildsLeft)

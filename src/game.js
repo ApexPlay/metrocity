@@ -7,7 +7,7 @@ import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from 
 export { COLS, RIVER_COL, ROWS, isWater };
 export const BUILDS_PER_TURN = 3;
 // Roads cost money but don't count: they can be laid even when no builds are left.
-export const usesBuild = (tool) => tool !== 'road';
+export const usesBuild = (tool) => tool !== 'road' && tool !== 'clear';
 export const EFFECT_RANGE = 2;
 export const START_YEAR = 1900;
 export const MONTHS = [
@@ -72,7 +72,10 @@ export const NEXT_LEVEL = Object.fromEntries(
 );
 // An upgraded building still counts as the kind it was.
 export const kindOf = (type) => BUILDINGS[type]?.from ?? type;
+// What the Bulldozer charges for a building of your own, a road, and a bridge. Nothing is paid back.
 export const CLEAR_COST = 10;
+export const ROAD_CLEAR_COST = 5;
+export const BRIDGE_CLEAR_COST = 10;
 
 // City levels. A city's level comes from how many people live in it, and each level unlocks buildings.
 // Level Up (the tool) is unlocked too. Everything not listed here is there from level 1.
@@ -299,7 +302,7 @@ export function makePlants(seed, land, mountains, map = null) {
 
 // Without a seed the land is all empty grass.
 // endless: the game has no last year. map: the id of a named map, see LAYOUTS in maps.js.
-export function newGame(mode, seed = null, { endless = false, map = null } = {}) {
+export function newGame(mode, seed = null, { endless = false, map = null, extras = {}, salt = 0 } = {}) {
   const { players } = MODES[mode];
   const land = seed === null ? Array(COLS * ROWS).fill(null) : makeLand(seed, map);
   const mountains = seed === null ? Array(COLS * ROWS).fill(null) : makeMountains(seed, land, map);
@@ -308,6 +311,10 @@ export function newGame(mode, seed = null, { endless = false, map = null } = {})
   return {
     mode,
     endless,
+    // The extra challenges picked for this game, the same for both players. Ask with hasExtra.
+    extras: { ...extras },
+    // Makes this game's chance its own. See chance.
+    salt,
     // Which named map this is (see maps.js), or null for a random one.
     map,
     // Like the bare land, a game without a seed has every building unlocked, which keeps tests simple.
@@ -330,6 +337,19 @@ export function newGame(mode, seed = null, { endless = false, map = null } = {})
     plants: seed === null ? Array(COLS * ROWS).fill(null) : makePlants(seed, land, mountains, map),
     over: false,
   };
+}
+
+export const hasExtra = (state, id) => state.extras?.[id] === true;
+
+// A number from 0 up to 1 that looks random but is not: the same game, month, tile and use always give the same one.
+export function chance(state, index, use = 0) {
+  let hash = (state.salt ?? 0) | 0;
+  for (const part of [state.year, state.month, index, use]) {
+    hash = Math.imul(hash ^ part, 0x5bd1e995);
+    hash ^= hash >>> 15;
+  }
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
 }
 
 export function neighbors(index) {
@@ -557,8 +577,13 @@ const WORKPLACES = Object.values(BUILDINGS).filter(({ jobs }) => jobs).sort((a, 
 const tallies = new WeakMap();
 
 // Everything income and score are made of, as labelled parts. Yearly income is the sum of the money parts, points the sum of the score parts.
+// Everything besides the tiles and the land that can change what a city earns. Kept in one place for the cache below.
+export function tallyKey(state) {
+  return `${state.year}:${state.month}:${state.over}:${state.upgrades.join(';')}`;
+}
+
 export function incomeBreakdown(state, player) {
-  const when = `${state.year}:${state.month}:${state.over}:${state.upgrades.join(';')}`;
+  const when = tallyKey(state);
   let last = tallies.get(state.tiles);
   if (last?.when !== when || last.land !== state.land) tallies.set(state.tiles, last = { when, land: state.land, players: [] });
   return (last.players[player] ??= tally(state, player));
@@ -625,18 +650,34 @@ export function costOf(tool, owned = []) {
 // Night Crew adds a build, and the last one of the turn costs double.
 const atNight = (state) => state.buildsLeft === 1 && owns(state, state.current, 'night');
 
-// What the current player pays for this tool now.
-export function priceOf(state, tool) {
+// What the Bulldozer charges on this tile.
+function clearCost(state, index) {
+  if (state.mountains[index]) return MOUNTAINS.cost;
+  if (state.tiles[index]?.type !== 'road') return CLEAR_COST;
+  return isWater(index, state.map) ? BRIDGE_CLEAR_COST : ROAD_CLEAR_COST;
+}
+
+// What the current player pays for this tool now. The Bulldozer's price depends on the tile.
+export function priceOf(state, tool, index) {
+  if (tool === 'clear' && index !== undefined) return clearCost(state, index);
   return costOf(tool, state.upgrades[state.current]) * (usesBuild(tool) && atNight(state) ? 2 : 1);
 }
 
-export function canAfford(state, tool) {
-  return state.money[state.current] >= priceOf(state, tool);
+export function canAfford(state, tool, index) {
+  return state.money[state.current] >= priceOf(state, tool, index);
 }
 
 // How much more money the current player needs to buy this tool (0 when they can already).
 export function moneyShort(state, tool) {
   return Math.max(0, priceOf(state, tool) - state.money[state.current]);
+}
+
+// Every building keeps a road beside it. The type of a building (of either city, finished or not)
+// that has no other road than this one, or null when the road can go.
+export function roadIsNeeded(state, index) {
+  const isRoad = (n) => state.tiles[n]?.type === 'road';
+  const stuck = neighbors(index).find((n) => state.tiles[n] && !isRoad(n) && !neighbors(n).some((m) => m !== index && isRoad(m)));
+  return stuck === undefined ? null : state.tiles[stuck].type;
 }
 
 // Why the current player can't buy this upgrade, or null if they can.
@@ -729,7 +770,7 @@ export function demand(state, player) {
 export function problemWith(state, tool, index) {
   if (state.over) return 'The game is over.';
   if (state.mountains[index]) {
-    if (tool !== 'clear') return `A mountain is in the way. Clear can demolish it for $${MOUNTAINS.cost}.`;
+    if (tool !== 'clear') return `A mountain is in the way. The Bulldozer can demolish it for $${MOUNTAINS.cost}.`;
     if (state.money[state.current] < MOUNTAINS.cost) return `Demolishing a mountain costs $${MOUNTAINS.cost}.`;
     return null; // Fine without builds left, because it does not use one.
   }
@@ -738,9 +779,12 @@ export function problemWith(state, tool, index) {
 
   if (tool === 'clear') {
     if (!tile) return 'There is nothing to clear here.';
-    if (tile.type === 'road') return 'Roads are shared, so they stay.';
-    if (tile.owner !== state.current) return 'That belongs to the other player.';
-    if (!canAfford(state, tool)) return `Clearing costs $${priceOf(state, tool)}.`;
+    if (tile.type === 'road') {
+      const needs = roadIsNeeded(state, index);
+      if (needs) return `The ${BUILDINGS[needs].name.toLowerCase()} needs this road. Build another road beside it first.`;
+      if (state.tiles.filter((other) => other?.type === 'road').length === 1) return 'This is the last road on the map, so it stays.';
+    } else if (tile.owner !== state.current) return 'That belongs to the other player.';
+    if (!canAfford(state, tool, index)) return `Clearing this costs $${priceOf(state, tool, index)}.`;
     return null;
   }
 
@@ -875,7 +919,7 @@ export function act(state, tool, index, monthPart = 0) {
     tiles[index].ready = now + months;
   }
   const money = state.money.slice();
-  money[state.current] -= priceOf(state, tool);
+  money[state.current] -= priceOf(state, tool, index);
   return { ok: true, state: { ...state, ...spreadWither(state, tiles, index, monthPart), money, buildsLeft: state.buildsLeft - (usesBuild(tool) ? 1 : 0) } };
 }
 
