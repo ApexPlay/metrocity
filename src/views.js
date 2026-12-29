@@ -1,7 +1,8 @@
 // Data views: how well each tile is covered. Views only read the state and use the same
 // range helpers as the rules, so the map never disagrees with the score. No DOM.
+import { POWER_MADE, powerOf, powerUse } from './networks.js';
 import { trafficLevel } from './traffic.js';
-import { BUILDINGS, COLS, ROWS, countNearby, isBuilt, isHome, jobsOf, kindOf, working } from './game.js';
+import { BUILDINGS, COLS, ROWS, countNearby, hasExtra, isBuilt, isHome, jobsOf, kindOf, working } from './game.js';
 import { faceOf, landValue, moodOf } from './mood.js';
 import { WORDS, fireLevel, healthLevel, safetyLevel, smokeLevel } from './wellbeing.js';
 
@@ -66,6 +67,24 @@ export const VIEWS = [
     source: () => false,
   },
   {
+    id: 'power',
+    group: 'City',
+    name: 'Power',
+    extra: 'power',
+    legend: ['Needs none', 'No power', 'Powered', 'Makes power'],
+    levels: (state) => {
+      const power = powerOf(state);
+      return SIZE().map((i) => {
+        const type = power && working(state, state.tiles[i]);
+        if (!type) return 0;
+        if (POWER_MADE[type]) return 3;
+        if (!powerUse(type)) return 0;
+        return power.off.has(i) ? 1 : 2;
+      });
+    },
+    source: (state, tile) => Boolean(POWER_MADE[tile.type]),
+  },
+  {
     id: 'jobs',
     group: 'City',
     name: 'Jobs',
@@ -83,7 +102,13 @@ export const VIEW_GROUPS = ['People', 'City'];
 
 export const viewById = (id) => VIEWS.find((view) => view.id === id) ?? VIEWS[0];
 
-export const nextView = (id) => VIEWS[(VIEWS.indexOf(viewById(id)) + 1) % VIEWS.length].id;
+// The views this game has: one that belongs to an extra is there only when the extra is on.
+export const viewsFor = (state) => VIEWS.filter((view) => !view.extra || !state || hasExtra(state, view.extra));
+
+export function nextView(id, state) {
+  const views = viewsFor(state);
+  return views[(views.indexOf(viewById(id)) + 1) % views.length].id;
+}
 
 // Something this view counts that is still being built, so it does not count yet.
 export function comingSoon(state, viewId, index) {

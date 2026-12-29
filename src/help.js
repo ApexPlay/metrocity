@@ -3,8 +3,9 @@
 import { AVENUE } from './traffic.js';
 import { levelOf,
   BUILDINGS, COLS, MOUNTAINS, NEXT_LEVEL, RIVER_COL, ROWS,
-  act, harmsGreenery, homeSize, incomeBreakdown, isBuilt, isHome, jobsOf, kindOf, monthsOf, priceOf, whenFinished, working,
+  act, harmsGreenery, homeSize, incomeBreakdown, isBuilt, isHome, jobsOf, kindOf, monthsOf, priceOf, lineOnTop, whenFinished, working,
 } from './game.js';
+import { LINE } from './networks.js';
 import { LAND_TOOLS, isWaterIn } from './terrain.js';
 import { demandMood } from './hud.js';
 
@@ -55,6 +56,10 @@ export function buildPreview(state, tool, index) {
     const { name, cost } = LAND_TOOLS[tool];
     const lines = [LAND_TOOL_LINES[tool], 'Does not use up a build.'];
     return { title: `${name} · $${cost}`, lines };
+  }
+  if (tool === 'powerline' || (tool === 'clear' && lineOnTop(state, index))) {
+    const clearing = tool === 'clear';
+    return { title: `${clearing ? 'Clear the power line' : LINE.name} · $${LINE.cost}`, lines: [clearing ? 'No money back.' : LINE.help, 'Does not use up a build.'] };
   }
   if (tool === 'avenue') {
     return { title: `${AVENUE.name} · $${priceOf(state, tool)}`, lines: [AVENUE.help, 'Does not use up a build.'] };

@@ -23,6 +23,8 @@
 /* Smoke: more is not better, so it turns gray and purple instead of green. */
 .game [data-layer="smoke"] [data-level="2"] { --level-bg: rgb(150 130 150 / .6); }
 .game [data-layer="smoke"] [data-level="3"] { --level-bg: rgb(110 80 130 / .65); }
+/* Power: a building without it is red. */
+.game [data-layer="power"] [data-level="1"] { --level-bg: rgb(205 75 60 / .65); }
 /* Traffic: more is not better either. Jammed roads also say "slow". */
 .game [data-layer="traffic"] [data-level="1"] { --level-bg: rgb(90 170 90 / .4); }
 .game [data-layer="traffic"] [data-level="2"] { --level-bg: rgb(255 190 60 / .6); }

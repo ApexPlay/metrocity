@@ -85,6 +85,10 @@
 .tile .mood, .tile .for-rent { position: absolute; z-index: 3; display: block; pointer-events: none; }
 .tile .mood svg, .tile .for-rent svg { display: block; width: 100%; height: auto; }
 .tile .mood { left: 3px; bottom: 7px; width: calc(var(--tile-px) * .26); min-width: 11px; }
+.tile .no-power { position: absolute; z-index: 4; right: 2px; top: 2px; width: calc(var(--tile-px) * .3); min-width: 13px; pointer-events: none; }
+.tile .no-power svg { display: block; width: 100%; height: auto; }
+[data-view="iso"] .tile .no-power { right: auto; left: 38%; top: auto; bottom: 85%; width: calc(var(--tile-px) * .28); }
+.tile svg.wires { position: absolute; z-index: 2; pointer-events: none; }
 .tile .for-rent { left: 25%; bottom: 34%; width: 50%; }
 [data-view="iso"] .tile .mood { left: 14%; bottom: 30%; width: calc(var(--tile-px) * .22); }
 [data-view="iso"] .tile .for-rent { bottom: 65%; }
