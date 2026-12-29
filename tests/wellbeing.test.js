@@ -55,3 +55,8 @@ test('smoke never counts twice in a mood', () => {
 test('a tile tip names only the best and the weakest', () => {
   assert.equal(wellbeingTip(town([[1, 0, 'factory']]), HOME), 'Best: safe. Weakest: little fire care.');
 });
+
+test('leveled-up greenhouses and parks still clear the smoke, and a plain farm does not', () => {
+  const smoke = (type) => smokeLevel(town([[1, 0, 'factory'], [-1, 0, type]]), HOME);
+  for (const type of ['greenhouse', 'orchard', 'estate', 'park', 'fountainpark', 'botanic']) assert.equal(smoke(type), smoke('farm') - 1, type);
+});

@@ -103,7 +103,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   extra challenge **Moving homes** (off by default, under **Extra challenges** on the start screen): after 6 unhappy
   months in a row a person moves away, down to an empty home with a "For rent" sign, and people come back when things
   get better. A home that stays happy for a year gains 1 person.
-- **Clean air, safety, fire care and health.** Factories and mines make smoke; trees, parks and greenhouses close by clear
+- **Clean air, safety, fire care and health.** Factories and mines make smoke; trees, parks and greenhouse farms (leveled up or not) close by clear
   it. A police station and a park make streets safer (a town of 30 people or more needs police), a fire station or water
   tower gives fire care, and a clinic helps health. They change how happy a home feels, not people or money directly. Tap a
   to read its best and weakest of the four. Nobody is ever hurt: low safety means lost bikes and chalk.

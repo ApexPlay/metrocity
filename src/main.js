@@ -2122,7 +2122,7 @@ function levelsBody(player) {
   const nameIn = (id) => (id === 'levelup' ? 'Level Up' : BUILDINGS[id].name);
   const rows = CITY_LEVELS.map((need, i) => {
     const n = i + 1;
-    const opens = TOOLS.filter((id) => id !== 'clear' && unlockLevel(id) === n).map(nameIn);
+    const opens = TOOLS.filter((id) => (BUILDINGS[id] || id === 'levelup') && unlockLevel(id) === n).map(nameIn);
     if (Object.values(UPGRADES).some((u) => u.level === n && !u.endless)) opens.push(n === 1 ? 'upgrades' : 'new upgrades');
     const left = Math.max(1, need - people);
     const note = n === level ? 'You are here' : n < level ? '✓ Open' : n === level + 1 ? `${left} more to go` : '';
