@@ -455,6 +455,15 @@ from the first station to the farthest; cars do not wait for it at crossings.
 
 **Tests** `tests/surprises.test.js`: the calendar, forecast matches the event, each helper, the 10% limit, reopening, equal for both players, the same after undo and reload.
 
+**As built** (1.52.0)
+- Due years are every 4th (Gentle) or 2nd (Lively) from the 4th year; one that falls on a town event year moves a year later. The month is March to December.
+- Every third surprise is the lucky find ($40 to each city). Which one is first depends on the game's salt, so a short Gentle game may have none.
+- The 10% limit rounds down, so a city with fewer than 10 buildings never has one closed. Storm and fire count per city. Kitchen fires skip parks.
+- "Trees nearby" and "near water" mean within 2 tiles. Fire care of 2 or more closes for 1 month.
+- A power cut halves the network with the most buildings. Snow halves what every road carries, which matters for Traffic and Rush hour.
+- A closed building cannot be leveled up or joined. Repair costs $20 and no build.
+- The weather picture is on the news card; storm, snow and heat also tint the map for 5 seconds (none with reduce motion).
+
 ---
 
 ## What can be built at the same time

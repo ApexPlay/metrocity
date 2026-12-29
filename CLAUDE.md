@@ -93,6 +93,8 @@ There is nothing to install. Node 22 or newer is enough.
 - `src/networks.js` holds what is joined along the roads and who gets the supply (`spread`, for water too), and the Power and lights
   extra, as pure functions. Power lines are `state.lines`, a per-tile map of their own.
 - `src/zones.js` holds the Growing zones extra (zones, demand, what grows, its star goals), as pure functions. Use `starGoals(state)`, not `STAR_GOALS`.
+- `src/surprises.js` holds the Surprises extra (the calendar, forecast, closings, weather and repair), as pure functions; `surprises.css` is its look. `extras.surprises` is `'gentle'` or `'lively'`, and
+  a building closed for repairs has `closedUntil` (`isClosed`; `working` is null for it).
 - `src/garbage.js` holds the Clean streets extra (bags and who picks them up), as pure functions.
 - `src/views.js` holds the data views (who reaches which tile, and the legend words), as pure functions; `views.css` is their patterns and the legend card. A new view is one more entry in `VIEWS`.
 - `src/help.js` holds the starting view spot, the build preview and the demand sentence, as pure functions; `src/hold.js` is press and hold on touch screens. Their styles are in `help.css`.

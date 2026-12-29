@@ -1,0 +1,13 @@
+/* The Surprises extra: boards on closed buildings, the weather picture in the news and short weather over the map. */
+.extra-often { margin: 0 0 .5rem 1.8rem; min-height: 44px; font: inherit; }
+.boards { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.boards svg { width: 100%; height: 100%; }
+.tile.closed > :not(.boards, .hit, .ghost) { filter: saturate(.45) brightness(.9); }
+.news-icon { display: inline-block; flex: none; width: 2rem; height: 2rem; margin-right: .4rem; vertical-align: middle; }
+.news-icon svg { width: 100%; height: 100%; }
+.surprise-sky { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; animation: sky-fade 5s ease-in-out; }
+.sky-storm { background: repeating-linear-gradient(105deg, transparent 0 22px, rgba(60, 100, 160, .35) 22px 24px), rgba(40, 55, 80, .18); }
+.sky-snow { background-image: radial-gradient(#fff 2px, transparent 3px), radial-gradient(#fff 1.5px, transparent 2.5px); background-size: 70px 70px, 45px 45px; background-position: 0 0, 20px 25px; background-color: rgba(200, 215, 235, .25); }
+.sky-heat { background: rgba(255, 170, 40, .2); }
+@keyframes sky-fade { 15%, 75% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .surprise-sky { display: none; } }

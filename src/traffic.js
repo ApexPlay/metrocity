@@ -3,6 +3,7 @@
 // about how busy each road is are at the bottom.
 // Points are in tile units (x along the columns, y along the rows). Headings are in degrees: 0 right, 90 down.
 
+import { weatherIs } from './surprises.js';
 import { BUILDINGS, isRoad, jobsOf, kindOf, residents, tallyKey, working } from './game.js';
 import { COLS, ROWS } from './maps.js';
 import { HIGHWAY_HOLDS, joined, linesOf, ridersOf } from './transport.js';
@@ -417,13 +418,14 @@ function countLoads(state) {
     }
   });
 
+  const snow = weatherIs(state, 'snow') ? 0.5 : 1; // Snowed in, roads carry half.
   // Who sits in jams: the most jammed tiles on each home's way to work, and the workplaces behind them.
   const jams = new Map();
   const late = new Set();
   const workers = new Map();
   for (const { home, work, people, path } of trips) {
     workers.set(work, (workers.get(work) ?? 0) + people);
-    const jammed = path.filter((at) => loads[at] >= JAMMED_AT * lanesOf(tiles[at])).length;
+    const jammed = path.filter((at) => loads[at] >= JAMMED_AT * snow * lanesOf(tiles[at])).length;
     if (jammed > (jams.get(home) ?? 0)) jams.set(home, jammed);
     if (jammed >= JAM_TILES) late.add(work);
   }
@@ -451,7 +453,7 @@ export const roadLoads = (state) => traffic(state).loads;
 export function trafficLevel(state, index) {
   const tile = state.tiles[index];
   if (!isRoad(tile)) return 0;
-  const load = roadLoads(state)[index] / lanesOf(tile);
+  const load = roadLoads(state)[index] / lanesOf(tile) / (weatherIs(state, 'snow') ? 0.5 : 1);
   return load >= JAMMED_AT ? 3 : load >= BUSY_AT ? 2 : 1;
 }
 

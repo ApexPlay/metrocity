@@ -1,6 +1,7 @@
 // Networks: what is joined to what along the roads, and who gets the supply. Pure, no DOM and no randomness.
 // Power and lights and Water and pipes both use it.
 // game.js imports this file too, so nothing here may use game.js until a function is called.
+import { weatherIs } from './surprises.js';
 import { firstRoads } from './maps.js';
 import { BUILDINGS, START_YEAR, around, blockOf, hasExtra, isRiverside, kindOf, neighbors, working } from './game.js';
 import { isWaterIn } from './terrain.js';
@@ -54,7 +55,8 @@ export function networksOf(state, carries, joins = () => false) {
 // Shares out a supply. makes and uses say how much each tile gives and needs. `extra` is one more source that
 // stands on a network tile: { at, amount }. Each network serves the users nearest to a source by road first,
 // ties by tile number, until one no longer fits: that one and all further out go without.
-export function spread(state, { carries, makes, uses, extra = null }) {
+// `cut` halves the supply of the network with the most users.
+export function spread(state, { carries, makes, uses, extra = null, cut = false }) {
   const made = state.tiles.map((_, i) => makes(i));
   const need = state.tiles.map((_, i) => uses(i));
   const of = networksOf(state, carries, (i) => made[i] > 0 || need[i] > 0);
@@ -93,6 +95,10 @@ export function spread(state, { carries, makes, uses, extra = null }) {
     if (!roads.length) off.add(index);
     else net(of[roads[0]]).users.push({ index, amount, far: Math.min(...roads.map((n) => far[n])) });
   });
+  if (cut) {
+    const most = [...nets.values()].sort((a, b) => b.users.length - a.users.length)[0];
+    if (most) most.left = Math.floor(most.left / 2);
+  }
   for (const { left, users } of nets.values()) {
     let rest = left;
     users.sort((a, b) => (a.far === b.far ? a.index - b.index : a.far - b.far));
@@ -116,7 +122,7 @@ const last = new WeakMap();
 // off: the tiles of buildings without power. made and need: the totals. free: the generator still covers everything.
 export function powerOf(state) {
   if (!hasExtra(state, 'power')) return null;
-  const when = `${state.year}:${state.month}:${state.over}:${JSON.stringify(state.deals ?? '')}`;
+  const when = `${state.year}:${state.month}:${state.over}:${JSON.stringify(state.deals ?? '')}:${JSON.stringify(state.weather ?? '')}`;
   const kept = last.get(state.tiles);
   if (kept && kept.when === when && kept.lines === state.lines) return kept.power;
   const isRoad = (i) => state.tiles[i]?.type === 'road';
@@ -129,6 +135,7 @@ export function powerOf(state) {
     makes: (i) => POWER_MADE[type(i)] ?? 0,
     uses: (i) => (type(i) ? powerUse(type(i)) : 0),
     extra: at < 0 ? null : { at, amount: GENERATOR + boughtUnits(state, 'power') },
+    cut: weatherIs(state, 'power'),
   });
   const free = (state.year - START_YEAR) * 12 + state.month < FREE_MONTHS;
   const power = { ...result, off: free ? new Set() : result.off, free };

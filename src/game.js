@@ -2,6 +2,7 @@
 // Every action returns { ok, state } or { ok: false, reason } and never changes
 // the state it was given, which is what makes undo and testing simple.
 
+import { levelOfSurprises, surpriseMonth } from './surprises.js';
 import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from './maps.js';
 import { LINE, unpowered, unwatered } from './networks.js';
 import { collect } from './garbage.js';
@@ -416,7 +417,10 @@ function newScenario({ seed, map, money, extras = {}, start }, scenario, salt) {
 // The years a timed game lasts.
 export const yearsOf = (state) => scenarioOf(state)?.years ?? MODES[state.mode].years;
 
-export const hasExtra = (state, id) => state.extras?.[id] === true;
+export const hasExtra = (state, id) => (id === 'surprises' ? levelOfSurprises(state) !== null : state.extras?.[id] === true);
+
+// Closed for repairs after a surprise. The building keeps its spot, but nothing works in it and nobody sleeps there.
+export const isClosed = (state, tile) => !state.over && tile?.closedUntil > monthsPlayed(state);
 
 // A number from 0 up to 1 that looks random but is not: the same game, month, tile and use always give the same one.
 export function chance(state, index, use = 0) {
@@ -459,7 +463,7 @@ export function isBuilt(state, tile) {
 // The type of building at work on this tile now, or null while a new one goes up.
 // While it levels up, the old building keeps working.
 export function working(state, tile) {
-  if (!tile) return null;
+  if (!tile || isClosed(state, tile)) return null;
   return isBuilt(state, tile) ? tile.type : tile.from ?? null;
 }
 
@@ -468,6 +472,7 @@ export function whenFinished(state) {
   return { ...state, tiles: state.tiles.map((tile) => tile && {
     type: tile.type, owner: tile.owner, ...(tile.block !== undefined && { block: tile.block }), ...(tile.withers === undefined ? {} : { withers: -Infinity }),
     ...(tile.lanes && { lanes: tile.lanes }), ...(tile.rail && { rail: true }), ...(tile.bags && { bags: tile.bags }), ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
+    ...(tile.closedUntil && { closedUntil: tile.closedUntil }),
   }) };
 }
 
@@ -622,7 +627,7 @@ export function homeSize(state, index) {
 
 export function residents(state, index) {
   const tile = state.tiles[index];
-  return isHome(tile) && (tile.block !== undefined || isBuilt(state, tile)) ? homeSize(state, index) : 0;
+  return isHome(tile) && !isClosed(state, tile) && (tile.block !== undefined || isBuilt(state, tile)) ? homeSize(state, index) : 0;
 }
 
 // Adds up the working buildings of this kind. Some upgraded ones count as more than one.
@@ -670,7 +675,7 @@ const tallies = new WeakMap();
 // Everything income and score are made of, as labelled parts. Yearly income is the sum of the money parts, points the sum of the score parts.
 // Everything besides the tiles and the land that can change what a city earns. Kept in one place for the cache below.
 export function tallyKey(state) {
-  return `${state.year}:${state.month}:${state.over}:${state.upgrades.join(';')}:${JSON.stringify(state.extras ?? {})}:${JSON.stringify(state.budget ?? '')}:${JSON.stringify(state.deals ?? '')}`;
+  return `${state.year}:${state.month}:${state.over}:${state.upgrades.join(';')}:${JSON.stringify(state.extras ?? {})}:${JSON.stringify(state.budget ?? '')}:${JSON.stringify(state.deals ?? '')}:${JSON.stringify(state.weather ?? '')}`;
 }
 
 export function incomeBreakdown(state, player) {
@@ -982,6 +987,7 @@ export function problemWith(state, tool, index) {
     if (!NEXT_LEVEL[kindOf(tile?.type)]) return 'Only a windmill, water wheel, mine, farm, shop, park or factory can level up.';
     if (tile.owner !== state.current) return 'That belongs to the other player.';
     if (!isBuilt(state, tile)) return 'Wait until this is finished.';
+    if (isClosed(state, tile)) return 'This is closed for repairs. Repair it first, or wait.';
     if (!NEXT_LEVEL[tile.type]) return 'This is already at the top level.';
     // Levels 3 and 4 open later than the first level up.
     if (levelOf(tile.type) >= 2 && cityLevel(state, state.current) < 4) return 'This level up opens at city level 4.';
@@ -1191,7 +1197,7 @@ const noteJobs = (state) => ({
 export function advanceMonth(state) {
   if (state.over) return state;
   const paid = collect(noteJobs(refreshLevels(moveMonth(payMonth(state)))));
-  return growZones(monthsLeft(paid) > 1 ? { ...paid, month: paid.month + 1 } : endTurn(paid));
+  return surpriseMonth(growZones(monthsLeft(paid) > 1 ? { ...paid, month: paid.month + 1 } : endTurn(paid)));
 }
 
 export function endTurn(before) {
@@ -1220,14 +1226,15 @@ export function finishGame(state) {
 // the next year starts in January, and what was still being built when the game ended stays finished.
 export function keepPlaying(state) {
   if (!state.over) return state;
+  const { weather, ...calm } = state;
   const tiles = state.tiles.map((tile) => {
-    if (tile?.ready === undefined) return tile;
-    const { start, ready, from, ...done } = tile;
+    if (tile?.ready === undefined && tile?.closedUntil === undefined) return tile;
+    const { start, ready, from, closedUntil, ...done } = tile;
     return done;
   });
   const { stars, winner } = result(state);
   return refreshLevels({
-    ...state, tiles, over: false, endless: true, finishing: false,
+    ...calm, tiles, over: false, endless: true, finishing: false,
     record: state.record ?? (state.mode === 'solo' ? { stars } : { winner }),
     year: state.year + 1, month: 0, current: 0, buildsLeft: buildsPerTurn(state, 0),
   });
@@ -1271,7 +1278,7 @@ export function upgradeHouse(state, index, monthPart = 0) {
   if (state.over) return { ok: false, reason: 'The game is over.' };
   if (state.buildsLeft < 1) return { ok: false, reason: 'No builds left this turn.' };
   const tile = state.tiles[index];
-  if (!tile || tile.type !== 'house' || !isBuilt(state, tile)) {
+  if (!tile || tile.type !== 'house' || !isBuilt(state, tile) || isClosed(state, tile)) {
     return { ok: false, reason: 'Only a finished house can upgrade.' };
   }
   if (tile.owner !== state.current) return { ok: false, reason: 'That belongs to the other player.' };
@@ -1367,7 +1374,7 @@ export function joinOf(state, indexes) {
   if (!type) return null;
   const fits = indexes.every((n) => {
     const tile = state.tiles[n];
-    return tile?.type === type && tile.owner === state.current && tile.block === undefined && isBuilt(state, tile);
+    return tile?.type === type && tile.owner === state.current && tile.block === undefined && isBuilt(state, tile) && !isClosed(state, tile);
   });
   return fits ? joinType(type, indexes.length) : null;
 }
