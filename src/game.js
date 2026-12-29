@@ -3,6 +3,7 @@
 // the state it was given, which is what makes undo and testing simple.
 
 import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from './maps.js';
+import { AVENUE, lateCost } from './traffic.js';
 import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
 import { moveMonth } from './mood.js';
 import { SCENARIOS, goalsOf, scenarioOf } from './scenarios.js';
@@ -11,7 +12,7 @@ import { TAX, PUBLIC, taxOf, fundingOf, payLoan, settleLoans } from './budget.js
 export { COLS, RIVER_COL, ROWS, isWater };
 export const BUILDS_PER_TURN = 3;
 // Roads cost money but don't count: they can be laid even when no builds are left.
-export const usesBuild = (tool) => tool !== 'road' && tool !== 'clear' && !LAND_TOOLS[tool];
+export const usesBuild = (tool) => tool !== 'road' && tool !== 'clear' && tool !== 'avenue' && !LAND_TOOLS[tool];
 export const EFFECT_RANGE = 2;
 export const START_YEAR = 1900;
 export const MONTHS = [
@@ -435,7 +436,7 @@ export function working(state, tile) {
 export function whenFinished(state) {
   return { ...state, tiles: state.tiles.map((tile) => tile && {
     type: tile.type, owner: tile.owner, ...(tile.withers === undefined ? {} : { withers: -Infinity }),
-    ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
+    ...(tile.lanes && { lanes: tile.lanes }), ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
   }) };
 }
 
@@ -636,7 +637,7 @@ const tallies = new WeakMap();
 // Everything income and score are made of, as labelled parts. Yearly income is the sum of the money parts, points the sum of the score parts.
 // Everything besides the tiles and the land that can change what a city earns. Kept in one place for the cache below.
 export function tallyKey(state) {
-  return `${state.year}:${state.month}:${state.over}:${state.upgrades.join(';')}:${JSON.stringify(state.budget ?? '')}`;
+  return `${state.year}:${state.month}:${state.over}:${state.upgrades.join(';')}:${JSON.stringify(state.extras ?? {})}:${JSON.stringify(state.budget ?? '')}`;
 }
 
 export function incomeBreakdown(state, player) {
@@ -681,6 +682,11 @@ function tally(state, player) {
     { label: ev ? ev.title : 'Event bonus', amount: eventBonus },
     { label: funding.yearly > 0 ? 'Saved on services' : 'Full service funding', amount: services * funding.yearly },
   );
+  if (hasExtra(state, 'rushhour')) {
+    // Never more than the jobs pay.
+    const paid = [...pay.values()].reduce((sum, amount) => sum + amount, 0);
+    money.push({ label: 'Late from traffic jams', amount: -Math.min(lateCost(state, player), paid) });
+  }
   const score = [
     { label: 'People x10', amount: people * 10 },
     { label: 'Workers x5', amount: workers * 5 },
@@ -703,6 +709,7 @@ export function stats(state, player) {
 export function costOf(tool, owned = []) {
   if (tool === 'clear') return CLEAR_COST;
   if (tool === 'levelup') return LEVEL_UP_COST;
+  if (tool === 'avenue') return AVENUE.cost;
   const upgrade = owned.find((id) => UPGRADES[id].costs?.[tool] !== undefined);
   const cost = upgrade ? UPGRADES[upgrade].costs[tool] : BUILDINGS[tool].cost;
   if (tool === 'road') return cost;
@@ -843,6 +850,14 @@ export function problemWith(state, tool, index) {
     return null; // Fine without builds left, because it does not use one.
   }
   if (state.buildsLeft < 1 && usesBuild(tool)) return 'No builds left. You get more next year. Roads are still fine.';
+  if (tool === 'avenue') {
+    const tile = state.tiles[index];
+    if (tile?.type !== 'road') return 'Pick a road to widen.';
+    if (tile.lanes === 2) return 'This road is already an avenue.';
+    if (isWaterIn(state, index)) return 'A bridge is too narrow for an avenue. Pick a road on land.';
+    if (!canAfford(state, tool)) return `You need $${priceOf(state, tool)} for that.`;
+    return null;
+  }
   const tile = state.tiles[index];
 
   if (LAND_TOOLS[tool]) {
@@ -991,6 +1006,12 @@ export function act(state, tool, index, monthPart = 0) {
   }
   const clearing = tool === 'clear';
   const tiles = state.tiles.slice();
+  if (tool === 'avenue') {
+    tiles[index] = { ...tiles[index], lanes: 2 };
+    const money = state.money.slice();
+    money[state.current] -= priceOf(state, tool);
+    return { ok: true, state: { ...state, tiles, money } };
+  }
   const from = tool === 'levelup' ? state.tiles[index].type : null;
   const type = from ? NEXT_LEVEL[from] : tool;
   tiles[index] = clearing ? null : { type, owner: tool === 'road' ? null : state.current };

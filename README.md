@@ -93,7 +93,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   building for $10, a road for $5 or a bridge for $10. It won't clear a road that some building needs (the other
   city's too), or the last road on the map. Hold and drag to clear a line of roads. A building that took 4 months or more asks
   first. On a phone, the first tap marks and the second tap clears.
-- The **Land** tab also shapes the ground, without using a build. **Plant Trees** costs $5 a tile (10 a year for each city); they grow in 6 months, help a Lumber Mill once grown, and wither near factories. **Dig a Pond** costs $30 (3 a year) and counts as water. **Fill Water** costs $40 and only fills a shallow edge (land on 2 or more sides), never the river boats use, and never beside a Water Wheel or River Dock. **Raise a Hill** costs $30; a hill stops factory smoke from spreading past it, and the Bulldozer levels it for $40.
+- The **Land** tab also shapes the ground, without using a build. **Plant Trees** costs $5 a tile (10 a year for each city); they grow in 6 months, help a Lumber Mill once grown, and wither near factories. **Dig a Pond** costs $30 (3 a year) and counts as water. **Fill Water** costs $40 and only fills a shallow edge (land on 2 or more sides), never the river boats use, and never beside a Water Wheel or River Dock. **Raise a Hill** costs $30; a hill stops factory smoke from spreading past it, and the Bulldozer levels it for $40. **Avenue** widens a road on land for $15 (never a bridge), so it holds twice the people.
 - A demand meter shows whether your town wants more homes, shops, or factories. It counts what is still being built.
 - The view starts close up on your town. With a building picked, the spots it fits are bright. Point at one (on a phone, press and hold it) to see what it costs and gives. The demand meter also says in words what your town wants.
 - Build cards show a picture, a short name, and a price or a lock and a level. Point at a card, a number or a demand bar (on a phone, press and hold it) to read its name and what it does.
@@ -112,7 +112,11 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   Clear the factory in time and they recover.
 - Parks next to a factory wither the same way. They stay on the map, but after a year they no longer add people to homes.
   They grow back when there is no factory next to them anymore.
-- Cars drive on the roads, and now and then a semi-truck. They turn at corners, turn around at dead ends, take turns at crossroads and go slower on short roads. They are just for show.
+- Cars drive on the roads, and now and then a semi-truck. They turn at corners, turn around at dead ends, take turns at crossroads and go slower on short roads. Busy roads get more and slower cars. The cars themselves are just for show.
+- **Traffic:** each day the people of a home go to the nearest free jobs by road, and some of them to the nearest shop. A road is quiet
+  under 12 people, busy from 12 and jammed from 24; an avenue holds twice as many. A second road or an avenue helps. With the extra
+  challenge **Rush hour** (off by default, under **Extra challenges** on the start screen), a home whose way to work has 3 or more
+  jammed tiles is less happy, and a workplace behind them earns a quarter less.
 - People walk from home to work and back. After work, some stop to admire a park, windmill, or water wheel near their
   way home. They wait for cars before they cross. This is just for show too.
 - Pick the length on the start screen: **20 years** or **Keep going**, which has no last year. The choice is remembered on this device.
@@ -137,7 +141,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up (`G` then picks several,
 Enter or Space takes one, `Esc` clears and then leaves), and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
 
-**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Happiness**, **Safety** and **Health** (the **People** group), and **Smoke**, **Fire care**, **Land value** (1 to 5 coins a tile; it only informs for now) and **Jobs**, your own city's workplaces (the **City** group). Pick one from the list, also on the legend card. A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
+**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Happiness**, **Safety** and **Health** (the **People** group), and **Smoke**, **Fire care**, **Traffic** (quiet, busy or jammed roads), **Land value** (1 to 5 coins a tile; it only informs for now) and **Jobs**, your own city's workplaces (the **City** group). Pick one from the list, also on the legend card. A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
 
 ## Work on it
 

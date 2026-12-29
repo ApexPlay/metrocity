@@ -5,6 +5,7 @@ import { around, countNearby, hasExtra, homeSize, isBuilt, isHome, kindOf, neigh
 import { fireLevel, healthLevel, safetyLevel, smokeFrom } from './wellbeing.js';
 import { isWaterIn } from './terrain.js';
 import { fundingOf, taxMood } from './budget.js';
+import { JAM_TILES, jamsOnWay } from './traffic.js';
 
 export const MOOD_BASE = 50;
 export const HAPPY_AT = 65;
@@ -57,6 +58,7 @@ export function moodReasons(state, index) {
   add('service', 6 * Math.min(3, count(state, index, SERVICES)) * fundingOf(state, state.tiles[index].owner).mood, 'Good town services are close by.');
   add('shop', 5 * Math.min(2, count(state, index, SHOPS)), 'The shops are handy.');
   add('green', greenBeside(state, index) ? 4 : 0, 'The trees and flowers next door look lovely.');
+  add('rush', hasExtra(state, 'rushhour') && jamsOnWay(state, index) >= JAM_TILES ? -10 : 0, 'The way to work is jammed.');
   const tax = isHome(state.tiles[index]) ? taxMood(state, state.tiles[index].owner) : 0;
   add('tax', tax, tax < 0 ? 'Taxes are high.' : 'Low taxes are welcome.');
   return reasons.sort((a, b) => (a.points < 0) === (b.points < 0) ? Math.abs(b.points) - Math.abs(a.points) : a.points - b.points);
@@ -77,6 +79,7 @@ export function moodTip(state, index) {
   if (face !== 'happy') {
     const worst = reasons[0]?.points < 0 ? reasons[0].key : null;
     if (worst === 'jobs') help = 'More jobs would help.';
+    else if (worst === 'rush') help = 'An avenue or a second road would help.';
     else if (worst === 'tax') help = 'A lower tax would help.';
     else if (worst === 'safety') help = 'A police station would help.';
     else if (worst === 'fire') help = 'A fire station or water tower would help.';
