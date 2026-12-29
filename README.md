@@ -36,6 +36,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - Now and then a small bubble floats over somebody. Point at a person (or tap one on a road) to see who they are. A clicked building says what residents think of it, and tapping a demand bar gives the real numbers behind it.
 - A 1 player town can be named on the start screen (optional, up to 24 characters). Tap the name in the top bar to change it.
 - Each building button shows how many you have built. **Map**, **Data views** (phones; laptops have it in the top bar), `2.5D`, `Day`, `SFX`, **Report**, **Finish game** and **New game** are under **Menu**.
+- **Town money** (tap the money number, or in the menu) sets the tax (low, normal or high), the service funding (small, normal or full) and one loan of $100 or $200, paid back over 4 years. Lower tax and fuller funding cheer homes up; high tax does the opposite. It shows the income before and after each change, and you can change it back. Everything starts at normal.
 - Cities have levels. A city grows from level 1 to 4 as more people live in it (12, 30, and 60 people), and each level unlocks
   buildings: schools, windmills, mines, water wheels, duplexes, bandstands, lumber mills, bakeries, fire stations and post offices at level 2; factories, apartments, Level Up, police stations,
   water towers, movie theaters and river docks at level 3; banks and train stations at level 4.

@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="views.css">
   <link rel="stylesheet" href="bars.css">
   <link rel="stylesheet" href="scenarios.css">
+  <link rel="stylesheet" href="budget.css">
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
@@ -94,7 +95,7 @@
         </div>
       </details>
       </div>
-      <p id="version" class="version">Version 1.37.0</p>
+      <p id="version" class="version">Version 1.38.0</p>
     </div>
   </main>
 
@@ -125,6 +126,7 @@
         <button type="button" id="data-toggle" class="quiet" aria-pressed="false" title="Data views (V)">Data views</button>
         <button type="button" id="night-toggle" class="quiet night-toggle" aria-pressed="false" title="Switch between day and cozy night mode">Day</button>
         <button type="button" id="sound-toggle" class="quiet sound-toggle" aria-pressed="true" title="Turn sound effects on or off">SFX</button>
+        <button type="button" id="budget-open" class="quiet">Town money</button>
         <button type="button" id="finish-game" class="quiet" hidden>Finish game</button>
         <button type="button" id="report-toggle" class="quiet" aria-pressed="true" title="Show the Mayor’s Report after each year">Report</button>
         <button type="button" id="quit" class="quiet">New game</button>
@@ -132,6 +134,7 @@
     </header>
     <div id="players" class="players"></div>
     <section id="report" class="report" role="status" hidden></section>
+    <section id="budget-card" class="budget-card" aria-labelledby="budget-title" hidden></section>
     <div id="person-card" class="person-card" hidden></div>
     <p id="news" class="news" role="status" hidden></p>
     <div id="minimap-card" class="minimap-card" role="region" aria-label="City minimap. Click or drag to jump the camera.">
