@@ -322,10 +322,16 @@ for (const type of ['pointerup', 'pointercancel']) {
     line = null;
   });
 }
-// A held finger that draws a line must not scroll the map too.
-$('map-frame').addEventListener('touchmove', (event) => {
+// A held finger that draws a line must not scroll the map too. A touch keeps aiming at the piece it started on,
+// and the preview redraws that piece, so listen on the piece itself and not on the map around it.
+function stopScroll(event) {
   if (line?.touch) event.preventDefault();
-}, { passive: false });
+}
+// Also on the map, so that the browser knows from the start that a move here may be stopped.
+$('map-frame').addEventListener('touchmove', stopScroll, { passive: false });
+$('map-frame').addEventListener('touchstart', (event) => {
+  event.target.addEventListener('touchmove', stopScroll, { passive: false });
+}, { passive: true });
 $('map-frame').addEventListener('pointermove', (event) => hold.move(event.clientX, event.clientY));
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, hold.cancel);
 $('map-frame').addEventListener('scroll', hold.cancel, { passive: true });
@@ -940,6 +946,8 @@ function describeChange(before, after) {
 function undo() {
   if (!history.length) return;
   state = history.pop();
+  clearPeek(); // A road that is back must not come back marked for the Bulldozer.
+  marked = null;
   fresh = [];
   bounced = [];
   message = 'Took that back.';
