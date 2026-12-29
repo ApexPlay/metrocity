@@ -99,4 +99,7 @@
 /* A raised hill is a low mountain, and planted trees are small until they grow. */
 .tile.hill > svg:first-child { transform: scale(.7); transform-origin: 50% 80%; }
 .tile.young .plants { transform: scale(.55); transform-origin: 50% 80%; }
+.tile .bags { position: absolute; z-index: 4; left: 2px; bottom: 2px; width: calc(var(--tile-px) * .52); min-width: 20px; pointer-events: none; }
+.tile .bags svg { display: block; width: 100%; height: auto; }
+[data-view="iso"] .tile .bags { left: 18%; bottom: 18%; width: calc(var(--tile-px) * .42); }
 .tile svg.cloudy { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

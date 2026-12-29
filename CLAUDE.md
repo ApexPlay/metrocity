@@ -91,6 +91,7 @@ There is nothing to install. Node 22 or newer is enough.
 - `src/budget.js` holds Town money (tax, service funding, loans) as pure functions; `src/budget-card.js` builds its panel and `budget.css` styles it.
 - `src/networks.js` holds what is joined along the roads and who gets the supply (`spread`, for water too), and the Power and lights
   extra, as pure functions. Power lines are `state.lines`, a per-tile map of their own.
+- `src/garbage.js` holds the Clean streets extra (bags and who picks them up), as pure functions.
 - `src/views.js` holds the data views (who reaches which tile, and the legend words), as pure functions; `views.css` is their patterns and the legend card. A new view is one more entry in `VIEWS`.
 - `src/help.js` holds the starting view spot, the build preview and the demand sentence, as pure functions; `src/hold.js` is press and hold on touch screens. Their styles are in `help.css`.
 - `src/hint.js` is the hover text of the compact icons. Give an element `data-hint` (first line is the name) instead of `title`, and an

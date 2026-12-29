@@ -4,6 +4,7 @@
 
 import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from './maps.js';
 import { LINE, unpowered, unwatered } from './networks.js';
+import { collect } from './garbage.js';
 import { AVENUE, lateCost } from './traffic.js';
 import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
 import { moveMonth } from './mood.js';
@@ -58,6 +59,8 @@ export const BUILDINGS = {
   solarfield: { name: 'Solar Field', cost: 120, months: 4, jobs: 1, pay: 5, help: '1 job ($5/yr). Sunshine makes power for 15 homes.' },
   pump: { name: 'Pump', cost: 60, months: 2, riverside: true, riversideHint: 'Pumps go on land right beside water.', help: 'Goes beside water. Pumps clean water for 20 homes along the roads.' },
   waterworks: { name: 'Water Works', cost: 110, months: 4, jobs: 3, pay: 5, help: '3 jobs ($5/yr). Cleans the used water of 40 homes.' },
+  recycling: { name: 'Recycling Yard', cost: 70, months: 3, jobs: 3, pay: 5, help: '3 jobs ($5/yr). Picks up 15 bags a month, up to 12 road steps away.' },
+  compost: { name: 'Compost Garden', cost: 50, months: 2, help: 'A leafy corner that picks up 5 bags a month, up to 6 road steps away.' },
   duplex: { name: 'Duplex', cost: 90, months: 4, people: 6, help: 'Two homes in one, for 6. Likes parks, dislikes factories.' },
   cafe: { name: 'Cafe', cost: 80, months: 3, jobs: 2, pay: 6, boost: 1, help: '2 jobs ($6/yr). Homes right next to it gain 1 person.' },
   bandstand: { name: 'Bandstand', cost: 60, months: 2, boost: 1, help: 'Music for the whole neighborhood: homes up to 3 tiles away gain 1 person.' },
@@ -124,7 +127,7 @@ export const BRIDGE_CLEAR_COST = 10;
 // Level Up (the tool) is unlocked too. Everything not listed here is there from level 1.
 export const CITY_LEVELS = [0, 12, 30, 60]; // people needed for levels 1, 2, 3, 4
 export const UNLOCKS = {
-  school: 2, library: 2, windmill: 2, solarfield: 2, waterworks: 2, mine: 2, waterwheel: 2, duplex: 2, lumbermill: 2, bandstand: 2, bakery: 2, fire: 2, post: 2,
+  school: 2, library: 2, windmill: 2, solarfield: 2, waterworks: 2, recycling: 2, mine: 2, waterwheel: 2, duplex: 2, lumbermill: 2, bandstand: 2, bakery: 2, fire: 2, post: 2,
   factory: 3, apartment: 3, clinic: 3, townhall: 3, police: 3, watertower: 3, cinema: 3, dock: 3, levelup: 3,
   bank: 4, station: 4,
 };
@@ -456,7 +459,7 @@ export function working(state, tile) {
 export function whenFinished(state) {
   return { ...state, tiles: state.tiles.map((tile) => tile && {
     type: tile.type, owner: tile.owner, ...(tile.block !== undefined && { block: tile.block }), ...(tile.withers === undefined ? {} : { withers: -Infinity }),
-    ...(tile.lanes && { lanes: tile.lanes }), ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
+    ...(tile.lanes && { lanes: tile.lanes }), ...(tile.bags && { bags: tile.bags }), ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
   }) };
 }
 
@@ -906,6 +909,7 @@ export function problemWith(state, tool, index) {
 
   if ((tool === 'powerline' || tool === 'solarfield') && !hasExtra(state, 'power')) return 'That is part of the Power and lights challenge.';
   if ((tool === 'pump' || tool === 'waterworks') && !hasExtra(state, 'water')) return 'That is part of the Water and pipes challenge.';
+  if ((tool === 'recycling' || tool === 'compost') && !hasExtra(state, 'garbage')) return 'That is part of the Clean streets challenge.';
   if (tool === 'powerline') {
     if (state.lines?.[index]) return 'There is a power line here already.';
     if (isWaterIn(state, index)) return 'Power lines need dry land.';
@@ -1123,7 +1127,7 @@ const noteJobs = (state) => ({
 
 export function advanceMonth(state) {
   if (state.over) return state;
-  const paid = noteJobs(refreshLevels(moveMonth(payMonth(state))));
+  const paid = collect(noteJobs(refreshLevels(moveMonth(payMonth(state)))));
   if (monthsLeft(paid) > 1) return { ...paid, month: paid.month + 1 };
   return endTurn(paid);
 }
@@ -1214,10 +1218,10 @@ export function upgradeHouse(state, index, monthPart = 0) {
   const tiles = state.tiles.slice();
   const now = monthsPlayed(state);
   const extraMonths = quicker(state, state.current, Math.max(1, BUILDINGS.apartment.months - BUILDINGS.house.months));
-  // The family stays through the works, so its mood counters come along.
+  // The family stays through the works, so its mood counters and bags come along.
   tiles[index] = {
     type: 'apartment', owner: state.current, start: now + monthPart, ready: now + extraMonths,
-    ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
+    ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }), ...(tile.bags && { bags: tile.bags }),
   };
   const money = state.money.slice();
   money[state.current] -= price;
@@ -1345,9 +1349,9 @@ export function join(state, indexes, monthPart = 0) {
   const ready = now + monthsOf(state, type);
   const tiles = state.tiles.slice();
   for (const index of indexes) {
-    const { type: from, owner, moved, sad, glad } = tiles[index];
+    const { type: from, owner, moved, sad, glad, bags } = tiles[index];
     // The old buildings keep working until the big one is ready.
-    tiles[index] = { type, from, owner, block, start: now + monthPart, ready, ...(moved && { moved }), ...(sad && { sad }), ...(glad && { glad }) };
+    tiles[index] = { type, from, owner, block, start: now + monthPart, ready, ...(moved && { moved }), ...(sad && { sad }), ...(glad && { glad }), ...(bags && { bags }) };
   }
   const cost = joinPrice(state, type);
   const money = state.money.slice();
