@@ -103,6 +103,12 @@ export const LAYOUTS = {
 };
 export const layoutOf = (map) => (map && Object.hasOwn(LAYOUTS, map) ? LAYOUTS[map] : {});
 
+// Where the signposts to the neighbor towns stand (see trade.js): dry edge tiles off the first roads.
+// A layout may give its own as `towns`.
+const spot = (col, row) => row * COLS + col;
+const TOWN_SPOTS = { fernbrook: spot(0, MAIN_ROAD - 8), copperhill: spot(COLS - 1, MAIN_ROAD + 8), lakemere: spot(COLS - 1, MAIN_ROAD - 10) };
+export const townSpots = (map = null) => layoutOf(map).towns ?? TOWN_SPOTS;
+
 // map: the id of a named map, or nothing for the straight river of a random one.
 export function isWater(index, map = null) {
   const { water } = layoutOf(map);

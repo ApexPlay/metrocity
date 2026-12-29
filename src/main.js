@@ -27,6 +27,7 @@ import { createPeople } from './people.js';
 import { bubbleFor, demandFact, mayorMood, mayorPicture, neighbourLine, nextGoal, personCard, quoteFor } from './town-talk.js';
 import { createSmoke } from './motion.js';
 import { budgetOf, setBudget, takeLoan } from './budget.js';
+import { TOWNS, townAt, takeDeal, setEnergy } from './trade.js';
 import { budgetHtml, budgetReport, signed } from './budget-card.js';
 import { VIEW_GROUPS, viewsFor, comingSoon, nextView, viewById, viewText } from './views.js';
 import { wellbeingTip } from './wellbeing.js';
@@ -824,7 +825,7 @@ function renderBudget() {
   if (card.hidden) return;
   if (state.over) { card.hidden = true; return; }
   const button = card.contains(document.activeElement) && document.activeElement.closest('button');
-  const focus = button && (['tax', 'funding', 'loan'].filter((key) => button.dataset[key]).map((key) => `[data-${key}="${button.dataset[key]}"]`)[0] ?? '.budget-close');
+  const focus = button && (['tax', 'funding', 'loan', 'deal', 'power', 'water'].filter((key) => button.dataset[key]).map((key) => `[data-${key}="${button.dataset[key]}"]`)[0] ?? '.budget-close');
   card.innerHTML = budgetHtml(state, budgetStart);
   if (state.mode === 'duo') card.querySelector('h2 span').textContent = ` · ${CITY_NAMES[state.current]}`;
   if (focus) (card.querySelector(`${focus}:not([disabled])`) ?? card.querySelector('.budget-close')).focus();
@@ -1208,7 +1209,7 @@ function buy(id) {
 }
 
 function inspectTile(index) {
-  const thoughts = state.tiles[index] ? neighbourLine(state, index) : '';
+  const thoughts = neighbourLine(state, index);
   const value = dataView === 'value' ? landValue(state, index) : 0;
   const dark = unpowered(state, index) ? ' No power, so it pays half. A windmill, solar field or power line would help.' : '';
   const dry = unwatered(state, index) ? ' No water. A pump or water tower on this road would help.' : '';
@@ -2529,6 +2530,9 @@ function renderTiles() {
   }
 }
 
+// Marks the edge spot of a neighbor town.
+const SIGNPOST = '<span class="signpost" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11 6h2v17h-2z" fill="#6b4a2b"/><path d="M3 2h14l5 4-5 4H3z" fill="#f4d58d" stroke="#6b4a2b" stroke-width="1.5"/><path d="M6 6h9" stroke="#6b4a2b" stroke-width="2"/></svg></span>';
+
 function renderTile(element, index) {
   skipped[index] = 0;
   const tile = state.tiles[index];
@@ -2723,6 +2727,8 @@ function renderTile(element, index) {
   if (pickAt >= 0) nextHtml += `<span class="pick-badge" aria-hidden="true">✓${pickAt + 1}</span>`;
   // Written once here, after the water class is known. Compared with the live value, so classes
   // added elsewhere (such as the range highlight) are still wiped as before.
+  const sign = townAt(state, index);
+  if (sign) nextHtml += SIGNPOST;
   const className = classes.join(' ');
   if (element.className !== className) element.className = className;
   // Redraw only real changes, so a new month does not interrupt a tap or replay an animation.
@@ -2742,6 +2748,7 @@ function renderTile(element, index) {
   else if (tile && !isBuilt(state, tile)) label += `, becoming ${withArticle(nameOf(tile.type))}, ready in ${readyMonth(tile)}`;
   else if (isHome(tile)) label += parts.length > 1 ? `, ${allPeople} people in all` : `, ${people} people`;
   if (wired) label += ', power line';
+  if (sign) label += `, signpost to ${TOWNS[sign].name}`;
   if (dry) label += ', no water';
   if (cloudy) label += ', cloudy';
   if (dark) label += ', no power';
@@ -3123,9 +3130,12 @@ $('budget-open').addEventListener('click', () => {
 $('budget-card').addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
-  const { tax, funding, loan } = button.dataset;
+  const { tax, funding, loan, deal, power, water } = button.dataset;
   if (button.classList.contains('budget-close')) closeBudget();
-  else if (loan) changeBudget(takeLoan(state, Number(loan)), `You borrowed $${loan}.`);
+  else if (deal) changeBudget(takeDeal(state, deal), `You made a deal with ${TOWNS[deal].name}.`);
+  else if ((power ?? water) !== undefined && button.getAttribute('aria-pressed') !== 'true') {
+    changeBudget(setEnergy(state, power !== undefined ? 'power' : 'water', Number(power ?? water)), `${power !== undefined ? 'Power' : 'Water'} trade changed.`);
+  } else if (loan) changeBudget(takeLoan(state, Number(loan)), `You borrowed $${loan}.`);
   else if (button.getAttribute('aria-pressed') !== 'true') {
     changeBudget(setBudget(state, { tax, funding }), tax ? `Tax is now ${tax}.` : `Service funding is now ${funding}.`);
   }

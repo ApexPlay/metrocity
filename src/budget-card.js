@@ -1,6 +1,11 @@
 // What the Town money panel says, as markup. The rules are in budget.js; main.js shows the panel and takes the taps.
 import { TAX, FUNDING, PUBLIC, LOANS, budgetOf, setBudget, loanProblem, takeLoan, paymentDue } from './budget.js';
 import { stats, hasExtra, working } from './game.js';
+import { picture } from './art.js';
+import {
+  TOWNS, CRATE_PAY, TRADE_MOST, SELL_PAY, BUY_PRICE, ENERGY, ENERGY_STEPS,
+  isMet, anyMet, offersOf, cratesOf, dealOf, energyOf, soldUnits, tradePay, monthOf,
+} from './trade.js';
 
 export const signed = (amount) => `${amount < 0 ? '−' : '+'}$${Math.abs(amount)}`;
 
@@ -39,6 +44,43 @@ function loanPart(state) {
   return `<div class="budget-loans">${offers}</div>`;
 }
 
+const TOWN_PICTURES = { fernbrook: 'farm', copperhill: 'factory', lakemere: 'cinema' };
+
+function townCard(state, id) {
+  const player = state.current;
+  const town = TOWNS[id];
+  const deal = dealOf(state, player, id);
+  const met = isMet(state, id);
+  const crates = deal?.crates ?? offersOf(state)[id];
+  const have = cratesOf(state, player, id);
+  const left = deal ? Math.ceil((deal.until - monthOf(state)) / 12) : 0;
+  const status = !met
+    ? `Not met yet. Build a road to its signpost on ${town.where}.`
+    : deal ? `✓ Deal: ${Math.min(have, crates)} of ${crates} crates sent. ${left} ${left === 1 ? 'year' : 'years'} left.`
+      : `${town.from} You make ${have}.`;
+  return `<div class="town-card"><span class="town-picture" aria-hidden="true">${picture(TOWN_PICTURES[id])}</span>
+    <div><b>${town.name}</b> wants ${town.wants}<small>${status}</small></div>
+    <button type="button" class="budget-choice" data-deal="${id}" ${met && !deal ? '' : 'disabled'}>
+      <b>Deal</b><small>${crates} crates, $${crates * CRATE_PAY} a year</small></button></div>`;
+}
+
+function energyPart(state, kind) {
+  const player = state.current;
+  const chosen = energyOf(state, player, kind);
+  const word = (units) => (units ? `${units < 0 ? 'Buy' : 'Sell'} ${Math.abs(units)}` : 'None');
+  const buttons = ENERGY_STEPS.map((units) => `<button type="button" class="budget-choice" data-${kind}="${units}" aria-pressed="${units === chosen}" ${
+    units && !anyMet(state) ? 'disabled' : ''}><b>${word(units)}</b></button>`).join('');
+  const sold = chosen > 0 ? ` You have ${soldUnits(state, player, kind)} spare to sell.` : '';
+  return `<p>Spare ${kind}: sell for $${SELL_PAY} a unit, buy for $${BUY_PRICE}.${sold}</p><div class="town-energy" role="group" aria-label="Trade ${kind}">${buttons}</div>`;
+}
+
+function neighborsPart(state) {
+  return `<fieldset><legend>Neighbors</legend>
+    <p>Trade now: <b>${signed(tradePay(state, state.current))} a year</b>, at most $${TRADE_MOST}.</p>
+    ${Object.keys(TOWNS).map((id) => townCard(state, id)).join('')}
+    ${ENERGY.filter((kind) => hasExtra(state, kind)).map((kind) => energyPart(state, kind)).join('')}</fieldset>`;
+}
+
 // start: what a year brought in when the panel was opened.
 export function budgetHtml(state, start, cityLabel) {
   const player = state.current;
@@ -53,6 +95,7 @@ export function budgetHtml(state, start, cityLabel) {
     ${choices(state, 'tax', TAX, TAX_WORDS[tax](moving), 'Tax')}
     ${choices(state, 'funding', FUNDING, `${FUNDING_WORDS[funding]} ${count}`, 'Services')}
     <fieldset><legend>Loan</legend>${loanPart(state)}</fieldset>
+    ${neighborsPart(state)}
     <p class="budget-wait">The clock waits while this is open. Undo takes a change back.</p>`;
 }
 

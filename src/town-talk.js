@@ -1,5 +1,6 @@
 // What the Mayor and the townspeople say. Everything here is worked out from the real state of the game: no text
 // promises an effect the rules do not have. No browser needed, so all of it is tested.
+import { TOWNS, townAt, isMet, dealOf, makesFor } from './trade.js';
 import {
   BUILDINGS, CITY_LEVELS, CIVIC, COLS, ENDLESS_GOALS, SERVICES, STAR_GOALS, cityLevel, demand, isHome, isPark, kindOf, countNearby, reachOf,
   residents, stats, whenFinished, wither, working,
@@ -126,8 +127,12 @@ const walkOf = (state, home, work) => {
 export function neighbourLine(state, index) {
   const tile = state.tiles[index];
   const type = working(state, tile);
-  if (!type) return '';
+  const sign = townAt(state, index);
+  const post = sign ? `Signpost to ${TOWNS[sign].name}, which wants ${TOWNS[sign].wants}. ${isMet(state, sign) ? 'Trade with it in Town money.' : 'A road here would reach it.'}` : '';
+  if (!type) return post;
   const kind = kindOf(type);
+  const sends = Object.keys(TOWNS).find((id) => dealOf(state, tile.owner, id) && isMet(state, id) && makesFor(id, type));
+  if (sends) return `Sends ${TOWNS[sends].wants} to ${TOWNS[sends].name}.`;
   const walks = commutesCached(state);
   if (isHome(tile)) {
     const likes = ['park', ...CIVIC, ...SERVICES].filter((k) => countNearby(state, index, k)).map(the);
