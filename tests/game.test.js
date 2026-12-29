@@ -1071,3 +1071,14 @@ test('Night Crew doubles the cheapest of a group', () => {
   const short = { ...state, money: [2 * LEVEL_UP_COST + UPGRADE_COST, 0] };
   assert.equal(groupProblem(short, [spot(1), spot(2)], spot(0)), 'That one would cost more than you have.');
 });
+
+test('Moving homes: an unhappy home loses a family after half a year of months', () => {
+  const base = newGame('duo', null, { extras: { moving: true } });
+  const home = (ROWS / 2 - 1) * COLS + 8;
+  const tiles = [...base.tiles];
+  tiles[home] = { type: 'house', owner: 0 };
+  tiles[home + 1] = { type: 'factory', owner: 1 };
+  const start = { ...base, tiles };
+  const later = Array.from({ length: 6 }).reduce((state) => advanceMonth(state), start);
+  assert.equal(homeSize(later, home), homeSize(start, home) - 1);
+});

@@ -1,6 +1,7 @@
 // Data views: how well each tile is covered. Views only read the state and use the same
 // range helpers as the rules, so the map never disagrees with the score. No DOM.
-import { BUILDINGS, COLS, ROWS, countNearby, jobsOf, kindOf, working } from './game.js';
+import { BUILDINGS, COLS, ROWS, countNearby, isBuilt, isHome, jobsOf, kindOf, working } from './game.js';
+import { faceOf, landValue, moodOf } from './mood.js';
 
 export const LEVELS = ['none', 'low', 'good', 'great'];
 
@@ -13,6 +14,9 @@ const reachView = (id, name, legend, kinds) => ({
   id, name, legend, levels: coverage(kinds), source: (state, tile) => kinds.includes(kindOf(tile.type)),
 });
 
+// 0 is no finished home; then unhappy, fine and happy.
+const FACE_LEVEL = { unhappy: 1, fine: 2, happy: 3 };
+
 // How many jobs one workplace of the current city has: up to 3, up to 6, more.
 const jobLevel = (jobs) => (jobs > 6 ? 3 : jobs > 3 ? 2 : jobs > 0 ? 1 : 0);
 
@@ -23,6 +27,23 @@ export const VIEWS = [
   reachView('services', 'Schools and services', ['None nearby', '1 nearby', '2 nearby', '3 or more'],
     ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower']),
   reachView('smoke', 'Smoke', ['Clean air', 'Some smoke', 'Smoky', 'Very smoky'], ['factory']),
+  {
+    id: 'happy',
+    name: 'Happiness',
+    legend: ['No home', 'Unhappy', 'Fine', 'Happy'],
+    levels: (state) => SIZE().map((i) => {
+      const tile = state.tiles[i];
+      return isHome(tile) && isBuilt(state, tile) ? FACE_LEVEL[faceOf(moodOf(state, i))] : 0;
+    }),
+    source: () => false,
+  },
+  {
+    id: 'value',
+    name: 'Land value',
+    legend: ['1 coin or water', '2 coins', '3 coins', '4 or 5 coins'],
+    levels: (state) => SIZE().map((i) => Math.max(0, Math.min(3, landValue(state, i) - 1))),
+    source: () => false,
+  },
   {
     id: 'jobs',
     name: 'Jobs',
