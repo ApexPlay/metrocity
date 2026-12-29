@@ -1,5 +1,6 @@
 // Play help: where a game's view starts, what a spot would give, and demand in plain words.
 // Pure functions. Every number comes from the rules in game.js.
+import { AVENUE } from './traffic.js';
 import {
   BUILDINGS, COLS, MOUNTAINS, NEXT_LEVEL, RIVER_COL, ROWS,
   act, harmsGreenery, homeSize, incomeBreakdown, isBuilt, isHome, jobsOf, kindOf, monthsOf, priceOf, whenFinished, working,
@@ -54,6 +55,9 @@ export function buildPreview(state, tool, index) {
     const { name, cost } = LAND_TOOLS[tool];
     const lines = [LAND_TOOL_LINES[tool], 'Does not use up a build.'];
     return { title: `${name} · $${cost}`, lines };
+  }
+  if (tool === 'avenue') {
+    return { title: `${AVENUE.name} · $${priceOf(state, tool)}`, lines: [AVENUE.help, 'Does not use up a build.'] };
   }
   if (state.mountains[index]?.hill) {
     return { title: `Level the hill · $${MOUNTAINS.cost}`, lines: ['Frees this land.'] };
