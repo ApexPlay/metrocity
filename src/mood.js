@@ -2,7 +2,9 @@
 // game.js imports this file too, so nothing here may use game.js until a function is called,
 // and a mood never reads homeSize: the two would call each other.
 import { around, countNearby, hasExtra, homeSize, isBuilt, isHome, kindOf, neighbors, plantAt, smokeAt, wither, working } from './game.js';
+import { fireLevel, healthLevel, safetyLevel, smokeFrom } from './wellbeing.js';
 import { isWaterIn } from './terrain.js';
+import { fundingOf, taxMood } from './budget.js';
 
 export const MOOD_BASE = 50;
 export const HAPPY_AT = 65;
@@ -39,18 +41,24 @@ export function moodReasons(state, index) {
   const tile = state.tiles[index];
   const reasons = [];
   const add = (key, points, text) => points && reasons.push({ key, points, text });
-  const factories = count(state, index, ['factory']);
-  const mines = count(state, index, ['mine']);
-  const dirty = Math.min(2, factories + mines);
-  const smoky = Math.min(dirty, factories);
+  const smoke = smokeFrom(state, index);
   const beside = neighbors(index).some((n) => state.tiles[n]?.type === 'factory');
-  add('factory', -20 * smoky, beside ? 'The factory next door is smoky.' : 'A factory nearby is smoky.');
-  add('mine', -20 * (dirty - smoky), 'The mine nearby is noisy.');
+  // Smoke counts once, however many places make it. A mine too far off to smoke is still noisy.
+  if (smoke.level >= 2 && smoke.source === 'factory') {
+    add('factory', -20, beside ? 'The factory next door is smoky.' : 'A factory nearby is smoky.');
+  } else if (smoke.level >= 2) add('mine', -20, 'The mine nearby is dusty and noisy.');
+  else add('mine', count(state, index, ['mine']) ? -20 : 0, 'The mine nearby is noisy.');
+  const care = (key, level, low, high) => add(key, level === 0 ? -8 : level === 3 ? 4 : 0, level ? high : low);
+  care('safety', safetyLevel(state, index), 'There are mix-ups here: lost bikes and chalk on walls.', 'The street feels very safe.');
+  care('fire', fireLevel(state, index), 'No fire crew is close to the factory next door.', 'The fire crew is close by.');
+  care('health', healthLevel(state, index), 'It is hard to stay healthy here.', 'Everybody here feels healthy.');
   add('jobs', jobless(state, tile?.owner) >= JOBLESS_LIMIT ? -10 : 0, 'There are not enough jobs in town.');
   add('fun', 10 * Math.min(2, count(state, index, FUN)), 'It is nice to have a park or music nearby.');
-  add('service', 6 * Math.min(3, count(state, index, SERVICES)), 'Good town services are close by.');
+  add('service', 6 * Math.min(3, count(state, index, SERVICES)) * fundingOf(state, state.tiles[index].owner).mood, 'Good town services are close by.');
   add('shop', 5 * Math.min(2, count(state, index, SHOPS)), 'The shops are handy.');
   add('green', greenBeside(state, index) ? 4 : 0, 'The trees and flowers next door look lovely.');
+  const tax = isHome(state.tiles[index]) ? taxMood(state, state.tiles[index].owner) : 0;
+  add('tax', tax, tax < 0 ? 'Taxes are high.' : 'Low taxes are welcome.');
   return reasons.sort((a, b) => (a.points < 0) === (b.points < 0) ? Math.abs(b.points) - Math.abs(a.points) : a.points - b.points);
 }
 
@@ -67,7 +75,12 @@ export function moodTip(state, index) {
   const has = (key, most) => (reasons.find((r) => r.key === key)?.points ?? 0) >= most;
   let help = '';
   if (face !== 'happy') {
-    if (reasons[0]?.key === 'jobs') help = 'More jobs would help.';
+    const worst = reasons[0]?.points < 0 ? reasons[0].key : null;
+    if (worst === 'jobs') help = 'More jobs would help.';
+    else if (worst === 'tax') help = 'A lower tax would help.';
+    else if (worst === 'safety') help = 'A police station would help.';
+    else if (worst === 'fire') help = 'A fire station or water tower would help.';
+    else if (worst === 'health') help = 'A clinic would help.';
     else if (!has('fun', 20)) help = 'A park would help.';
     else if (!has('service', 18)) help = 'A school or clinic would help.';
     else if (!has('shop', 10)) help = 'A shop would help.';

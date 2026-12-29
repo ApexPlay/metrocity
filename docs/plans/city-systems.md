@@ -6,7 +6,7 @@ Give players around 13 a deeper city to run: change your mind about anything you
 city is doing on the map, keep people happy, take on scenario towns, and switch on bigger systems
 (power, water, zones, surprises) when you want more to think about.
 
-Written against version 1.31.2. Sixteen releases, 1.32.0 to 1.47.0. Each is one branch, one pull request
+Written against version 1.31.2. Sixteen releases, 1.32.0 to 1.48.0. Each is one branch, one pull request
 and one coding agent, and the game is complete and playable after each one.
 
 | Version | Release | On by default? | Needs |
@@ -16,17 +16,20 @@ and one coding agent, and the game is complete and playable after each one.
 | 1.34.0 | 4. Scenario towns | Own picker | 1 |
 | 1.35.0 | 14. Land tools | Yes | 1 |
 | 1.36.0 | 3. Happy homes and land value | Faces yes, moving out is an extra | 2 |
-| 1.37.0 | 5. Town money: tax, funding, loans | Yes, starts neutral | 3 |
-| 1.38.0 | 6. Clean air, safety and health | Views yes, effects with "Happy homes" | 3 |
-| 1.39.0 | 7. Busy roads | Views yes, effects are an extra | 3 |
-| 1.40.0 | 8. Buses | Yes | 7 |
-| 1.41.0 | 9. Rail and highway | Yes | 8 |
-| 1.42.0 | 10. Power | Extra | 3 |
-| 1.43.0 | 11. Water and sewage | Extra | 10 |
-| 1.44.0 | 12. Garbage and recycling | Extra | 6 |
-| 1.45.0 | 13. Zones | Extra | 3 |
-| 1.46.0 | 15. Neighbor towns and trade | Yes | 5 |
-| 1.47.0 | 16. Surprises | Extra | 6, 10, 11 |
+| 1.38.0 | 5. Town money: tax, funding, loans | Yes, starts neutral | 3 |
+| 1.39.0 | 6. Clean air, safety and health | Views yes, effects with "Happy homes" | 3 |
+| 1.40.0 | 7. Busy roads | Views yes, effects are an extra | 3 |
+| 1.41.0 | 8. Buses | Yes | 7 |
+| 1.42.0 | 9. Rail and highway | Yes | 8 |
+| 1.43.0 | 10. Power | Extra | 3 |
+| 1.44.0 | 11. Water and sewage | Extra | 10 |
+| 1.45.0 | 12. Garbage and recycling | Extra | 6 |
+| 1.46.0 | 13. Zones | Extra | 3 |
+| 1.47.0 | 15. Neighbor towns and trade | Yes | 5 |
+| 1.48.0 | 16. Surprises | Extra | 6, 10, 11 |
+
+The versions above are the planned order. Each release takes the next free one when it merges (1.37.0 went to "Level Up
+several", which is not in this table).
 
 ## Rules for every release
 
@@ -189,7 +192,7 @@ Extras can't be chosen for a scenario; a scenario may switch some on. Later rele
 
 **Tests** `tests/scenarios.test.js`: each start is legal (road beside every building, nothing on water); goals start undone; a scripted plan wins each; save round trip; normal games unchanged.
 
-## 1.37.0: Town money
+## 1.38.0: Town money
 
 **Rules** All start at the setting that gives today's numbers.
 - **Tax**: low, normal, high. $1.50, $2 or $2.50 per person, rounded down per city. Mood +10, 0, -15.
@@ -199,6 +202,12 @@ Extras can't be chosen for a scenario; a scenario may switch some on. Later rele
 - Income shown before the change and after it, so there are no traps.
 - If "Moving homes" is off, high tax would be free money. So in those games high tax also makes each home hold 1 person less (not below 1), and low tax has no bonus.
 
+**As built**
+- 1.37.0 went to "Level Up several", so this and the later releases moved up by one version.
+- Funding covers fire, police, post office, water tower, school, library and clinic. Small gives them range 1 and full range 3 (the water tower already has range 3).
+- The funding cost or saving is a yearly income line, paid in monthly twelfths like other income, so a "turn" here is a year.
+- A loan payment comes out at the end of the borrower's own turn and is not an income line.
+
 **Code** New `src/budget.js`: `TAX`, `FUNDING`, `LOANS`, `setBudget`, `takeLoan`, `payLoan`. `incomeBreakdown` adds tax, funding and loan lines; `tallyKey` adds `budget`. `src/mood.js` reads tax and funding. `showReport` lists them.
 
 **Save** Optional `budget: [{ tax, funding, loan }]` per city.
@@ -207,7 +216,7 @@ Extras can't be chosen for a scenario; a scenario may switch some on. Later rele
 
 **Tests** `tests/budget.test.js`: normal equals today; each level; a loan is repaid exactly; no loan near the end; no combination wins on every count; neither player gains from going first.
 
-## 1.38.0: Clean air, safety and health
+## 1.39.0: Clean air, safety and health
 
 **Rules** Four levels from 0 to 3 per tile, all worked out from the state.
 - **Smoke**: factory 3 beside it, 2 at two steps, 1 at three; mine one less. Each tree, park or greenhouse within 2 steps takes 1 away.
@@ -224,7 +233,11 @@ Extras can't be chosen for a scenario; a scenario may switch some on. Later rele
 
 **Tests** `tests/wellbeing.test.js`: levels by distance, clamping at 0 and 3, trees, no double counting, balance script unchanged.
 
-## 1.39.0: Busy roads
+**As built (1.39.0)** Safety starts at 0 in a town of 60 people or more, or "mix-ups" could never happen. Health 0 cannot
+be reached until release 11 (cloudy water). Smoke 2 and 3 cost the same -20, and a mine too far off to smoke still costs
+-20 for noise. Service funding changes how far police, fire, water towers and clinics reach, so it changes these levels too.
+
+## 1.40.0: Busy roads
 
 **Rules**
 - Each home sends its people to the nearest free jobs by road, and visitors to the nearest shop. A road's load is the people crossing it in a day. Quiet under 12, busy from 12 to 23, jammed from 24.
@@ -240,7 +253,7 @@ Extras can't be chosen for a scenario; a scenario may switch some on. Later rele
 
 **Tests** `tests/traffic.test.js`: load on a line, a fork and a loop; a second road lowers it; limits; avenue; under 15 ms for a full 64x64 town; both cities share roads.
 
-## 1.40.0: Buses
+## 1.41.0: Buses
 
 **Rules** New **Travel** tab: Road, Avenue, Bus stop, Station, Dock (Station and Dock move from Fun; Road also stays in Town).
 - **Bus stop**: $30, 1 month, 1 job at $2, no build used, beside a road, at least 3 steps from another stop.
@@ -252,7 +265,7 @@ Extras can't be chosen for a scenario; a scenario may switch some on. Later rele
 
 **Tests** `tests/transport.test.js`: one stop does nothing; joined and unjoined stops; load falls by half and never below 0; spacing; undo.
 
-## 1.41.0: Rail and highway
+## 1.42.0: Rail and highway
 
 **Rules**
 - **Track**: $10 a tile, no build, dry land or $20 over water. May cross a road as a level crossing, straight only.
@@ -267,9 +280,9 @@ Extras can't be chosen for a scenario; a scenario may switch some on. Later rele
 
 **Tests** Joined track; crossings; a highway is not a building's road; bulldozing each; trip counts with bus and rail together.
 
-This is the largest art job. If it grows, ship rail as 1.41.0 and highway as its own release after it.
+This is the largest art job. If it grows, ship rail as 1.42.0 and highway as its own release after it.
 
-## 1.42.0: Power
+## 1.43.0: Power
 
 **Rules** Extra **Power and lights**.
 - Power runs along roads, so a town on one road network needs no wires. **Power line** ($5 a tile, no build, dry land) joins separate networks.
@@ -286,7 +299,7 @@ This is the largest art job. If it grows, ship rail as 1.41.0 and highway as its
 
 **Tests** `tests/networks.test.js`: join, split by the bulldozer, furthest first, ties by index, first year, off is unchanged, both cities share.
 
-## 1.43.0: Water and sewage
+## 1.44.0: Water and sewage
 
 **Rules** Extra **Water and pipes**. Pipes run under roads by themselves; there is no second layer to draw.
 - **Pump** ($60, 2 months, one build, beside water) gives 20. A water tower gives 8 anywhere. Homes use 1 or 2, factories 2, others 1.
@@ -301,7 +314,7 @@ This is the largest art job. If it grows, ship rail as 1.41.0 and highway as its
 
 **Tests** Supply, shortage order, no works under 20 people, cloudy tiles, clearing up, each extra alone and both together.
 
-## 1.44.0: Garbage and recycling
+## 1.45.0: Garbage and recycling
 
 **Rules** Extra **Clean streets**. Each home makes 1 bag a month per 4 people, a shop or factory 1.
 - **Recycling yard** ($70, 3 months, one build, 3 jobs at $5) collects 15 bags a month within 12 road steps. **Compost garden** ($50, 2 months, one build) collects 5 within 6 and looks like a small park.
@@ -314,7 +327,7 @@ This is the largest art job. If it grows, ship rail as 1.41.0 and highway as its
 
 **Tests** `tests/garbage.test.js`: rates, reach by road, limit of 3, catching up, both cities, undo.
 
-## 1.45.0: Zones
+## 1.46.0: Zones
 
 **Rules** Extra **Growing zones**. Building by hand still works as before.
 - Zones: **Homes**, **Shops**, **Work**. $5 a tile, no build, dry empty land beside a road or one tile behind such a tile. At most 12 empty zoned tiles per city.
@@ -344,7 +357,7 @@ This is the largest art job. If it grows, ship rail as 1.41.0 and highway as its
 
 **Tests** `tests/land.test.js`: each refusal, bridges over a pond, a filled tile takes a building, trees give mood when grown, limits a year, released maps unchanged.
 
-## 1.46.0: Neighbor towns and trade
+## 1.47.0: Neighbor towns and trade
 
 **Rules** Three made-up towns at the map edge: **Fernbrook** (wants food), **Copperhill** (wants goods), **Lakemere** (wants visitors).
 - A town is met when a road, track or dock reaches its edge spot, marked with a signpost.
@@ -361,7 +374,7 @@ This is the largest art job. If it grows, ship rail as 1.41.0 and highway as its
 
 **Tests** `tests/trade.test.js`: reaching a town, pay, the $30 cap, running out, the same offers after undo and reload, spots are dry on all maps.
 
-## 1.47.0: Surprises
+## 1.48.0: Surprises
 
 **Rules** Extra **Surprises**, with **Gentle** (one every 4 years) and **Lively** (every 2). None in the first 3 years or the last year. A forecast in the news comes 2 months ahead and names what helps.
 

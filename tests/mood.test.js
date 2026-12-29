@@ -24,11 +24,11 @@ test('each thing near a home raises or lowers its mood, up to its cap', () => {
   assert.equal(points(), 50);
   assert.equal(points('factory'), 30);
   assert.equal(points('mine'), 30);
-  assert.equal(points('factory', 'factory', 'mine'), 10);
-  assert.equal(points('park'), 60);
-  assert.equal(points('park', 'park', 'park'), 70);
+  assert.equal(points('factory', 'factory', 'mine'), 30); // Smoke counts once.
+  assert.equal(points('park'), 64); // A park also makes a small town's street very safe.
+  assert.equal(points('park', 'park', 'park'), 74);
   assert.equal(points('school'), 56);
-  assert.equal(points('school', 'library', 'clinic', 'post'), 68);
+  assert.equal(points('school', 'library', 'clinic', 'post'), 72);
   assert.equal(points('shop'), 55);
   // A cafe and a bakery reach only the tiles they touch.
   assert.equal(moodOf(town([home, [ROAD - 1, 7, 'cafe'], [ROAD - 1, 9, 'bakery'], [ROAD + 1, 8, 'shop']]), HOME), 60);
@@ -41,8 +41,8 @@ test('the face turns at 35 and at 65', () => {
 });
 
 test('tapping a home says how it feels, why, and what would help', () => {
-  assert.equal(moodTip(town([home, [ROAD - 1, 9, 'factory']]), HOME), 'Unhappy, 30. The factory next door is smoky. A park would help.');
-  assert.equal(moodReasons(town([home, ...beside('factory', 'park')]), HOME)[0].key, 'factory');
+  assert.equal(moodTip(town([home, [ROAD - 1, 9, 'factory']]), HOME), 'Unhappy, 22. The factory next door is smoky. A park would help.');
+  assert.equal(moodReasons(town([home, ...beside('factory', 'shop')]), HOME)[0].key, 'factory');
 });
 
 test('cities are counted apart, with what bothers the unhappy homes most', () => {

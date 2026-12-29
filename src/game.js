@@ -6,6 +6,7 @@ import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from 
 import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
 import { moveMonth } from './mood.js';
 import { SCENARIOS, goalsOf, scenarioOf } from './scenarios.js';
+import { TAX, PUBLIC, taxOf, fundingOf, payLoan, settleLoans } from './budget.js';
 
 export { COLS, RIVER_COL, ROWS, isWater };
 export const BUILDS_PER_TURN = 3;
@@ -232,7 +233,6 @@ const MAX_EFFECTS = 2;
 // Each kind of town service near a home adds one person, up to SERVICE_MAX together. A second one of a kind adds nothing. Volunteer Brigade doubles what each kind adds.
 export const SERVICES = ['fire', 'police', 'post', 'watertower'];
 const SERVICE_MAX = 2;
-const TAX_PER_PERSON = 2;
 
 // Solo star goals, in points.
 export const STAR_GOALS = [300, 600, 900];
@@ -508,7 +508,10 @@ export function reach(type, index, extra = 0) {
 
 // The reach of a building that belongs to this city: its services may reach farther.
 export function reachOf(state, type, index, owner) {
-  return reach(type, index, bonus(state, owner, 'range', kindOf(type)));
+  const kind = kindOf(type);
+  const extra = bonus(state, owner, 'range', kind);
+  const funded = PUBLIC.includes(kind) ? fundingOf(state, owner).range : null;
+  return funded ? around(index, funded + extra) : reach(type, index, extra);
 }
 
 // The most any upgrade adds to a service's reach.
@@ -530,8 +533,8 @@ export function around(index, range) {
 // The working buildings of this kind that reach a tile: upgraded ones too, but no parks that have withered.
 // The building's own city decides how far a service reaches.
 function nearby(state, index, kind) {
-  const service = SERVICES.includes(kind);
-  return reach(kind, index, service ? WIDEST : 0).filter((n) => {
+  const service = PUBLIC.includes(kind);
+  return (service ? around(index, FAR_RANGE + WIDEST) : reach(kind, index)).filter((n) => {
     const type = wither(state, n) < 1 && working(state, state.tiles[n]);
     return type && kindOf(type) === kind && (!service || reachOf(state, kind, n, state.tiles[n].owner).includes(index));
   });
@@ -578,7 +581,9 @@ export function homeSize(state, index) {
     + civic * CIVIC_BOOST + millBoost(state, index, 'windmill') + millBoost(state, index, 'waterwheel')
     + millBoost(state, index, 'cafe', 'bakery') + millBoost(state, index, 'bandstand', 'cinema') + services);
   // With Moving homes, a family may have moved out of an unhappy home, or one more into a happy one.
-  return hasExtra(state, 'moving') ? Math.max(0, size + (tile.moved ?? 0)) : size;
+  if (hasExtra(state, 'moving')) return Math.max(0, size + (tile.moved ?? 0));
+  // Without Moving homes, a high tax leaves room for one person less, but never an empty home.
+  return size > 1 ? size - taxOf(state, tile.owner).fewer : size;
 }
 
 export function residents(state, index) {
@@ -631,7 +636,7 @@ const tallies = new WeakMap();
 // Everything income and score are made of, as labelled parts. Yearly income is the sum of the money parts, points the sum of the score parts.
 // Everything besides the tiles and the land that can change what a city earns. Kept in one place for the cache below.
 export function tallyKey(state) {
-  return `${state.year}:${state.month}:${state.over}:${state.upgrades.join(';')}`;
+  return `${state.year}:${state.month}:${state.over}:${state.upgrades.join(';')}:${JSON.stringify(state.budget ?? '')}`;
 }
 
 export function incomeBreakdown(state, player) {
@@ -647,10 +652,12 @@ function tally(state, player) {
   const ev = currentEvent(state);
   const open = new Map(WORKPLACES.map((building) => [building, 0]));
   let eventBonus = 0;
+  let services = 0;
   state.tiles.forEach((tile, index) => {
     const type = working(state, tile);
     if (!type || tile.owner !== player) return;
     people += residents(state, index);
+    if (PUBLIC.includes(kindOf(type))) services++;
     const building = BUILDINGS[type];
     if (building.jobs) open.set(building, open.get(building) + jobsOf(state, type, player));
     if (ev && kindOf(type) === ev.target) eventBonus += ev.bonus;
@@ -664,12 +671,15 @@ function tally(state, player) {
     workers += hired;
     if (hired) pay.set(building.name, (pay.get(building.name) ?? 0) + hired * building.pay);
   }
-  const money = [{ label: 'Taxes from homes', amount: people * TAX_PER_PERSON }];
+  const tax = taxOf(state, player);
+  const funding = fundingOf(state, player);
+  const money = [{ label: tax === TAX.normal ? 'Taxes from homes' : `Taxes from homes (${tax.name.toLowerCase()} tax)`, amount: Math.floor(people * tax.perPerson) }];
   for (const [name, amount] of pay) money.push({ label: `Pay from ${name} jobs`, amount });
   money.push(
     { label: 'Mine bonus', amount: supply(state, player).supplied * supplyBonus(state, player) },
     { label: 'Grinding wheat', amount: grinding(state, player).income },
     { label: ev ? ev.title : 'Event bonus', amount: eventBonus },
+    { label: funding.yearly > 0 ? 'Saved on services' : 'Full service funding', amount: services * funding.yearly },
   );
   const score = [
     { label: 'People x10', amount: people * 10 },
@@ -1010,8 +1020,8 @@ function payMonth(state) {
   const owed = state.change.map((change, player) => change + stats(state, player).income);
   return {
     ...state,
-    money: state.money.map((money, player) => money + Math.floor(owed[player] / MONTHS.length)),
-    change: owed.map((twelfths) => twelfths % MONTHS.length),
+    money: state.money.map((money, player) => Math.max(0, money + Math.floor(owed[player] / MONTHS.length))),
+    change: owed.map((twelfths) => ((twelfths % MONTHS.length) + MONTHS.length) % MONTHS.length),
   };
 }
 
@@ -1031,15 +1041,17 @@ export function advanceMonth(state) {
   return endTurn(paid);
 }
 
-export function endTurn(state) {
-  if (state.over) return state;
+export function endTurn(before) {
+  if (before.over) return before;
+  // A loan is paid at the end of its own city's turn, so both players get the same time for it.
+  const state = payLoan(before, before.current);
   const { players } = MODES[state.mode];
   const years = yearsOf(state);
   const current = (state.current + 1) % players;
   const year = current === 0 ? state.year + 1 : state.year;
   // A game only ends when a year does, so both players have had the same number of turns.
   if (current === 0 && (state.finishing || (!state.endless && year >= START_YEAR + years))) {
-    return { ...state, buildsLeft: 0, over: true };
+    return { ...settleLoans(state), buildsLeft: 0, over: true };
   }
   const month = current * turnLength(state.mode);
   return { ...state, current, year, month, buildsLeft: buildsPerTurn(state, current) };

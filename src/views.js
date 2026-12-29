@@ -2,6 +2,7 @@
 // range helpers as the rules, so the map never disagrees with the score. No DOM.
 import { BUILDINGS, COLS, ROWS, countNearby, isBuilt, isHome, jobsOf, kindOf, working } from './game.js';
 import { faceOf, landValue, moodOf } from './mood.js';
+import { WORDS, fireLevel, healthLevel, safetyLevel, smokeLevel } from './wellbeing.js';
 
 export const LEVELS = ['none', 'low', 'good', 'great'];
 
@@ -11,7 +12,13 @@ const SIZE = () => Array.from({ length: COLS * ROWS }, (_, i) => i);
 const coverage = (kinds) => (state) => SIZE().map((i) => Math.min(3, kinds.reduce((sum, kind) => sum + countNearby(state, i, kind), 0)));
 
 const reachView = (id, name, legend, kinds) => ({
-  id, name, legend, levels: coverage(kinds), source: (state, tile) => kinds.includes(kindOf(tile.type)),
+  id, name, group: 'People', legend, levels: coverage(kinds), source: (state, tile) => kinds.includes(kindOf(tile.type)),
+});
+
+// One of the four wellbeing levels on every tile. `kinds` are the buildings that change it.
+const careView = (id, name, group, levelOf, kinds) => ({
+  id, name, group, legend: WORDS[id], levels: (state, player) => SIZE().map((i) => levelOf(state, i, player)),
+  source: (state, tile) => kinds.includes(kindOf(tile.type)),
 });
 
 // 0 is no finished home; then unhappy, fine and happy.
@@ -26,9 +33,9 @@ export const VIEWS = [
   reachView('shops', 'Cafes and bakeries', ['None nearby', '1 nearby', '2 nearby', '3 or more'], ['cafe', 'bakery']),
   reachView('services', 'Schools and services', ['None nearby', '1 nearby', '2 nearby', '3 or more'],
     ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower']),
-  reachView('smoke', 'Smoke', ['Clean air', 'Some smoke', 'Smoky', 'Very smoky'], ['factory']),
   {
     id: 'happy',
+    group: 'People',
     name: 'Happiness',
     legend: ['No home', 'Unhappy', 'Fine', 'Happy'],
     levels: (state) => SIZE().map((i) => {
@@ -37,8 +44,13 @@ export const VIEWS = [
     }),
     source: () => false,
   },
+  careView('safety', 'Safety', 'People', safetyLevel, ['police', 'park']),
+  careView('health', 'Health', 'People', healthLevel, ['clinic']),
+  careView('smoke', 'Smoke', 'City', smokeLevel, ['factory', 'mine', 'park']),
+  careView('fire', 'Fire care', 'City', fireLevel, ['fire', 'watertower']),
   {
     id: 'value',
+    group: 'City',
     name: 'Land value',
     legend: ['1 coin or water', '2 coins', '3 coins', '4 or 5 coins'],
     levels: (state) => SIZE().map((i) => Math.max(0, Math.min(3, landValue(state, i) - 1))),
@@ -46,6 +58,7 @@ export const VIEWS = [
   },
   {
     id: 'jobs',
+    group: 'City',
     name: 'Jobs',
     legend: ['No jobs here', '1 to 3 jobs', '4 to 6 jobs', '7 jobs or more'],
     levels: (state, player) => SIZE().map((i) => {
@@ -56,6 +69,8 @@ export const VIEWS = [
     source: (state, tile) => Boolean(BUILDINGS[tile.type].jobs) && tile.owner === state.current,
   },
 ];
+
+export const VIEW_GROUPS = ['People', 'City'];
 
 export const viewById = (id) => VIEWS.find((view) => view.id === id) ?? VIEWS[0];
 

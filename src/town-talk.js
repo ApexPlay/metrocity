@@ -77,6 +77,9 @@ const BOTHERS = {
   factory: 'The smoke keeps our windows shut.',
   mine: 'The mine is noisy at breakfast.',
   jobs: 'My cousin is still looking for a job.',
+  safety: 'Someone drew chalk all over our wall.',
+  fire: 'We wish the fire crew were closer.',
+  health: 'A clinic nearby would be nice.',
 };
 
 const mine = (state, player) => state.tiles.flatMap((tile, index) => (tile?.owner === player && working(state, tile) ? [index] : []));

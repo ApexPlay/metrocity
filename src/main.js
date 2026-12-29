@@ -24,7 +24,10 @@ import { goalList, scenarioCards, starRow } from './scenario-menu.js';
 import { createPeople } from './people.js';
 import { bubbleFor, demandFact, mayorMood, mayorPicture, neighbourLine, nextGoal, personCard, quoteFor } from './town-talk.js';
 import { createSmoke } from './motion.js';
-import { comingSoon, nextView, viewById, viewText } from './views.js';
+import { budgetOf, setBudget, takeLoan } from './budget.js';
+import { budgetHtml, budgetReport, signed } from './budget-card.js';
+import { VIEWS, VIEW_GROUPS, comingSoon, nextView, viewById, viewText } from './views.js';
+import { wellbeingTip } from './wellbeing.js';
 import { SPEEDS, SPEED_KEY, parseSpeed } from './speed.js';
 import { rotateCell, rotateLinks, rotatePoint, unrotateCell, unrotateDir, unrotatePoint } from './rotate.js';
 import { findJunctions, findRoutes, giveWay, placeOnRoutes, poseAt, timeRoute } from './traffic.js';
@@ -679,6 +682,7 @@ function open(game, saved = false) {
   if (saved) message = state.over ? 'Here is your finished city.' : 'Welcome back! Press Resume when you are ready.';
   $('menu').hidden = true;
   $('game').hidden = false;
+  $('budget-card').hidden = true;
   syncBreeze();
   moveFocus((ROWS / 2 - 1) * COLS + Math.max(0, RIVER_COL - 1));
   render();
@@ -688,6 +692,52 @@ function open(game, saved = false) {
 
 function readSave() {
   try { return localStorage.getItem(SAVE_KEY); } catch { return null; }
+}
+
+// The Town money panel always shows the city whose turn it is.
+let budgetStart = 0; // What a year brought in when the panel was opened.
+
+function openBudget() {
+  if (state.over) {
+    message = 'The game is over.';
+    render();
+    return;
+  }
+  $('report').hidden = true;
+  budgetStart = stats(state, state.current).income;
+  $('budget-card').hidden = false;
+  renderBudget();
+  $('budget-card').querySelector('.budget-close').focus();
+}
+
+function closeBudget() {
+  if ($('budget-card').hidden) return;
+  const inside = $('budget-card').contains(document.activeElement);
+  $('budget-card').hidden = true;
+  if (inside) ($('bar-menu').offsetParent ? $('bar-menu') : $('budget-open')).focus();
+}
+
+function renderBudget() {
+  const card = $('budget-card');
+  if (card.hidden) return;
+  if (state.over) { card.hidden = true; return; }
+  const button = card.contains(document.activeElement) && document.activeElement.closest('button');
+  const focus = button && (['tax', 'funding', 'loan'].filter((key) => button.dataset[key]).map((key) => `[data-${key}="${button.dataset[key]}"]`)[0] ?? '.budget-close');
+  card.innerHTML = budgetHtml(state, budgetStart);
+  if (state.mode === 'duo') card.querySelector('h2 span').textContent = ` · ${CITY_NAMES[state.current]}`;
+  if (focus) (card.querySelector(`${focus}:not([disabled])`) ?? card.querySelector('.budget-close')).focus();
+}
+
+function changeBudget(move, said) {
+  if (move.ok) {
+    history.push(state);
+    state = move.state;
+    message = said;
+    playBuild('road');
+  } else {
+    message = move.reason;
+  }
+  render();
 }
 
 // Keeps this city on the device. A city nothing has happened to yet is not worth replacing an older one for.
@@ -788,6 +838,7 @@ function setLength(noEnd, remember = true) {
 }
 
 function showMenu() {
+  $('budget-card').hidden = true;
   $('game').hidden = true;
   $('menu').hidden = false;
   syncBreeze();
@@ -1058,7 +1109,7 @@ function aboutTile(index) {
     const people = residents(state, index);
     const kind = tile.owner != null && state.mode === 'duo' ? `${CITY_NAMES[tile.owner]}'s ` : '';
     const rent = forRent(state, index) ? ' For rent until a family moves back.' : '';
-    return `${kind}${b.name}: ${people} people living here (${b.help}) ${moodTip(state, index)}${rent}`;
+    return `${kind}${b.name}: ${people} people living here (${b.help}) ${moodTip(state, index)} ${wellbeingTip(state, index)}${rent}`;
   }
   if (tile.type === 'factory') {
     const extra = supply(state, tile.owner).supplied > 0 ? ` Coal & iron bonus +$${supplyBonus(state, tile.owner)}/yr!` : '';
@@ -1212,6 +1263,7 @@ function tick() {
   if (!state || state.over || $('game').hidden || $('dialog').open || document.hidden) return;
   if (paused || held) return;
   if ($('report').getClientRects().length) return; // The clock waits while the Mayor's Report is on screen.
+  if (!$('budget-card').hidden) return; // And while Town money is open.
   monthMs += passed * speed;
   if (monthMs >= MONTH_MS) {
     monthMs -= MONTH_MS;
@@ -1263,6 +1315,10 @@ function nextMonth() {
   history = [];
   hovered = null;
   endPicking();
+  closeBudget();
+  // A loan payment is not part of what the city earned.
+  const paid = (budgetOf(before, before.current).loan?.owed ?? 0) - (budgetOf(state, before.current).loan?.owed ?? 0);
+  yearBook.earned[before.current] += paid;
   message = state.mode === 'duo'
     ? `${CITY_NAMES[state.current]}, your turn. You have ${buildsPerTurn(state)} new builds.`
     : `Happy ${state.year}! You have ${buildsPerTurn(state)} new builds.`;
@@ -1284,7 +1340,7 @@ function nextMonth() {
     playTurn();
   }
   if (state.over) $('report').hidden = true;
-  else showReport(before.current);
+  else showReport(before.current, paid);
   render();
   save();
   if (state.over) showResult();
@@ -1302,7 +1358,7 @@ const REPORT_KEY = 'metrocity-report';
 let reportsOn = true;
 try { reportsOn = localStorage.getItem(REPORT_KEY) !== 'off'; } catch { /* storage may be blocked */ }
 let reportTimer = 0;
-function showReport(player) {
+function showReport(player, paid = 0) {
   const { people: now } = stats(state, player);
   const grown = now - yearBook.people[player];
   const earned = Math.round(yearBook.earned[player]);
@@ -1317,7 +1373,8 @@ function showReport(player) {
   card.innerHTML = `<span class="mayor-face">${mayorPicture(mayorMood(state, player), newSeason())}</span>
     <h2>Mayor's Report<span class="report-town"></span>${state.mode === 'duo' ? '' : ` ${state.year - 1}`}</h2>
     <button type="button" class="report-close" aria-label="Close the report">×</button>
-    <p class="report-sums"><b>+$${earned}</b> earned <b>${grown < 0 ? '−' : '+'}${Math.abs(grown)}</b> people</p>
+    <p class="report-sums"><b>${signed(earned)}</b> earned <b>${grown < 0 ? '−' : '+'}${Math.abs(grown)}</b> people</p>
+    ${budgetReport(state, player, paid) ? `<p class="report-budget">${budgetReport(state, player, paid)}</p>` : ''}
     <p class="report-goal"><b>Next:</b> ${nextGoal(state, player)}</p>
     ${quote ? `<p class="report-quote">“${quote.text}” <span>${quote.name}</span></p>` : ''}
     <p class="report-wait">The clock waits while you read.</p>`;
@@ -1676,6 +1733,7 @@ function render() {
   if ($('message').textContent !== message) $('message').textContent = message;
   renderPickUi();
   renderPlayers();
+  renderBudget();
   renderDemand();
   renderDataView();
   renderTiles();
@@ -2026,8 +2084,8 @@ function renderClock() {
 let cardsOpen = false; // On a phone, both city cards of a 2 player game also show jobs and points.
 let openTip = null; // Which income tooltip a tap or key press opened, e.g. "money-0"; kept across re-renders.
 
-const tipLines = (parts, empty) => parts.length
-  ? `<ul>${parts.map(({ label, amount }) => `<li><span>${label}</span> <b>+${amount}</b></li>`).join('')}</ul>`
+const tipLines = (parts, empty, unit = '') => parts.length
+  ? `<ul>${parts.map(({ label, amount }) => `<li><span>${label}</span> <b>${amount < 0 ? '−' : '+'}${unit}${Math.abs(amount)}</b></li>`).join('')}</ul>`
   : `<p>${empty}</p>`;
 
 function tipFor(id, label, text, html) {
@@ -2147,8 +2205,9 @@ function renderPlayers() {
         ${goalsCard}
         <p class="builds-row"${active ? ` data-hint-key="builds-${player}" data-hint="Builds\n${buildsLabel()}."` : ''}>${pips}<span>${builds}</span></p>
         <dl>
-          ${stat('money', player, 'Money', `$${money}`, `${sign('money')}$${money} <small>+$${income}</small>`, `Money: $${money}, and $${income} more each year`,
-            `<p>Each year you earn $${income}.</p>${tipLines(parts.money, 'Build homes and jobs to earn money.').replaceAll('<b>+', '<b>+$')}${mines}${wheat}`)}
+          ${stat('money', player, 'Money', `$${money}`, `${sign('money')}$${money} <small>${signed(income)}</small>`, `Money: $${money}, and $${Math.abs(income)} ${income < 0 ? 'less' : 'more'} each year`,
+            `<p>Each year you ${income < 0 ? 'pay' : 'earn'} $${Math.abs(income)}.</p>${tipLines(parts.money, 'Build homes and jobs to earn money.', '$')}${mines}${wheat}${
+              active ? '<button type="button" class="budget-btn">Town money</button>' : ''}`)}
           ${stat('people', player, 'People', people, sign('people') + people, `People: ${people}`, '<p>Everyone who lives in your city. Homes bring more.</p>')}
           ${stat('jobs', player, 'Jobs', jobs, sign('jobs') + jobs, `Jobs: ${jobs}`, '<p>Places to work. Shops, factories and farms bring more.</p>')}
           ${stat('points', player, 'Points', score, sign('points') + score, `Points: ${score}`, tipLines(parts.score, 'No points yet.'))}
@@ -2165,6 +2224,12 @@ $('players').addEventListener('click', (event) => {
   if (levelBtn) { showLevels(Number(levelBtn.closest('.player').dataset.player)); return; }
   if (event.target.closest('.goals-btn')) {
     ask({ title: `Goals of ${SCENARIOS[state.scenario].name}`, body: goalList(state), ok: 'Got it', onOk: () => {} });
+    return;
+  }
+  if (event.target.closest('.budget-btn')) {
+    openTip = null;
+    renderPlayers();
+    openBudget();
     return;
   }
   const button = event.target.closest('.tip-btn');
@@ -2203,7 +2268,7 @@ let dataKey = [];
 let dataLevels = [];
 // Redraws the layer only when the tiles, the month, the player or the view change.
 function renderDataView() {
-  const key = [state.tiles, tallyKey(state), state.current, state.upgrades, dataView, state.lastJobs];
+  const key = [state.tiles, state.plants, state.mountains, tallyKey(state), state.current, state.upgrades, dataView, state.lastJobs];
   if (key.length === dataKey.length && !key.some((part, i) => part !== dataKey[i])) return;
   dataKey = key;
   const on = dataView !== 'normal';
@@ -2223,6 +2288,7 @@ function renderDataView() {
   if (!on) return;
   const { name, legend } = viewById(dataView);
   $('views-name').textContent = name;
+  $('views-pick').value = dataView;
   $('views-legend').innerHTML = legend.map((text, level) => `<li><span class="swatch" data-level="${level}" aria-hidden="true"></span>${text}</li>`).join('');
 }
 
@@ -2806,6 +2872,23 @@ document.addEventListener('pointerdown', (event) => {
   if (window.matchMedia('(min-width: 860px)').matches && !event.target.closest?.('#bar-menu, #bar-more')) closeBarMenu();
 });
 $('report').addEventListener('click', () => { $('report').hidden = true; });
+$('budget-open').addEventListener('click', () => {
+  closeBarMenu();
+  openBudget();
+});
+$('budget-card').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { tax, funding, loan } = button.dataset;
+  if (button.classList.contains('budget-close')) closeBudget();
+  else if (loan) changeBudget(takeLoan(state, Number(loan)), `You borrowed $${loan}.`);
+  else if (button.getAttribute('aria-pressed') !== 'true') {
+    changeBudget(setBudget(state, { tax, funding }), tax ? `Tax is now ${tax}.` : `Service funding is now ${funding}.`);
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('dialog').open) closeBudget();
+});
 // The first tap anywhere else in the game puts the report away, so the clock runs again.
 $('game').addEventListener('pointerdown', (event) => { if (!$('report').contains(event.target)) $('report').hidden = true; }, true);
 $('report-toggle').setAttribute('aria-pressed', String(reportsOn));
@@ -2860,6 +2943,9 @@ $('views-next').addEventListener('click', () => {
   if (dataView === 'normal') ($('data-top').offsetParent ? $('data-top') : $('bar-menu')).focus();
 });
 $('views-close').addEventListener('click', () => setDataView('normal'));
+$('views-pick').innerHTML = VIEW_GROUPS.map((group) => `<optgroup label="${group}">${VIEWS
+  .filter((view) => view.group === group).map((view) => `<option value="${view.id}">${view.name}</option>`).join('')}</optgroup>`).join('');
+$('views-pick').addEventListener('change', (event) => setDataView(event.target.value));
 $('night-toggle').addEventListener('click', toggleNight);
 $('sound-toggle').addEventListener('click', toggleSound);
 $('upgrade-btn').addEventListener('click', doUpgrade);
@@ -2875,7 +2961,7 @@ $('rotate-right').addEventListener('click', () => rotateMap(1));
 $('quit').addEventListener('click', quit);
 $('dialog-cancel').addEventListener('click', () => $('dialog').close());
 document.addEventListener('keydown', (event) => {
-  if ($('game').hidden || $('dialog').open || state.over) return;
+  if ($('game').hidden || $('dialog').open || state.over || event.target.closest?.('select')) return;
   // Zoom uses the shifted keys and the number pad, because 0, - and = pick tools.
   if (event.key === '+' || event.code === 'NumpadAdd') {
     event.preventDefault();

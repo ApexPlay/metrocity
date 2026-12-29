@@ -28,8 +28,11 @@ the user which step failed and why.
    the plan in `docs/plans/` still match the game. If players will notice the change, raise the
    version (see Version number) above the one on `main`.
 3. **Run `npm run check`.** It passes with no failures.
-4. **Play it.** If anything players see or do has changed, run `npm start` and play a 1 player
-   and a 2 player game to the end, at phone and laptop size, with no errors in the console.
+4. **Play it.** If anything players see or do has changed, run `npm run playtest`, only as much of it
+   as the change needs: `-- --mode solo|duo` and `-- --size laptop|phone` pick one game. It plays a few
+   turns in headless Edge and fails on console errors, failed requests or sideways overflow. It does not
+   judge looks or rules, and 1 player is not played to the end: still look at (or screenshot) any new
+   feature itself, and play to the end by hand if you changed how a game ends.
 5. **Commit and push.** `git status` shows nothing left over, and the branch is on GitHub.
 6. **Open a pull request into `main`.** Say what players will notice and what you tested.
 7. **Merge it yourself.** The user has approved this for finished work, so don't wait for them,
@@ -67,6 +70,7 @@ There is nothing to install. Node 22 or newer is enough.
 - `npm start` serves the game at http://localhost:8000
 - `npm run check` runs the file checks and the tests. It must pass before every commit.
 - `npm test` runs only the tests
+- `npm run playtest` plays the game in headless Edge (step 4). Set `EDGE` if Edge is somewhere else.
 
 ## Where things go
 
@@ -80,8 +84,11 @@ There is nothing to install. Node 22 or newer is enough.
   Use `yearsOf(state)` for how long a game lasts, never the mode's years directly.
 - `src/mood.js` holds how happy each home is, land value, and the Moving homes extra, as pure functions. A mood never reads
   `homeSize`, or the two would call each other.
+- `src/wellbeing.js` holds smoke, safety, fire care and health, each a level from 0 to 3 for any tile, as pure functions.
+  `src/mood.js` uses it, so it may not use `game.js` until a function is called.
 - `src/main.js` draws the state and turns input into moves. It holds no rules.
 - `src/hud.js` holds the short texts of the phone HUD (demand hint, small clock), as pure functions. The phone layout itself is the last section of `styles.css`.
+- `src/budget.js` holds Town money (tax, service funding, loans) as pure functions; `src/budget-card.js` builds its panel and `budget.css` styles it.
 - `src/views.js` holds the data views (who reaches which tile, and the legend words), as pure functions; `views.css` is their patterns and the legend card. A new view is one more entry in `VIEWS`.
 - `src/help.js` holds the starting view spot, the build preview and the demand sentence, as pure functions; `src/hold.js` is press and hold on touch screens. Their styles are in `help.css`.
 - `src/hint.js` is the hover text of the compact icons. Give an element `data-hint` (first line is the name) instead of `title`, and an
