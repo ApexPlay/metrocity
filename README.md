@@ -98,6 +98,10 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   extra challenge **Moving homes** (off by default, under **Extra challenges** on the start screen): after 6 unhappy
   months in a row a person moves away, down to an empty home with a "For rent" sign, and people come back when things
   get better. A home that stays happy for a year gains 1 person.
+- **Clean air, safety, fire care and health.** Factories and mines make smoke; trees, parks and greenhouses close by clear
+  it. A police station and a park make streets safer (a town of 30 people or more needs police), a fire station or water
+  tower gives fire care, and a clinic helps health. They change how happy a home feels, not people or money directly. Tap a
+  to read its best and weakest of the four. Nobody is ever hurt: low safety means lost bikes and chalk.
 - Trees and flowers grow around the map. They are just for show, and you can build right over them. A factory makes
   the ones touching it (corners too) wither from the day it is placed: over a year they turn black and fade away.
   Clear the factory in time and they recover.
@@ -132,7 +136,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up (`G` then picks several,
 Enter or Space takes one, `Esc` clears and then leaves), and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
 
-**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Smoke**, **Traffic** (quiet, busy or jammed roads), **Jobs** (your own city's workplaces), **Happiness** or **Land value** (1 to 5 coins a tile; it only informs for now). A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
+**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Happiness**, **Safety** and **Health** (the **People** group), and **Smoke**, **Fire care**, **Traffic** (quiet, busy or jammed roads), **Land value** (1 to 5 coins a tile; it only informs for now) and **Jobs**, your own city's workplaces (the **City** group). Pick one from the list, also on the legend card. A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
 
 ## Work on it
 

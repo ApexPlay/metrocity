@@ -26,7 +26,8 @@ import { bubbleFor, demandFact, mayorMood, mayorPicture, neighbourLine, nextGoal
 import { createSmoke } from './motion.js';
 import { budgetOf, setBudget, takeLoan } from './budget.js';
 import { budgetHtml, budgetReport, signed } from './budget-card.js';
-import { comingSoon, nextView, viewById, viewText } from './views.js';
+import { VIEWS, VIEW_GROUPS, comingSoon, nextView, viewById, viewText } from './views.js';
+import { wellbeingTip } from './wellbeing.js';
 import { SPEEDS, SPEED_KEY, parseSpeed } from './speed.js';
 import { rotateCell, rotateLinks, rotatePoint, unrotateCell, unrotateDir, unrotatePoint } from './rotate.js';
 import { findJunctions, findRoutes, giveWay, placeOnRoutes, poseAt, paceRoutes, trafficLevel, AVENUE } from './traffic.js';
@@ -1110,7 +1111,7 @@ function aboutTile(index) {
     const people = residents(state, index);
     const kind = tile.owner != null && state.mode === 'duo' ? `${CITY_NAMES[tile.owner]}'s ` : '';
     const rent = forRent(state, index) ? ' For rent until a family moves back.' : '';
-    return `${kind}${b.name}: ${people} people living here (${b.help}) ${moodTip(state, index)}${rent}`;
+    return `${kind}${b.name}: ${people} people living here (${b.help}) ${moodTip(state, index)} ${wellbeingTip(state, index)}${rent}`;
   }
   if (tile.type === 'factory') {
     const extra = supply(state, tile.owner).supplied > 0 ? ` Coal & iron bonus +$${supplyBonus(state, tile.owner)}/yr!` : '';
@@ -2269,7 +2270,7 @@ let dataKey = [];
 let dataLevels = [];
 // Redraws the layer only when the tiles, the month, the player or the view change.
 function renderDataView() {
-  const key = [state.tiles, tallyKey(state), state.current, state.upgrades, dataView, state.lastJobs];
+  const key = [state.tiles, state.plants, state.mountains, tallyKey(state), state.current, state.upgrades, dataView, state.lastJobs];
   if (key.length === dataKey.length && !key.some((part, i) => part !== dataKey[i])) return;
   dataKey = key;
   const on = dataView !== 'normal';
@@ -2289,6 +2290,7 @@ function renderDataView() {
   if (!on) return;
   const { name, legend } = viewById(dataView);
   $('views-name').textContent = name;
+  $('views-pick').value = dataView;
   $('views-legend').innerHTML = legend.map((text, level) => `<li><span class="swatch" data-level="${level}" aria-hidden="true"></span>${text}</li>`).join('');
 }
 
@@ -2945,6 +2947,9 @@ $('views-next').addEventListener('click', () => {
   if (dataView === 'normal') ($('data-top').offsetParent ? $('data-top') : $('bar-menu')).focus();
 });
 $('views-close').addEventListener('click', () => setDataView('normal'));
+$('views-pick').innerHTML = VIEW_GROUPS.map((group) => `<optgroup label="${group}">${VIEWS
+  .filter((view) => view.group === group).map((view) => `<option value="${view.id}">${view.name}</option>`).join('')}</optgroup>`).join('');
+$('views-pick').addEventListener('change', (event) => setDataView(event.target.value));
 $('night-toggle').addEventListener('click', toggleNight);
 $('sound-toggle').addEventListener('click', toggleSound);
 $('upgrade-btn').addEventListener('click', doUpgrade);
@@ -2960,7 +2965,7 @@ $('rotate-right').addEventListener('click', () => rotateMap(1));
 $('quit').addEventListener('click', quit);
 $('dialog-cancel').addEventListener('click', () => $('dialog').close());
 document.addEventListener('keydown', (event) => {
-  if ($('game').hidden || $('dialog').open || state.over) return;
+  if ($('game').hidden || $('dialog').open || state.over || event.target.closest?.('select')) return;
   // Zoom uses the shifted keys and the number pad, because 0, - and = pick tools.
   if (event.key === '+' || event.code === 'NumpadAdd') {
     event.preventDefault();

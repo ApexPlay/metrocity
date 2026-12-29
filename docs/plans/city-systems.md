@@ -28,6 +28,9 @@ and one coding agent, and the game is complete and playable after each one.
 | 1.47.0 | 15. Neighbor towns and trade | Yes | 5 |
 | 1.48.0 | 16. Surprises | Extra | 6, 10, 11 |
 
+The versions above are the planned order. Each release takes the next free one when it merges (1.37.0 went to "Level Up
+several", which is not in this table).
+
 ## Rules for every release
 
 **Balance.** Three builds a year, 20 or 12 years, and stars at 300, 600 and 900 stay. With every extra
@@ -229,6 +232,10 @@ Extras can't be chosen for a scenario; a scenario may switch some on. Later rele
 **Screen** Views grouped as "People" and "City" in the picker, because there are now over nine. A tile tip shows only the worst and best of the four.
 
 **Tests** `tests/wellbeing.test.js`: levels by distance, clamping at 0 and 3, trees, no double counting, balance script unchanged.
+
+**As built (1.39.0)** Safety starts at 0 in a town of 60 people or more, or "mix-ups" could never happen. Health 0 cannot
+be reached until release 11 (cloudy water). Smoke 2 and 3 cost the same -20, and a mine too far off to smoke still costs
+-20 for noise. Service funding changes how far police, fire, water towers and clinics reach, so it changes these levels too.
 
 ## 1.40.0: Busy roads
 

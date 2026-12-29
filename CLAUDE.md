@@ -84,6 +84,8 @@ There is nothing to install. Node 22 or newer is enough.
   Use `yearsOf(state)` for how long a game lasts, never the mode's years directly.
 - `src/mood.js` holds how happy each home is, land value, and the Moving homes extra, as pure functions. A mood never reads
   `homeSize`, or the two would call each other.
+- `src/wellbeing.js` holds smoke, safety, fire care and health, each a level from 0 to 3 for any tile, as pure functions.
+  `src/mood.js` uses it, so it may not use `game.js` until a function is called.
 - `src/main.js` draws the state and turns input into moves. It holds no rules.
 - `src/hud.js` holds the short texts of the phone HUD (demand hint, small clock), as pure functions. The phone layout itself is the last section of `styles.css`.
 - `src/budget.js` holds Town money (tax, service funding, loans) as pure functions; `src/budget-card.js` builds its panel and `budget.css` styles it.
