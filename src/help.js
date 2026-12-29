@@ -1,5 +1,6 @@
 // Play help: where a game's view starts, what a spot would give, and demand in plain words.
 // Pure functions. Every number comes from the rules in game.js.
+import { ZONE_TOOLS, zoneAt } from './zones.js';
 import { AVENUE } from './traffic.js';
 import { levelOf,
   BUILDINGS, COLS, MOUNTAINS, NEXT_LEVEL, RIVER_COL, ROWS,
@@ -56,6 +57,13 @@ export function buildPreview(state, tool, index) {
     const { name, cost } = LAND_TOOLS[tool];
     const lines = [LAND_TOOL_LINES[tool], 'Does not use up a build.'];
     return { title: `${name} · $${cost}`, lines };
+  }
+  if (ZONE_TOOLS[tool]) {
+    const { name, cost, help } = ZONE_TOOLS[tool];
+    return { title: `${name} · $${cost}`, lines: [help, 'Does not use up a build.'] };
+  }
+  if (tool === 'clear' && !state.tiles[index] && zoneAt(state, index) && !lineOnTop(state, index)) {
+    return { title: 'Clear the zone · free', lines: ['Nothing is built here yet.'] };
   }
   if (tool === 'powerline' || (tool === 'clear' && lineOnTop(state, index))) {
     const clearing = tool === 'clear';

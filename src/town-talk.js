@@ -1,9 +1,10 @@
 // What the Mayor and the townspeople say. Everything here is worked out from the real state of the game: no text
 // promises an effect the rules do not have. No browser needed, so all of it is tested.
 import {
-  BUILDINGS, CITY_LEVELS, CIVIC, COLS, ENDLESS_GOALS, SERVICES, STAR_GOALS, cityLevel, demand, isHome, isPark, kindOf, countNearby, reachOf,
+  BUILDINGS, CITY_LEVELS, CIVIC, COLS, ENDLESS_GOALS, SERVICES, cityLevel, demand, isHome, isPark, kindOf, countNearby, reachOf,
   residents, stats, whenFinished, wither, working,
 } from './game.js';
+import { starGoals } from './zones.js';
 import { cityMood } from './mood.js';
 import { goalsOf, progressOf } from './scenarios.js';
 import { MAX_WALKS, commutesCached, route } from './streets.js';
@@ -62,7 +63,7 @@ export function nextGoal(state, player) {
   if (people > jobs + 4) return `Add ${people - jobs} jobs so everybody has work.`;
   if (level < CITY_LEVELS.length) return `Welcome ${plural(CITY_LEVELS[level] - people, 'more person', 'more people')} to reach Level ${level + 1}.`;
   if (state.mode === 'solo' && !state.endless) {
-    const star = STAR_GOALS.find((goal) => score < goal);
+    const star = starGoals(state).find((goal) => score < goal);
     if (star) return `Score ${star - score} more points for the next star.`;
   }
   if (state.mode === 'solo' && state.endless) {

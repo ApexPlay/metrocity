@@ -5,13 +5,14 @@ import { newScoreLog } from './chart.js';
 import { LAYOUTS } from './maps.js';
 import { SCENARIOS } from './scenarios.js';
 import { checkedBudget } from './budget.js';
+import { ZONE_KINDS } from './zones.js';
 
 export const SAVE_VERSION = 1;
 const SIZE = COLS * ROWS;
 export const NAME_MAX = 24;
 // A town name as it is kept and shown: one tidy line, or '' for no name. It is only ever put on the page as text.
 export const cleanName = (name) => (typeof name === 'string' ? [...name.replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim() : '');
-const MAPS = ['tiles', 'land', 'mountains', 'plants', 'terrain', 'lines'];
+const MAPS = ['tiles', 'land', 'mountains', 'plants', 'terrain', 'lines', 'zones'];
 // The best stars of each scenario are kept apart from the saved city, so a new game does not forget them.
 export const STARS_KEY = 'metrocity-scenario-stars';
 
@@ -46,6 +47,7 @@ const FITS = {
   plants: (plant) => has(PLANTS, plant?.kind),
   terrain: (spot) => typeof spot?.water === 'boolean',
   lines: (line) => line === true,
+  zones: (zone) => has(ZONE_KINDS, zone?.kind) && (zone.owner === 0 || zone.owner === 1),
 };
 
 // A joined building missing a part is turned back into the buildings it was made of, so the save still opens.
@@ -83,10 +85,14 @@ export function unpack(text) {
     const state = { ...small, map: small.map ?? null };
     for (const name of MAPS) state[name] = grow(small[name] ?? [], FITS[name]); // Older saves have no terrain.
     repairBlocks(state.tiles);
+    if (!state.zones.some(Boolean)) delete state.zones; // Only towns with zones carry the map.
     // Cities saved before the extra challenges existed have neither.
     const { extras, salt } = state;
     state.extras = extras && typeof extras === 'object' && !Array.isArray(extras) ? extras : {};
     state.salt = Number.isInteger(salt) ? salt : 0;
+    // A broken count of this year's zone growth starts over.
+    const { grown } = state;
+    if (grown !== undefined && !(Number.isInteger(grown?.year) && Array.isArray(grown.counts) && grown.counts.every(Number.isInteger) && Array.isArray(grown.news))) delete state.grown;
     // A scenario from a later version, or one that does not fit, opens as a normal game on the same map.
     if (!has(SCENARIOS, state.scenario) || state.mode !== 'solo') delete state.scenario;
     const whole = (n, below = Infinity) => Number.isInteger(n) && n >= 0 && n < below;

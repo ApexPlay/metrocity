@@ -383,6 +383,16 @@ from the first station to the farthest; cars do not wait for it at crossings.
 
 **Tests** `tests/zones.test.js`: limits, demand, order, never over a building or patch, unlocks, 3 a year, the same after undo and reload, neither player gains from going first.
 
+**As built (1.50.0)**
+- The three tools have their own **Zones** tab, shown only with the extra: the Land tab would have passed nine tools.
+- A city starts at most one building each growing month, trying homes, then shops, then work. A shop is called for when people are at least 8 times (shops + 1).
+- Homes and shops can't be zoned on a patch. A work zone may; a patch zone waits for its farm or mine to be unlocked.
+- Building, roads, power lines, ponds or hills on your own zone remove it; trees and filling keep it. The other city can't touch it. Zoning over your own zone changes its kind for $5.
+- The news names the side of town (north, south, east or west), as roads have no names. The second city's letter sits in a square.
+- Scenario towns keep their own goals.
+- `state.grown` keeps this year's count and the latest news.
+- The balance scripts do not zone, so their numbers are unchanged. No scripted zone game was run to tune 400, 750 and 1100.
+
 ## 1.35.0: Land tools
 
 **Rules** In the Land tab. None use a build.

@@ -2686,3 +2686,7 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
 .map .car.train::after { display: none; }
 .map:not([data-view="iso"]) .car.train { width: calc(var(--tile-px) * .8); height: calc(var(--tile-px) * .2); }
 .game[data-view="iso"] .car.car-iso.train { width: calc(var(--tile-px) * .72); height: calc(var(--tile-px) * .2); }
+
+/* Growing zones: the mark on a tile waiting to grow. */
+.tile .zone { position: absolute; inset: 0; pointer-events: none; }
+.tile .zone > svg { position: absolute; inset: 0; width: 100%; height: 100%; }

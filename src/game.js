@@ -5,6 +5,7 @@
 import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from './maps.js';
 import { LINE, unpowered, unwatered } from './networks.js';
 import { collect } from './garbage.js';
+import { ZONE_TOOLS, growZones, starGoals, zoneAt, zoneProblem } from './zones.js';
 import { AVENUE, lateCost } from './traffic.js';
 import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
 import { moveMonth } from './mood.js';
@@ -18,7 +19,7 @@ export const BUILDS_PER_TURN = 3;
 export const isRoad = (tile) => tile?.type === 'road' || tile?.type === 'highway'; // Cars can drive here.
 const SHARED = ['road', 'rail', 'highway']; // These belong to no city and are laid at once.
 export const RAIL_WATER_COST = 20;
-export const usesBuild = (tool) => !SHARED.includes(tool) && tool !== 'clear' && tool !== 'avenue' && tool !== 'powerline' && tool !== 'busstop' && !LAND_TOOLS[tool];
+export const usesBuild = (tool) => !SHARED.includes(tool) && tool !== 'clear' && tool !== 'avenue' && tool !== 'powerline' && tool !== 'busstop' && !LAND_TOOLS[tool] && !tool.startsWith('zone');
 export const EFFECT_RANGE = 2;
 export const START_YEAR = 1900;
 export const MONTHS = [
@@ -447,7 +448,7 @@ function surrounding(index) {
 }
 
 // Months since the game began.
-const monthsPlayed = (state) => (state.year - START_YEAR) * MONTHS.length + state.month;
+export const monthsPlayed = (state) => (state.year - START_YEAR) * MONTHS.length + state.month;
 
 // Everything still being built is finished when the game ends, so a late build is never wasted.
 export function isBuilt(state, tile) {
@@ -499,7 +500,7 @@ export function harmsGreenery(state, index) {
 
 // The tiles and plants after `tiles[index]` changed. Whatever is built on plants replaces them. A factory makes
 // the plants and parks around it wither. With no factory around, parks and the plants that are left recover.
-function spreadWither(state, changed, index, monthPart) {
+export function spreadWither(state, changed, index, monthPart) {
   const tiles = changed.slice();
   const plants = state.plants.slice();
   const now = monthsPlayed(state) + monthPart;
@@ -756,6 +757,7 @@ export function stats(state, player) {
 export function costOf(tool, owned = []) {
   if (tool === 'clear') return CLEAR_COST;
   if (tool === 'levelup') return LEVEL_UP_COST;
+  if (ZONE_TOOLS[tool]) return ZONE_TOOLS[tool].cost;
   if (tool === 'avenue') return AVENUE.cost;
   if (tool === 'powerline') return LINE.cost;
   const upgrade = owned.find((id) => UPGRADES[id].costs?.[tool] !== undefined);
@@ -775,6 +777,7 @@ export const lineOnTop = (state, index) => Boolean(state.lines?.[index]) && (!st
 function clearCost(state, index) {
   if (state.mountains[index]) return MOUNTAINS.cost;
   if (lineOnTop(state, index)) return LINE.cost;
+  if (!state.tiles[index] && zoneAt(state, index)) return 0; // Taking a zone away is free.
   if (!SHARED.includes(state.tiles[index]?.type)) return CLEAR_COST * blockOf(state, index).length;
   return isWaterIn(state, index) ? BRIDGE_CLEAR_COST : ROAD_CLEAR_COST;
 }
@@ -913,6 +916,11 @@ export function problemWith(state, tool, index) {
     return null;
   }
   const tile = state.tiles[index];
+
+  if (ZONE_TOOLS[tool]) return zoneProblem(state, tool, index);
+  const zone = !tile && zoneAt(state, index);
+  if (zone && zone.owner !== state.current) return 'That spot is zoned for the other city.';
+  if (zone && tool === 'clear' && !lineOnTop(state, index)) return null;
 
   if ((tool === 'powerline' || tool === 'solarfield') && !hasExtra(state, 'power')) return 'That is part of the Power and lights challenge.';
   if ((tool === 'pump' || tool === 'waterworks') && !hasExtra(state, 'water')) return 'That is part of the Water and pipes challenge.';
@@ -1089,6 +1097,20 @@ export function act(state, tool, index, monthPart = 0) {
   const reason = problemWith(state, tool, index);
   if (reason) return { ok: false, reason };
   if (state.mountains[index]) return demolish(state, index);
+  if (ZONE_TOOLS[tool]) {
+    const zones = state.zones?.slice() ?? Array(COLS * ROWS).fill(null);
+    zones[index] = { kind: ZONE_TOOLS[tool].kind, owner: state.current };
+    const money = state.money.slice();
+    money[state.current] -= ZONE_TOOLS[tool].cost;
+    return { ok: true, state: { ...state, zones, money } };
+  }
+  // Anything that takes the spot takes its zone away too. Trees and filling leave it.
+  if (zoneAt(state, index) && !['trees', 'fill'].includes(tool)) {
+    const zones = state.zones.slice();
+    zones[index] = null;
+    if (tool === 'clear' && !state.tiles[index] && !lineOnTop(state, index)) return { ok: true, state: { ...state, zones } };
+    state = { ...state, zones };
+  }
   if (LAND_TOOLS[tool]) {
     const money = state.money.slice();
     money[state.current] -= LAND_TOOLS[tool].cost;
@@ -1167,8 +1189,7 @@ const noteJobs = (state) => ({
 export function advanceMonth(state) {
   if (state.over) return state;
   const paid = collect(noteJobs(refreshLevels(moveMonth(payMonth(state)))));
-  if (monthsLeft(paid) > 1) return { ...paid, month: paid.month + 1 };
-  return endTurn(paid);
+  return growZones(monthsLeft(paid) > 1 ? { ...paid, month: paid.month + 1 } : endTurn(paid));
 }
 
 export function endTurn(before) {
@@ -1215,7 +1236,7 @@ export function result(state) {
   // A scenario gives one star for each goal, not for points.
   if (state.scenario) return { scores, stars: goalsOf(state).filter(({ done }) => done).length };
   if (state.mode === 'solo') {
-    return { scores, stars: STAR_GOALS.filter((goal) => scores[0] >= goal).length };
+    return { scores, stars: starGoals(state).filter((goal) => scores[0] >= goal).length };
   }
   const winner = scores[0] === scores[1] ? null : scores[0] > scores[1] ? 0 : 1;
   return { scores, winner };
