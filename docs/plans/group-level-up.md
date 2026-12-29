@@ -7,7 +7,7 @@ B) join a square of matching buildings into one large building.
 | Release | What the player gets | Version |
 | --- | --- | --- |
 | A. Level Up several | Pick up to as many buildings as you have builds left, pay once, all start together | next free y |
-| B. Join two or four | Two side by side, or a 2x2 square, of the same homes or markets become one building | built, 1.44.0 |
+| B. Join two or four | Two side by side, or a 2x2 square, of the same homes or markets become one building | built, 1.45.0 |
 
 Ship A first. B reuses its picking. Start each from an up to date `origin/main`: land tools, scenarios
 and car turns also change `src/main.js`. Line numbers are left out on purpose; search for the function names.
@@ -106,7 +106,7 @@ keyboard only, one Undo.
 
 ## Release B: Join four
 
-**Built in 1.44.0, together with joining two**, which was asked for later:
+**Built in 1.45.0, together with joining two**, which was asked for later:
 
 | Two of (side by side, either way) | Become | Price | Months | Two before | Joined |
 | --- | --- | --- | --- | --- | --- |

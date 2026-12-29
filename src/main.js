@@ -3,14 +3,15 @@
 
 import { firstRoads, layoutOf } from './maps.js';
 import {
-  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COSTS, kindOf, levelOf, levelUpCost, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
+  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COSTS, kindOf, levelOf, levelUpCost, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild, lineOnTop,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
   act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, groupLevelUp, groupProblem, groupStep, blockOf, join, joinOf, joinPrice, joinProblem, joinSpots, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
   tallyKey, hasExtra,
 } from './game.js';
 import { LAND_TOOLS, isWaterIn } from './terrain.js';
+import { LINE, powerOf, unpowered } from './networks.js';
 import {
-  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isBig, bigPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT,
+  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isBig, bigPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT, NO_POWER, wires, wiresIso,
 } from './art.js';
 import { cityMood, faceOf, forRent, landValue, moodOf, moodTip } from './mood.js';
 import { DEMAND_NOTES, demandHint, demandMood, shortClock } from './hud.js';
@@ -26,7 +27,7 @@ import { bubbleFor, demandFact, mayorMood, mayorPicture, neighbourLine, nextGoal
 import { createSmoke } from './motion.js';
 import { budgetOf, setBudget, takeLoan } from './budget.js';
 import { budgetHtml, budgetReport, signed } from './budget-card.js';
-import { VIEWS, VIEW_GROUPS, comingSoon, nextView, viewById, viewText } from './views.js';
+import { VIEW_GROUPS, viewsFor, comingSoon, nextView, viewById, viewText } from './views.js';
 import { wellbeingTip } from './wellbeing.js';
 import { SPEEDS, SPEED_KEY, parseSpeed } from './speed.js';
 import { rotateCell, rotateLinks, rotatePoint, unrotateCell, unrotateDir, unrotatePoint } from './rotate.js';
@@ -43,24 +44,26 @@ const SAVE_KEY = 'metrocity-save';
 const UNDO_STEPS = 30;
 const LENGTH_KEY = 'metrocity-length';
 const TRAFFIC_WORDS = ['none', 'quiet', 'busy', 'jammed'];
-const LAND_IDS = ['clear', 'avenue', ...Object.keys(LAND_TOOLS)]; // Tools with no city level and no building.
+const LAND_IDS = ['clear', 'avenue', 'powerline', ...Object.keys(LAND_TOOLS)]; // Tools with no city level and no building.
 const EXTRA_KEYS = { u: 'levelup', Backspace: 'clear' }; // Level Up and Clear also keep their own keys.
-const TOOL_NAMES = { clear: 'Bulldozer', levelup: 'Level Up', avenue: AVENUE.name };
+const TOOL_NAMES = { clear: 'Bulldozer', levelup: 'Level Up', avenue: AVENUE.name, powerline: LINE.name };
 const toolName = (id) => TOOL_NAMES[id] ?? LAND_TOOLS[id]?.name ?? BUILDINGS[id].name;
 // One word under each build card. A card without an entry uses its own name.
-const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
+const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', powerline: 'Line', solarfield: 'Solar', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
 const cardName = (id) => CARD_NAMES[id] ?? toolName(id);
 const TOOL_TABS = [
   { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'] },
-  { id: 'work', label: 'Work', tools: ['factory', 'farm', 'mine', 'windmill', 'waterwheel', 'lumbermill', 'levelup'] },
+  { id: 'work', label: 'Work', tools: ['factory', 'farm', 'mine', 'windmill', 'waterwheel', 'lumbermill', 'levelup', 'solarfield'] },
   { id: 'civic', label: 'Civic', tools: ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower'] },
   { id: 'fun', label: 'Fun', tools: ['park', 'bandstand', 'cinema', 'dock', 'station'] },
-  { id: 'land', label: 'Land', tools: ['clear', 'trees', 'pond', 'fill', 'hill', 'avenue'] },
+  { id: 'land', label: 'Land', tools: ['clear', 'trees', 'pond', 'fill', 'hill', 'avenue', 'powerline'] },
   { id: 'upgrades', label: 'Upgrades', tools: [] }, // Shows the skill tree instead.
 ];
 // Upgraded buildings have no button of their own: the Level Up tool makes them.
 // The cards stand in the order of the tabs, so their numbers run from left to right.
 const TOOLS = TOOL_TABS.flatMap((t) => t.tools);
+// Tools of an extra challenge are hidden while it is off. They stand last in their tab, so numbers stay.
+const toolOn = (id) => (id !== 'powerline' && id !== 'solarfield') || hasExtra(state, 'power');
 // A tool's number is its place in its tab, so the keys follow the cards in view, from 1 to at most 9.
 const toolNumber = (id) => {
   const tab = TOOL_TABS.find((t) => t.tools.includes(id));
@@ -664,7 +667,7 @@ const mapButtons = MAP_SEEDS.map((m) => {
 });
 
 // The extra challenges, all off to begin with. Each gets a checkbox on the start screen and applies to both players.
-const EXTRAS = [{ id: 'rushhour', name: 'Rush hour', help: 'A jammed way to work makes a home less happy, and late workers earn less.' }, { id: 'moving', name: 'Moving homes', help: 'Families move out of homes that stay unhappy, and come back when things get better.' }];
+const EXTRAS = [{ id: 'power', name: 'Power and lights', help: 'Buildings need power from windmills, water wheels and solar fields. Without it they pay half.' }, { id: 'rushhour', name: 'Rush hour', help: 'A jammed way to work makes a home less happy, and late workers earn less.' }, { id: 'moving', name: 'Moving homes', help: 'Families move out of homes that stay unhappy, and come back when things get better.' }];
 const chosenExtras = {};
 for (const { id, name, help } of EXTRAS) {
   const label = document.createElement('label');
@@ -721,6 +724,7 @@ function open(game, saved = false) {
   carsKey = '';
   dataView = 'normal';
   dataKey = [];
+  fillViewPicker();
   moodSeen = moodTrouble();
   moodNewsSeason = '';
   drawn.length = 0; // The whole map is drawn again, even the tiles that were off screen.
@@ -944,6 +948,7 @@ function helpFor(id) {
     return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COSTS[0]} and 1 build. Levels 3 and 4 open at city level 4 and cost more. The old one keeps working until the new one is ready. Pick several (G) does more than one at once, and joins two or four of a kind.`;
   }
   if (LAND_TOOLS[id]) return LAND_TOOLS[id].help;
+  if (id === 'powerline') return LINE.help;
   if (id === 'avenue') return AVENUE.help;
   const { help } = BUILDINGS[id];
   const months = monthsOf(state, id);
@@ -951,6 +956,7 @@ function helpFor(id) {
 }
 
 function pickTool(id) {
+  if (!toolOn(id)) return;
   clearPeek();
   marked = null;
   tool = id;
@@ -977,7 +983,7 @@ function renderTabs() {
   });
   const allowedTools = new Set(TOOL_TABS.find((t) => t.id === activeTab)?.tools ?? []);
   toolButtons.forEach((button, i) => {
-    button.hidden = !allowedTools.has(TOOLS[i]);
+    button.hidden = !allowedTools.has(TOOLS[i]) || !toolOn(TOOLS[i]);
   });
   $('tools').hidden = activeTab === 'upgrades';
   $('upgrades').hidden = activeTab !== 'upgrades';
@@ -1087,7 +1093,7 @@ function tapTile(index) {
   }
   marked = null;
   const type = state.tiles[index]?.type;
-  if (!state.mountains[index] && BUILDINGS[type].months >= 4) {
+  if (!state.mountains[index] && !lineOnTop(state, index) && BUILDINGS[type].months >= 4) {
     const name = BUILDINGS[type].name;
     ask({
       title: `Clear the ${name}?`,
@@ -1137,19 +1143,19 @@ function build(index) {
     if (!demolished && usesBuild(tool) && !state.buildsLeft) message += ' No builds left, but you can still lay roads.';
     if (tool === 'factory' && harmsGreenery(earlier, index)) message += ' Parks, trees and flowers next to it will slowly wither.';
     if (isPark(tile) && tile.withers !== undefined && tool !== 'clear') message += ' The factory next to it will make it wither.';
-    playBuild(tool === 'avenue' ? 'road' : tool);
+    playBuild(tool === 'avenue' || tool === 'powerline' ? 'road' : tool);
     hideTileCard();
   } else {
     fresh = [];
     bounced = [];
     const existing = state.tiles[index];
     selectedHouse = existing && existing.type === 'house' && existing.owner === state.current && isBuilt(state, existing) ? index : null;
-    message = existing && !['clear', 'levelup', 'avenue'].includes(tool) ? inspectTile(index) : move.reason;
+    message = existing && !['clear', 'levelup', 'avenue', 'powerline'].includes(tool) ? inspectTile(index) : move.reason;
     if (state.mountains[index] && tool !== 'clear') message += ' It is under Land.';
   }
   render();
   if (!move.ok) {
-    if (hasCard(index) && !['clear', 'levelup', 'avenue'].includes(tool)) showTileCard(index, 8000);
+    if (hasCard(index) && !['clear', 'levelup', 'avenue', 'powerline'].includes(tool)) showTileCard(index, 8000);
     else hideTileCard();
   }
 }
@@ -1173,7 +1179,8 @@ function buy(id) {
 function inspectTile(index) {
   const thoughts = state.tiles[index] ? neighbourLine(state, index) : '';
   const value = dataView === 'value' ? landValue(state, index) : 0;
-  return aboutTile(index) + (thoughts ? ` ${thoughts}` : '') + (value ? ` Land value: ${value} ${value === 1 ? 'coin' : 'coins'}.` : '');
+  const dark = unpowered(state, index) ? ' No power, so it pays half. A windmill, solar field or power line would help.' : '';
+  return aboutTile(index) + dark + (thoughts ? ` ${thoughts}` : '') + (value ? ` Land value: ${value} ${value === 1 ? 'coin' : 'coins'}.` : '');
 }
 
 function aboutTile(index) {
@@ -1846,7 +1853,7 @@ function render() {
   $('finish-game').hidden = !(state.endless && state.mode === 'duo' && !state.over);
   $('finish-game').disabled = Boolean(state.finishing);
   $('finish-game').textContent = state.finishing ? 'Last turns' : 'Finish game';
-  const canStillBuild = state.buildsLeft > 0 && TOOLS.some((id) => !LAND_IDS.includes(id) && usesBuild(id) && !lockedReason(state, id) && canAfford(state, id));
+  const canStillBuild = state.buildsLeft > 0 && TOOLS.some((id) => !LAND_IDS.includes(id) && toolOn(id) && usesBuild(id) && !lockedReason(state, id) && canAfford(state, id));
   const doneBuilding = !state.over && !canStillBuild;
   endBtn.classList.toggle('not-ready', !state.over && canStillBuild);
   endBtn.classList.toggle('ready-pulse', doneBuilding);
@@ -2207,7 +2214,7 @@ function levelsBody(player) {
   const nameIn = (id) => (id === 'levelup' ? 'Level Up' : BUILDINGS[id].name);
   const rows = CITY_LEVELS.map((need, i) => {
     const n = i + 1;
-    const opens = TOOLS.filter((id) => (BUILDINGS[id] || id === 'levelup') && unlockLevel(id) === n).map(nameIn);
+    const opens = TOOLS.filter((id) => (BUILDINGS[id] || id === 'levelup') && toolOn(id) && unlockLevel(id) === n).map(nameIn);
     if (Object.values(UPGRADES).some((u) => u.level === n && !u.endless)) opens.push(n === 1 ? 'upgrades' : 'new upgrades');
     const left = Math.max(1, need - people);
     const note = n === level ? 'You are here' : n < level ? '✓ Open' : n === level + 1 ? `${left} more to go` : '';
@@ -2236,6 +2243,15 @@ function showLevels(player) {
     extra: canPick ? 'Pick Level Up' : undefined, onExtra: () => pickTool('levelup'),
   });
   $('dialog').scrollTop = 0;
+}
+
+// The whole map shares one supply, so both cards say the same.
+function powerRow() {
+  const power = powerOf(state);
+  if (!power) return '';
+  const note = power.free ? 'The town generator powers everything in the first year.'
+    : power.off.size ? `${power.off.size} ${power.off.size === 1 ? 'building has' : 'buildings have'} no power. A windmill, solar field or power line would help.` : 'Every building has power.';
+  return `<p class="power-row" data-hint="Power\n${note}">Power ${power.need} of ${power.made}${power.off.size ? ' <b>&#9888;</b>' : ''}</p>`;
 }
 
 function renderPlayers() {
@@ -2289,6 +2305,7 @@ function renderPlayers() {
         ${levelButton(player, people)}
         ${goalsCard}
         <p class="builds-row"${active ? ` data-hint-key="builds-${player}" data-hint="Builds\n${buildsLabel()}."` : ''}>${pips}<span>${builds}</span></p>
+        ${powerRow()}
         <dl>
           ${stat('money', player, 'Money', `$${money}`, `${sign('money')}$${money} <small>${signed(income)}</small>`, `Money: $${money}, and $${Math.abs(income)} ${income < 0 ? 'less' : 'more'} each year`,
             `<p>Each year you ${income < 0 ? 'pay' : 'earn'} $${Math.abs(income)}.</p>${tipLines(parts.money, 'Build homes and jobs to earn money.', '$')}${mines}${wheat}${
@@ -2353,7 +2370,7 @@ let dataKey = [];
 let dataLevels = [];
 // Redraws the layer only when the tiles, the month, the player or the view change.
 function renderDataView() {
-  const key = [state.tiles, state.plants, state.mountains, tallyKey(state), state.current, state.upgrades, dataView, state.lastJobs];
+  const key = [state.tiles, state.lines, state.plants, state.mountains, tallyKey(state), state.current, state.upgrades, dataView, state.lastJobs];
   if (key.length === dataKey.length && !key.some((part, i) => part !== dataKey[i])) return;
   dataKey = key;
   const on = dataView !== 'normal';
@@ -2546,6 +2563,16 @@ function renderTile(element, index) {
   const depth = (n) => rotateCell(Math.floor(n / COLS), n % COLS, turn, COLS).reduce((sum, at) => sum + at, 0);
   const anchor = !big || index === (view === 'iso' ? parts.reduce((best, n) => (depth(n) > depth(best) ? n : best)) : parts[0]);
   const allPeople = parts.length > 1 ? parts.reduce((sum, n) => sum + residents(state, n), 0) : people;
+  const dark = unpowered(state, index);
+  const wired = state.lines?.[index];
+  // Wires run on to the next pole, and into a building that stands beside it.
+  const wireLinks = wired ? [
+    row > 0 && Boolean(state.lines[index - COLS] || (state.tiles[index - COLS] && !isRoad(index - COLS))),
+    col < COLS - 1 && Boolean(state.lines[index + 1] || (state.tiles[index + 1] && !isRoad(index + 1))),
+    row < ROWS - 1 && Boolean(state.lines[index + COLS] || (state.tiles[index + COLS] && !isRoad(index + COLS))),
+    col > 0 && Boolean(state.lines[index - 1] || (state.tiles[index - 1] && !isRoad(index - 1))),
+  ] : null;
+  const plug = dark && anchor ? `<span class="no-power" aria-hidden="true">${NO_POWER}</span>` : '';
   const count = isHome(tile) && !waiting && anchor ? `<b>${big ? allPeople : people}</b>` : '';
   // A finished home shows how its family feels, and an empty one that it is for rent.
   const mood = isHome(tile) && !waiting && anchor ? moodOf(state, index) : null;
@@ -2569,7 +2596,7 @@ function renderTile(element, index) {
       ? `<span class="ghost${offered === 'road' ? ' ghost-ground' : ''}" data-player="${state.current}" aria-hidden="true">${ghostArt.ground}${ghostArt.sprite}</span>`
       : '';
     sprites[index] = tile && !waiting ? art.sprite : '';
-    nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${count}${feeling}${tile ? '' : resourceBadge(kind)}${ghost}`;
+    nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${wired ? wiresIso(rotateLinks(wireLinks, turn)) : ''}${count}${feeling}${plug}${tile ? '' : resourceBadge(kind)}${ghost}`;
   } else {
     if (wet) classes.push('water');
     sprites[index] = '';
@@ -2579,7 +2606,7 @@ function renderTile(element, index) {
     const ghost = showGhost
       ? `<span class="ghost" data-player="${state.current}" aria-hidden="true">${wet && tool === 'road' ? bridgeDeck(links) : cached('ghost', ghostPicture, offered, links, 4, face, '', 0, ghostExtra())}</span>`
       : '';
-    nextHtml = ground + picked + (edged ? parkEdge() : '') + count + feeling + (tile ? '' : resourceBadge(kind)) + ghost;
+    nextHtml = ground + picked + (edged ? parkEdge() : '') + (wired ? wires(wireLinks) : '') + count + feeling + plug + (tile ? '' : resourceBadge(kind)) + ghost;
   }
   if (pickAt >= 0) nextHtml += `<span class="pick-badge" aria-hidden="true">✓${pickAt + 1}</span>`;
   // Written once here, after the water class is known. Compared with the live value, so classes
@@ -2602,6 +2629,8 @@ function renderTile(element, index) {
   if (waiting) label += `, being built, ready in ${readyMonth(tile)}`;
   else if (tile && !isBuilt(state, tile)) label += `, becoming ${withArticle(nameOf(tile.type))}, ready in ${readyMonth(tile)}`;
   else if (isHome(tile)) label += parts.length > 1 ? `, ${allPeople} people in all` : `, ${people} people`;
+  if (wired) label += ', power line';
+  if (dark) label += ', no power';
   if (mood !== null) label += `, ${faceOf(mood)}, mood ${mood}${rent ? ', for rent' : ''}`;
   const withered = wither(state, index);
   if (withered > 0) label += withered < 1 ? ', withering' : ', withered';
@@ -2610,6 +2639,7 @@ function renderTile(element, index) {
     if (mountain) label += `, can demolish for $${MOUNTAINS.cost}`;
     else if (tool === 'clear') label += ', can clear';
     else if (tool === 'avenue') label += ', can widen';
+    else if (tool === 'powerline') label += ', can put a power line';
     else label += tool === 'levelup' ? `, can level up to ${nameOf(offered)}` : ', can build';
   }
   if (dataView !== 'normal') label += `, ${viewText(state, dataView, index, dataLevels)}`;
@@ -3090,16 +3120,20 @@ $('view-toggle').addEventListener('click', toggleView);
 for (const id of ['data-toggle', 'data-top']) {
   $(id).addEventListener('click', () => {
     closeBarMenu(); // Or the menu would cover the map.
-    setDataView(nextView(dataView));
+    setDataView(nextView(dataView, state));
   });
 }
 $('views-next').addEventListener('click', () => {
-  setDataView(nextView(dataView));
+  setDataView(nextView(dataView, state));
   if (dataView === 'normal') ($('data-top').offsetParent ? $('data-top') : $('bar-menu')).focus();
 });
 $('views-close').addEventListener('click', () => setDataView('normal'));
-$('views-pick').innerHTML = VIEW_GROUPS.map((group) => `<optgroup label="${group}">${VIEWS
-  .filter((view) => view.group === group).map((view) => `<option value="${view.id}">${view.name}</option>`).join('')}</optgroup>`).join('');
+// The picker lists the views this game has, see open.
+function fillViewPicker() {
+  const views = viewsFor(state);
+  $('views-pick').innerHTML = VIEW_GROUPS.map((group) => `<optgroup label="${group}">${views
+    .filter((view) => view.group === group).map((view) => `<option value="${view.id}">${view.name}</option>`).join('')}</optgroup>`).join('');
+}
 $('views-pick').addEventListener('change', (event) => setDataView(event.target.value));
 $('night-toggle').addEventListener('click', toggleNight);
 $('sound-toggle').addEventListener('click', toggleSound);
@@ -3180,7 +3214,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key.toLowerCase() === 'v') {
     event.preventDefault();
-    setDataView(nextView(dataView));
+    setDataView(nextView(dataView, state));
     return;
   }
   const lower = event.key.length === 1 ? event.key.toLowerCase() : event.key;

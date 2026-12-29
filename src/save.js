@@ -11,7 +11,7 @@ const SIZE = COLS * ROWS;
 export const NAME_MAX = 24;
 // A town name as it is kept and shown: one tidy line, or '' for no name. It is only ever put on the page as text.
 export const cleanName = (name) => (typeof name === 'string' ? [...name.replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim() : '');
-const MAPS = ['tiles', 'land', 'mountains', 'plants', 'terrain'];
+const MAPS = ['tiles', 'land', 'mountains', 'plants', 'terrain', 'lines'];
 // The best stars of each scenario are kept apart from the saved city, so a new game does not forget them.
 export const STARS_KEY = 'metrocity-scenario-stars';
 
@@ -45,6 +45,7 @@ const FITS = {
   mountains: (mountain) => mountain?.ore === null || has(ORES, mountain?.ore),
   plants: (plant) => has(PLANTS, plant?.kind),
   terrain: (spot) => typeof spot?.water === 'boolean',
+  lines: (line) => line === true,
 };
 
 // A joined building missing a part is turned back into the buildings it was made of, so the save still opens.

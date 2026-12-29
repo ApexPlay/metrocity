@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { act, blockOf, COLS, endTurn, join, joinOf, joinSpots, kindOf, newGame, problemWith, residents, roadIsNeeded, stats } from '../src/game.js';
+import { powerOf } from '../src/networks.js';
 import { pack, unpack } from '../src/save.js';
 
 const at = (row, col) => row * COLS + col;
@@ -87,6 +88,15 @@ test('a joined building is saved, and a broken one is turned back', () => {
   tiles[SQUARE[1]] = null;
   const repaired = open({ ...state, tiles });
   assert.deepEqual(repaired.tiles[SQUARE[0]], { type: 'house', owner: 0 });
+});
+
+test('a joined building has power or goes without as a whole', () => {
+  const state = wait(join(town('house'), SQUARE).state);
+  state.extras = { power: true };
+  state.tiles[at(3, 5)] = { type: 'windmill', owner: 0 };
+  state.year += 2;
+  const off = powerOf(state).off;
+  assert.ok(SQUARE.every((index) => !off.has(index))); // The row without its own road too.
 });
 
 test('both players gain the same from a join, and only from their own', () => {

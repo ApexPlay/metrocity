@@ -3,6 +3,7 @@
 // the state it was given, which is what makes undo and testing simple.
 
 import { COLS, MAIN_ROAD, RIVER_COL, ROWS, firstRoads, isWater, layoutOf } from './maps.js';
+import { LINE, unpowered } from './networks.js';
 import { AVENUE, lateCost } from './traffic.js';
 import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
 import { moveMonth } from './mood.js';
@@ -12,7 +13,7 @@ import { TAX, PUBLIC, taxOf, fundingOf, payLoan, settleLoans } from './budget.js
 export { COLS, RIVER_COL, ROWS, isWater };
 export const BUILDS_PER_TURN = 3;
 // Roads cost money but don't count: they can be laid even when no builds are left.
-export const usesBuild = (tool) => tool !== 'road' && tool !== 'clear' && tool !== 'avenue' && !LAND_TOOLS[tool];
+export const usesBuild = (tool) => tool !== 'road' && tool !== 'clear' && tool !== 'avenue' && tool !== 'powerline' && !LAND_TOOLS[tool];
 export const EFFECT_RANGE = 2;
 export const START_YEAR = 1900;
 export const MONTHS = [
@@ -53,6 +54,7 @@ export const BUILDINGS = {
   mine: { name: 'Mine', cost: 70, months: 5, jobs: 4, pay: 5, on: ['coal', 'iron'], help: 'Goes on coal or iron. 4 jobs that pay $5 a year each. A coal mine and an iron mine together earn a factory $60 a year extra.' },
   bank: { name: 'Bank', cost: 250, months: 5, jobs: 4, pay: 5, help: '4 jobs that pay $5 a year each. Homes nearby stay the same.' },
   waterwheel: { name: 'Water Wheel', cost: 80, months: 4, jobs: 2, pay: 6, boost: 2, riverside: true, riversideHint: 'Water wheels go on land right beside the river.', help: 'Goes beside the river. Hydro power! 2 jobs that pay $6 a year each. Homes right next to it gain 2 people. Grinds wheat: $5 a year extra for each farm.' },
+  solarfield: { name: 'Solar Field', cost: 120, months: 4, jobs: 1, pay: 5, help: '1 job ($5/yr). Sunshine makes power for 15 homes.' },
   duplex: { name: 'Duplex', cost: 90, months: 4, people: 6, help: 'Two homes in one, for 6. Likes parks, dislikes factories.' },
   cafe: { name: 'Cafe', cost: 80, months: 3, jobs: 2, pay: 6, boost: 1, help: '2 jobs ($6/yr). Homes right next to it gain 1 person.' },
   bandstand: { name: 'Bandstand', cost: 60, months: 2, boost: 1, help: 'Music for the whole neighborhood: homes up to 3 tiles away gain 1 person.' },
@@ -118,7 +120,7 @@ export const BRIDGE_CLEAR_COST = 10;
 // Level Up (the tool) is unlocked too. Everything not listed here is there from level 1.
 export const CITY_LEVELS = [0, 12, 30, 60]; // people needed for levels 1, 2, 3, 4
 export const UNLOCKS = {
-  school: 2, library: 2, windmill: 2, mine: 2, waterwheel: 2, duplex: 2, lumbermill: 2, bandstand: 2, bakery: 2, fire: 2, post: 2,
+  school: 2, library: 2, windmill: 2, solarfield: 2, mine: 2, waterwheel: 2, duplex: 2, lumbermill: 2, bandstand: 2, bakery: 2, fire: 2, post: 2,
   factory: 3, apartment: 3, clinic: 3, townhall: 3, police: 3, watertower: 3, cinema: 3, dock: 3, levelup: 3,
   bank: 4, station: 4,
 };
@@ -373,6 +375,7 @@ export function newGame(mode, seed = null, { endless = false, map = null, extras
     land,
     mountains,
     terrain: Array(COLS * ROWS).fill(null),
+    lines: Array(COLS * ROWS).fill(null), // Power lines.
     plants: seed === null ? Array(COLS * ROWS).fill(null) : makePlants(seed, land, mountains, map),
     over: false,
   };
@@ -658,7 +661,7 @@ export function tallyKey(state) {
 export function incomeBreakdown(state, player) {
   const when = tallyKey(state);
   let last = tallies.get(state.tiles);
-  const parts = [state.land, state.plants, state.mountains, state.terrain];
+  const parts = [state.land, state.plants, state.mountains, state.terrain, state.lines];
   if (last?.when !== when || parts.some((part, i) => part !== last.parts[i])) tallies.set(state.tiles, last = { when, parts, players: [] });
   return (last.players[player] ??= tally(state, player));
 }
@@ -669,6 +672,8 @@ function tally(state, player) {
   const open = new Map(WORKPLACES.map((building) => [building, 0]));
   let eventBonus = 0;
   let services = 0;
+  let darkPeople = 0;
+  const darkJobs = new Map();
   state.tiles.forEach((tile, index) => {
     const type = working(state, tile);
     if (!type || tile.owner !== player) return;
@@ -676,16 +681,22 @@ function tally(state, player) {
     if (PUBLIC.includes(kindOf(type))) services++;
     const building = BUILDINGS[type];
     if (building.jobs) open.set(building, open.get(building) + jobsOf(state, type, player));
+    if (unpowered(state, index)) {
+      darkPeople += residents(state, index);
+      if (building.jobs) darkJobs.set(building, (darkJobs.get(building) ?? 0) + jobsOf(state, type, player));
+    }
     if (ev && kindOf(type) === ev.target) eventBonus += ev.bonus;
   });
   let jobs = 0;
   let workers = 0;
   const pay = new Map();
+  let darkPay = 0;
   for (const [building, count] of open) {
     const hired = Math.min(people - workers, count);
     jobs += count;
     workers += hired;
     if (hired) pay.set(building.name, (pay.get(building.name) ?? 0) + hired * building.pay);
+    if (hired) darkPay += hired * building.pay * ((darkJobs.get(building) ?? 0) / count);
   }
   const tax = taxOf(state, player);
   const funding = fundingOf(state, player);
@@ -697,10 +708,12 @@ function tally(state, player) {
     { label: ev ? ev.title : 'Event bonus', amount: eventBonus },
     { label: funding.yearly > 0 ? 'Saved on services' : 'Full service funding', amount: services * funding.yearly },
   );
+  // A building without power pays half.
+  money.push({ label: 'Buildings without power', amount: -Math.floor((darkPeople * tax.perPerson + darkPay) / 2) });
   if (hasExtra(state, 'rushhour')) {
     // Never more than the jobs pay.
     const paid = [...pay.values()].reduce((sum, amount) => sum + amount, 0);
-    money.push({ label: 'Late from traffic jams', amount: -Math.min(lateCost(state, player), paid) });
+    money.push({ label: 'Late from traffic jams', amount: -Math.min(lateCost(state, player), paid - Math.floor(darkPay / 2)) });
   }
   const score = [
     { label: 'People x10', amount: people * 10 },
@@ -725,6 +738,7 @@ export function costOf(tool, owned = []) {
   if (tool === 'clear') return CLEAR_COST;
   if (tool === 'levelup') return LEVEL_UP_COST;
   if (tool === 'avenue') return AVENUE.cost;
+  if (tool === 'powerline') return LINE.cost;
   const upgrade = owned.find((id) => UPGRADES[id].costs?.[tool] !== undefined);
   const cost = upgrade ? UPGRADES[upgrade].costs[tool] : BUILDINGS[tool].cost;
   if (tool === 'road') return cost;
@@ -735,9 +749,13 @@ export function costOf(tool, owned = []) {
 // Night Crew adds a build, and the last one of the turn costs double.
 const atNight = (state) => state.buildsLeft === 1 && owns(state, state.current, 'night');
 
+// The Bulldozer takes a power line first, unless a building stands there.
+export const lineOnTop = (state, index) => Boolean(state.lines?.[index]) && (!state.tiles[index] || state.tiles[index].type === 'road');
+
 // What the Bulldozer charges on this tile.
 function clearCost(state, index) {
   if (state.mountains[index]) return MOUNTAINS.cost;
+  if (lineOnTop(state, index)) return LINE.cost;
   if (state.tiles[index]?.type !== 'road') return CLEAR_COST * blockOf(state, index).length;
   return isWaterIn(state, index) ? BRIDGE_CLEAR_COST : ROAD_CLEAR_COST;
 }
@@ -875,6 +893,16 @@ export function problemWith(state, tool, index) {
     return null;
   }
   const tile = state.tiles[index];
+
+  if ((tool === 'powerline' || tool === 'solarfield') && !hasExtra(state, 'power')) return 'That is part of the Power and lights challenge.';
+  if (tool === 'powerline') {
+    if (state.lines?.[index]) return 'There is a power line here already.';
+    if (isWaterIn(state, index)) return 'Power lines need dry land.';
+    if (tile && tile.type !== 'road') return 'That spot is taken. Power lines go on empty land or over roads.';
+    return canAfford(state, tool) ? null : `You need $${LINE.cost} for that.`;
+  }
+  if (tool === 'clear' && lineOnTop(state, index)) return canAfford(state, tool, index) ? null : `Clearing this costs $${LINE.cost}.`;
+  if (state.lines?.[index] && (tool === 'pond' || tool === 'hill' || (BUILDINGS[tool] && tool !== 'road'))) return 'A power line is here. The Bulldozer takes it down.';
 
   if (LAND_TOOLS[tool]) {
     const problem = landProblem(state, tool, index, (type) => BUILDINGS[type].riverside);
@@ -1020,6 +1048,13 @@ export function act(state, tool, index, monthPart = 0) {
     const now = monthsPlayed(state) + monthPart;
     const nearFactory = surrounding(index).some((i) => isFactory(state.tiles[i]));
     return { ok: true, state: { ...state, ...landChange(state, tool, index, now, nearFactory), money } };
+  }
+  if (tool === 'powerline' || (tool === 'clear' && lineOnTop(state, index))) {
+    const lines = state.lines?.slice() ?? Array(COLS * ROWS).fill(null);
+    lines[index] = tool === 'powerline' ? true : null;
+    const money = state.money.slice();
+    money[state.current] -= LINE.cost;
+    return { ok: true, state: { ...state, lines, money } };
   }
   const clearing = tool === 'clear';
   const tiles = state.tiles.slice();
