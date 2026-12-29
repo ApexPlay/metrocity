@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COLS, act, newGame, problemWith, stats } from '../src/game.js';
-import { networksOf, powerOf, powerUse } from '../src/networks.js';
+import { COLS, RIVER_COL, act, incomeBreakdown, newGame, problemWith, stats } from '../src/game.js';
+import { nearCloudy, networksOf, powerOf, powerUse, sewageOf, waterOf } from '../src/networks.js';
+import { healthLevel } from '../src/wellbeing.js';
 import { moodReasons } from '../src/mood.js';
 import { pack, unpack } from '../src/save.js';
 
@@ -72,4 +73,43 @@ test('uses of power, and the shared spread', () => {
   const carries = (i) => Boolean(state.tiles[i]);
   assert.equal(new Set(networksOf(state, carries).filter((n) => n >= 0)).size, 2);
   assert.equal(new Set(networksOf(state, carries, (i) => i === at(10, 4)).filter((n) => n >= 0)).size, 1);
+});
+
+// Water and pipes. The river of the first map runs down column RIVER_COL, so a pump stands beside it.
+const wet = { water: true };
+const bank = (items, extras = wet) => town([...road(10, RIVER_COL - 12, RIVER_COL - 1), ...items], { extras });
+const row = (type, r, count) => Array.from({ length: count }, (_, i) => [type, r, RIVER_COL - 12 + i]);
+
+test('a pump and a water tower fill the pipes, the furthest go without, and dry farms pay half', () => {
+  const none = bank([['house', 9, RIVER_COL - 3], ['farm', 11, RIVER_COL - 3]]);
+  assert.equal(waterOf(none).off.size, 2);
+  assert.ok(moodReasons(none, at(9, RIVER_COL - 3)).some((r) => r.key === 'water'));
+  assert.ok(incomeBreakdown(none, 0).money.find((l) => l.label === 'Farms without water').amount < 0);
+  const pumped = bank([['pump', 9, RIVER_COL - 1], ['house', 9, RIVER_COL - 3], ['farm', 11, RIVER_COL - 3]]);
+  assert.equal(waterOf(pumped).off.size, 0);
+  const tower = bank([['watertower', 9, RIVER_COL - 1], ...row('house', 9, 9)]);
+  assert.deepEqual([...waterOf(tower).off], [at(9, RIVER_COL - 12)]);
+});
+
+test('from room for 20 people a water works is needed, or the water turns cloudy until it is built', () => {
+  const small = bank([['pump', 9, RIVER_COL - 1], ...row('house', 9, 4)]);
+  assert.equal(sewageOf(small).cloudy, false);
+  const big = bank([['pump', 9, RIVER_COL - 1], ...row('house', 9, 8)]);
+  const near = at(9, RIVER_COL - 5 - 0);
+  assert.equal(sewageOf(big).cloudy, true);
+  assert.equal(nearCloudy(big, at(10, RIVER_COL - 2)), true);
+  assert.equal(nearCloudy(big, near), false);
+  assert.equal(healthLevel(big, at(10, RIVER_COL - 2)), 1);
+  const fixed = bank([['pump', 9, RIVER_COL - 1], ...row('house', 9, 8), ['waterworks', 11, RIVER_COL - 1]]);
+  assert.equal(sewageOf(fixed).cloudy, false);
+});
+
+test('water and power are each their own extra', () => {
+  const items = [['house', 9, RIVER_COL - 3]];
+  assert.equal(waterOf(bank(items, {})), null);
+  assert.equal(powerOf(bank(items)), null);
+  const both = bank(items, { water: true, power: true });
+  assert.equal(waterOf(both).off.size, 1);
+  assert.deepEqual(moodReasons(both, at(9, RIVER_COL - 3)).filter((r) => r.key === 'water').length, 1);
+  assert.match(problemWith(bank(items, {}), 'pump', at(9, RIVER_COL - 1)), /Water and pipes/);
 });

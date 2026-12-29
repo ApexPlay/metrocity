@@ -979,7 +979,62 @@ function isoSolarField(face) {
   return castIso(...footprint(at, -10.5, -10, 10.5, 9.5), 5, false) + footIso(...footprint(at, ...shed)) + (hidden ? rows + hut : hut + rows) + flag;
 }
 
+// The pump: a small brick pump house with a big pipe and a drop over the door.
+function pump() {
+  const pipe = 'M27 33V20h8v15';
+  return `${blk({ x: 5, w: 20, top: 20, bot: 34, look: LOOKS.waterwheel, roof: 'pitch', h: 8 })}
+    ${door(12, 26, 5, 8, TEAM)}
+    <path fill="none" stroke="${INK}" stroke-width="5" stroke-linejoin="round" d="${pipe}"/><path fill="none" stroke="#5b93c4" stroke-width="2.6" stroke-linejoin="round" d="${pipe}"/>
+    <circle cx="31" cy="20" r="3" fill="var(--city)" stroke="${INK}" stroke-width="1.1"/>`;
+}
+
+// The water works: a control hut and two round tanks of water.
+function waterworks() {
+  const tank = (cx, cy) => `<ellipse cx="${cx}" cy="${cy + 4}" rx="9" ry="5" fill="#9aa1a8" stroke="${INK}" stroke-width="1.2"/><ellipse cx="${cx}" cy="${cy}" rx="9" ry="5" fill="#cfd4d8" stroke="${INK}" stroke-width="1.2"/><ellipse cx="${cx}" cy="${cy}" rx="6.6" ry="3.4" fill="#70b2ce"/><path stroke="${INK}" stroke-width="1" d="M${cx - 6.6} ${cy}h13.2"/>`;
+  return `${blk({ x: 4, w: 15, top: 14, bot: 26, look: LOOKS.waterwheel })}${door(9, 19, 4.4, 7, TEAM)}${tank(28, 19)}${tank(16, 30)}`;
+}
+
+const isoHut = (lay, shed, H) => {
+  const way = wallsIso(lay, shed, 0, H, '#e6d9c0');
+  const roof = pitchIso(lay, shed, H, 4, '#e6d9c0', lay.front('#6d6470'), { seams: false });
+  return hull(way.d + roof.d) + way.art + roof.art.replace('class="roof" ', '');
+};
+
+// A round water tank seen at an angle.
+const isoTank = (at, x, y, r) => {
+  const ring = (rad, z) => loop3(Array.from({ length: 12 }, (_, i) => at(x + rad * Math.cos(i * Math.PI / 6), y + rad * Math.sin(i * Math.PI / 6), z)));
+  const post = (i, z) => at(x + r * Math.cos(i * Math.PI / 6), y + r * Math.sin(i * Math.PI / 6), z);
+  return hull(ring(r, 0) + ring(r, 4)) + flat3(ring(r, 0), '#9aa1a8') + lines3(Array.from({ length: 12 }, (_, i) => [post(i, 0), post(i, 4)]), '#9aa1a8', 3)
+    + flat3(ring(r, 4), '#cfd4d8') + flat3(ring(r * 0.72, 4.2), '#70b2ce') + lines3([[at(x - r * 0.72, y, 5), at(x + r * 0.72, y, 5)]], INK, 0.9);
+};
+
+function isoPump(face) {
+  const lay = layout(face);
+  const { hidden, at } = lay;
+  const hut = isoHut(lay, [-9, -7, 2, 5], 9);
+  const run = [[at(2, 0, 7), at(8, 0, 7)], [at(8, 0, 7), at(8, 0, 0)]];
+  const pipe = lines3(run, INK, 4.6) + lines3(run, '#5b93c4', 2.4) + dots3([at(8, 0, 8)], 'var(--city)', 2.6);
+  return castIso(...footprint(at, -9, -7, 9, 5), 9) + footIso(...footprint(at, -9, -7, 2, 5)) + (hidden ? pipe + hut : hut + pipe) + flagIso(at(-9, -7, 12), 6);
+}
+
+function isoWaterworks(face) {
+  const lay = layout(face);
+  const { hidden, at } = lay;
+  const hut = isoHut(lay, [-10, -10, 0, -3], 7);
+  const tanks = [[6, -3], [-3, 5]].map(([x, y]) => [at(x, y)[1] + at(x, y)[0], isoTank(at, x, y, 5.6)]).sort((p, q) => p[0] - q[0]).map(([, art]) => art).join('');
+  return castIso(...footprint(at, -10, -10, 11, 10), 5, false) + footIso(...footprint(at, -10, -10, 0, -3)) + (hidden ? tanks + hut : hut + tanks) + flagIso(at(-10, -10, 9), 6);
+}
+
+// Brown patches that lie over a water tile when the used water is not cleaned. Shape as well as color.
+export function cloudyWater(iso) {
+  const patches = (iso ? [[34, 18], [62, 27], [46, 37]] : [[11, 11], [28, 22], [13, 30]])
+    .map(([x, y]) => `<path d="M${x - 7} ${y}q3-4 7-1t7-1q2 5-5 5t-9-3z" fill="#8a6f3d" opacity=".75"/><path d="M${x - 2} ${y + 1}h.1M${x + 3} ${y + 2}h.1" stroke="#4d3b1c" stroke-width="1.8" stroke-linecap="round"/>`).join('');
+  return `<svg class="${iso ? 'iso-ground-svg' : 'cloudy'}" viewBox="0 0 ${iso ? '100 50' : '40 40'}" aria-hidden="true">${patches}</svg>`;
+}
+
 const PICTURES = {
+  pump,
+  waterworks,
   bakery: () => bakery(),
   fire: () => fireStation(),
   police: () => police(),
@@ -3041,6 +3096,8 @@ const ISO_CUSTOM = {
   fire: isoFire,
   watertower: isoWaterTower,
   solarfield: isoSolarField,
+  pump: isoPump,
+  waterworks: isoWaterworks,
   station: isoStation,
   busstop: isoBusStop,
   dock: (face, river) => isoDock(face, river),
@@ -3116,6 +3173,7 @@ export const FACES = {
 export const FOR_RENT = `<svg viewBox="0 0 40 24" aria-hidden="true"><path d="M20 15v8" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/><rect x="1.5" y="1.5" width="37" height="15" rx="2.5" fill="#fffaf0" stroke="${INK}" stroke-width="1.6"/><text x="20" y="12.4" font-size="9" font-weight="800" text-anchor="middle" fill="${INK}">For rent</text></svg>`;
 
 // A crossed out plug: this building has no power.
+export const NO_WATER = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e3f2fb" stroke="${INK}" stroke-width="1.6"/><path fill="#3f8fc4" stroke="${INK}" stroke-width="1.2" d="M12 3.5C15 8 18 11 18 14.5a6 6 0 0 1-12 0C6 11 9 8 12 3.5z"/><path stroke="#c0392b" stroke-width="3" stroke-linecap="round" d="M4 20L20 4"/></svg>`;
 export const NO_POWER = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff3cf" stroke="${INK}" stroke-width="1.6"/><path fill="${INK}" d="M8 4h2v4h4V4h2v4h2v4a6 6 0 0 1-5 6v3h-2v-3a6 6 0 0 1-5-6V8h2z"/><path stroke="#c0392b" stroke-width="3" stroke-linecap="round" d="M4 20L20 4"/></svg>`;
 
 export function sign(name) {

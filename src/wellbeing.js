@@ -4,6 +4,7 @@
 import { COLS } from './maps.js';
 import { CITY_LEVELS, around, countNearby, kindOf, levelOf, neighbors, residents, wither, working } from './game.js';
 import { hillBetween } from './terrain.js';
+import { nearCloudy } from './networks.js';
 
 const SMOKE_REACH = 3;
 const GREEN_REACH = 2;
@@ -79,7 +80,7 @@ export function fireLevel(state, index) {
 }
 
 export function healthLevel(state, index) {
-  return clamp(2 + (countNearby(state, index, 'clinic') ? 1 : 0) - (smokeLevel(state, index) >= 2 ? 1 : 0));
+  return clamp(2 + (countNearby(state, index, 'clinic') ? 1 : 0) - (smokeLevel(state, index) >= 2 ? 1 : 0) - (nearCloudy(state, index) ? 1 : 0));
 }
 
 // The words for each level. For smoke, more is worse.

@@ -1,8 +1,9 @@
 // Networks: what is joined to what along the roads, and who gets the supply. Pure, no DOM and no randomness.
-// Power and lights uses it now; water can use the same spread later.
+// Power and lights and Water and pipes both use it.
 // game.js imports this file too, so nothing here may use game.js until a function is called.
 import { firstRoads } from './maps.js';
-import { START_YEAR, blockOf, hasExtra, kindOf, neighbors, working } from './game.js';
+import { BUILDINGS, START_YEAR, around, blockOf, hasExtra, isRiverside, kindOf, neighbors, working } from './game.js';
+import { isWaterIn } from './terrain.js';
 
 // The power line is a Land tool. It lies in state.lines, so it can cross a road.
 export const LINE = { name: 'Power line', cost: 5, help: 'Joins road networks that do not touch, so power can cross. Goes on dry land and over roads. Does not use up a build.' };
@@ -12,7 +13,7 @@ export const POWER_MADE = {
   windmill: 10, waterwheel: 12, solarfield: 15, megaturbine: 25, hydroplant: 30,
   twinturbine: 35, twinhydro: 40, windpark: 45, powerhouse: 50,
 };
-const NO_POWER_NEEDED = ['road', 'park'];
+const NO_POWER_NEEDED = ['road', 'park', 'pump']; // A pump makes water with or without power.
 
 export const powerUse = (type) => {
   const kind = kindOf(type);
@@ -135,3 +136,56 @@ export function powerOf(state) {
 }
 
 export const unpowered = (state, index) => powerOf(state)?.off.has(index) ?? false;
+
+// Water and pipes. The pipes lie under the roads, so only roads carry water.
+export const WATER_MADE = { pump: 20, watertower: 8 };
+export const CLEANED = 40; // What one water works cleans.
+export const SEWAGE_FROM = 20; // Room for fewer people than this needs no water works.
+export const CLOUD_RANGE = 3;
+
+export const waterUse = (type) => {
+  const kind = kindOf(type);
+  if (WATER_MADE[type] || ['road', 'park', 'waterworks'].includes(kind)) return 0;
+  return kind === 'factory' || kind === 'apartment' || kind === 'duplex' ? 2 : 1;
+};
+
+const lastWater = new WeakMap();
+
+function plumbing(state) {
+  const when = `${state.year}:${state.month}:${state.over}`;
+  const kept = lastWater.get(state.tiles);
+  if (kept?.when === when) return kept;
+  const isRoad = (i) => state.tiles[i]?.type === 'road';
+  const types = state.tiles.map((tile) => working(state, tile));
+  const water = spread(state, {
+    carries: isRoad,
+    makes: (i) => (types[i] === 'pump' && !isRiverside(i, state.map, state.terrain) ? 0 : WATER_MADE[types[i]] ?? 0),
+    uses: (i) => (types[i] ? waterUse(types[i]) : 0),
+  });
+  // Count room for people, not who lives there: that depends on how happy they are, which depends on the water.
+  let room = 0;
+  let used = 0;
+  let works = 0;
+  types.forEach((type, i) => {
+    if (!type) return;
+    room += BUILDINGS[type].people ?? 0;
+    if (!water.off.has(i)) used += waterUse(type);
+    if (type === 'waterworks' && neighbors(i).some(isRoad)) works++;
+  });
+  const need = room >= SEWAGE_FROM ? used : 0;
+  const sewage = { need, cleaned: works * CLEANED, cloudy: need > works * CLEANED };
+  const found = { when, water, sewage };
+  lastWater.set(state.tiles, found);
+  return found;
+}
+
+// Water for the whole map, or null when the extra is off. off, made and need are as for power.
+export const waterOf = (state) => (hasExtra(state, 'water') ? plumbing(state).water : null);
+
+// Used water: how much needs cleaning, how much the water works can clean, and whether the water turns cloudy.
+export const sewageOf = (state) => (hasExtra(state, 'water') ? plumbing(state).sewage : null);
+
+export const unwatered = (state, index) => waterOf(state)?.off.has(index) ?? false;
+
+// Whether cloudy water is within a few steps of this tile.
+export const nearCloudy = (state, index) => Boolean(sewageOf(state)?.cloudy) && around(index, CLOUD_RANGE).some((n) => isWaterIn(state, n));
