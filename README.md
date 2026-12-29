@@ -99,6 +99,17 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   way home. They wait for cars before they cross. This is just for show too.
 - Pick the length on the start screen: **20 years** or **Keep going**, which has no last year. The choice is remembered on this device.
 - **1 player:** 20 years, with stars at 300, 600 and 900 points. With Keep going the points and stars go on, and Town News cheers 100, 200, 400 and 800 people.
+- **Scenarios** (1 player, on the start screen) are four ready-made towns with their own land, money, length and three goals.
+  Each goal met is a star, so score stars don't apply. The cards keep your best stars on this device, the goals card shows
+  how far you are, and **Keep playing** works as usual.
+
+  | Scenario | Money and years | Goals |
+  | --- | --- | --- |
+  | Smoky Hollow | $150, 12 | 40 people; no home beside a factory; 4 parks |
+  | Two Shores | $250, 12 | 3 bridges; 60 people; everyone has a job |
+  | Quiet Village | $80, 10 | 30 jobs; $1000 saved; a school and a clinic |
+  | Rail Town | $300, 15 | A road to the station; 80 people; 1000 points |
+
 - **2 players:** share the screen for 12 years. Blue City builds from January to June and
   Red City from July to December. The most points wins. With Keep going the game is as long as you like: the cards
   say who leads, and **Finish game** names the winner after Red's next turn ends. (The 2 player button is hidden for now.)

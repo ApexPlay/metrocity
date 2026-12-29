@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="help.css">
   <link rel="stylesheet" href="views.css">
   <link rel="stylesheet" href="bars.css">
+  <link rel="stylesheet" href="scenarios.css">
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
@@ -41,6 +42,10 @@
         <button type="button" class="mode play" data-mode="solo" id="play">
           <span class="play-icon" aria-hidden="true">&#9654;</span>
           <strong>Play</strong>
+        </button>
+        <button type="button" class="mode scenario-open" id="scenarios" aria-haspopup="dialog">
+          <strong>Scenarios</strong>
+          <span>Towns with their own goals</span>
         </button>
         <button type="button" class="mode mode-duo" data-mode="duo" id="mode-duo" hidden>
           <strong>2 players</strong>
@@ -86,7 +91,7 @@
         </div>
       </details>
       </div>
-      <p id="version" class="version">Version 1.33.1</p>
+      <p id="version" class="version">Version 1.34.0</p>
     </div>
   </main>
 
@@ -195,6 +200,14 @@
       </div>
     </div>
   </main>
+
+  <dialog id="scenario-list" aria-labelledby="scenario-title">
+    <div class="scenario-head">
+      <h2 id="scenario-title">Scenarios</h2>
+      <button type="button" id="scenario-close" class="quiet">Close</button>
+    </div>
+    <div id="scenario-cards" class="scenario-cards"></div>
+  </dialog>
 
   <dialog id="dialog" aria-labelledby="dialog-title">
     <h2 id="dialog-title"></h2>
