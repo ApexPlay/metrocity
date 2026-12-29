@@ -4,6 +4,7 @@
 import { firstRoads } from './maps.js';
 import { BUILDINGS, START_YEAR, around, blockOf, hasExtra, isRiverside, kindOf, neighbors, working } from './game.js';
 import { isWaterIn } from './terrain.js';
+import { boughtUnits } from './trade.js';
 
 // The power line is a Land tool. It lies in state.lines, so it can cross a road.
 export const LINE = { name: 'Power line', cost: 5, help: 'Joins road networks that do not touch, so power can cross. Goes on dry land and over roads. Does not use up a build.' };
@@ -115,7 +116,7 @@ const last = new WeakMap();
 // off: the tiles of buildings without power. made and need: the totals. free: the generator still covers everything.
 export function powerOf(state) {
   if (!hasExtra(state, 'power')) return null;
-  const when = `${state.year}:${state.month}:${state.over}`;
+  const when = `${state.year}:${state.month}:${state.over}:${JSON.stringify(state.deals ?? '')}`;
   const kept = last.get(state.tiles);
   if (kept && kept.when === when && kept.lines === state.lines) return kept.power;
   const isRoad = (i) => state.tiles[i]?.type === 'road';
@@ -127,7 +128,7 @@ export function powerOf(state) {
     carries,
     makes: (i) => POWER_MADE[type(i)] ?? 0,
     uses: (i) => (type(i) ? powerUse(type(i)) : 0),
-    extra: at < 0 ? null : { at, amount: GENERATOR },
+    extra: at < 0 ? null : { at, amount: GENERATOR + boughtUnits(state, 'power') },
   });
   const free = (state.year - START_YEAR) * 12 + state.month < FREE_MONTHS;
   const power = { ...result, off: free ? new Set() : result.off, free };
@@ -152,12 +153,15 @@ export const waterUse = (type) => {
 const lastWater = new WeakMap();
 
 function plumbing(state) {
-  const when = `${state.year}:${state.month}:${state.over}`;
+  const when = `${state.year}:${state.month}:${state.over}:${JSON.stringify(state.deals ?? '')}`;
   const kept = lastWater.get(state.tiles);
   if (kept?.when === when) return kept;
   const isRoad = (i) => state.tiles[i]?.type === 'road';
   const types = state.tiles.map((tile) => working(state, tile));
+  const bought = boughtUnits(state, 'water');
+  const at = bought ? firstRoads(state.map).find(isRoad) ?? state.tiles.findIndex((tile) => tile?.type === 'road') : -1;
   const water = spread(state, {
+    extra: at < 0 ? null : { at, amount: bought },
     carries: isRoad,
     makes: (i) => (types[i] === 'pump' && !isRiverside(i, state.map, state.terrain) ? 0 : WATER_MADE[types[i]] ?? 0),
     uses: (i) => (types[i] ? waterUse(types[i]) : 0),

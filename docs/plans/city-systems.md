@@ -424,6 +424,12 @@ from the first station to the farthest; cars do not wait for it at crossings.
 
 **Tests** `tests/trade.test.js`: reaching a town, pay, the $30 cap, running out, the same offers after undo and reload, spots are dry on all maps.
 
+**As built**
+- The signposts are on the west and east edges, 8 to 10 tiles off the main road (which already touches both edges). All maps use the same spots.
+- A town is met by a road on or beside the signpost, or track there that leads to a station. A highway alone does not count. A finished River Dock anywhere also reaches Lakemere.
+- A "turn" of pay is a year. A deal keeps the crates asked for when it was made and lasts 36 months; offers change every 3 years. A deal cannot be cancelled, except by Undo.
+- Power and water: each city picks buy 10, buy 5, none, sell 5 or sell 10. Bought units join at the town generator (water: the same road). Each city may sell only its equal share of the spare, never bought units. The $30 cap is on the total after buying costs.
+
 ## 1.48.0: Surprises
 
 **Rules** Extra **Surprises**, with **Gentle** (one every 4 years) and **Lively** (every 2). None in the first 3 years or the last year. A forecast in the news comes 2 months ahead and names what helps.

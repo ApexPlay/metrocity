@@ -11,6 +11,7 @@ import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './t
 import { moveMonth } from './mood.js';
 import { SCENARIOS, goalsOf, scenarioOf } from './scenarios.js';
 import { hasTrack, joined, roadRunsDown, STOP_GAP, stopTooClose } from './transport.js';
+import { tradePay } from './trade.js';
 import { TAX, PUBLIC, taxOf, fundingOf, payLoan, settleLoans } from './budget.js';
 
 export { COLS, RIVER_COL, ROWS, isWater };
@@ -669,7 +670,7 @@ const tallies = new WeakMap();
 // Everything income and score are made of, as labelled parts. Yearly income is the sum of the money parts, points the sum of the score parts.
 // Everything besides the tiles and the land that can change what a city earns. Kept in one place for the cache below.
 export function tallyKey(state) {
-  return `${state.year}:${state.month}:${state.over}:${state.upgrades.join(';')}:${JSON.stringify(state.extras ?? {})}:${JSON.stringify(state.budget ?? '')}`;
+  return `${state.year}:${state.month}:${state.over}:${state.upgrades.join(';')}:${JSON.stringify(state.extras ?? {})}:${JSON.stringify(state.budget ?? '')}:${JSON.stringify(state.deals ?? '')}`;
 }
 
 export function incomeBreakdown(state, player) {
@@ -727,6 +728,7 @@ function tally(state, player) {
     { label: ev ? ev.title : 'Event bonus', amount: eventBonus },
     { label: funding.yearly > 0 ? 'Saved on services' : 'Full service funding', amount: services * funding.yearly },
   );
+  money.push({ label: 'Trade with neighbors', amount: tradePay(state, player) });
   // A building without power pays half.
   money.push({ label: 'Buildings without power', amount: -Math.floor((darkPeople * tax.perPerson + darkPay) / 2) });
   if (hasExtra(state, 'water')) money.push({ label: 'Farms without water', amount: -Math.floor(dryPay / 2) });

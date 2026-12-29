@@ -89,6 +89,7 @@ There is nothing to install. Node 22 or newer is enough.
 - `src/main.js` draws the state and turns input into moves. It holds no rules.
 - `src/hud.js` holds the short texts of the phone HUD (demand hint, small clock), as pure functions. The phone layout itself is the last section of `styles.css`.
 - `src/budget.js` holds Town money (tax, service funding, loans) as pure functions; `src/budget-card.js` builds its panel and `budget.css` styles it.
+- `src/trade.js` holds the neighbor towns, their deals and power and water trade, as pure functions (signpost spots are in `src/maps.js`).
 - `src/networks.js` holds what is joined along the roads and who gets the supply (`spread`, for water too), and the Power and lights
   extra, as pure functions. Power lines are `state.lines`, a per-tile map of their own.
 - `src/zones.js` holds the Growing zones extra (zones, demand, what grows, its star goals), as pure functions. Use `starGoals(state)`, not `STAR_GOALS`.

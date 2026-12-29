@@ -30,4 +30,12 @@
     padding-bottom: calc(.6rem + env(safe-area-inset-bottom, 0px)); z-index: 40;
   }
 }
+.town-card { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 6rem; align-items: center; gap: .4rem; margin: .35rem 0; font-size: .8rem; }
+.town-card small { display: block; font-size: .7rem; line-height: 1.25; }
+.town-picture svg { display: block; width: 2.4rem; height: 2.4rem; }
+.budget-card .budget-choice:disabled { opacity: .55; cursor: default; }
+.town-energy { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; }
+.town-energy .budget-choice { min-height: 44px; }
+.signpost { position: absolute; left: 30%; bottom: 25%; width: 40%; z-index: 3; pointer-events: none; }
+.signpost svg { display: block; width: 100%; height: auto; }
 .report .report-budget { grid-column: 1 / -1; font-weight: 700; }

@@ -5,6 +5,7 @@ import { newScoreLog } from './chart.js';
 import { LAYOUTS } from './maps.js';
 import { SCENARIOS } from './scenarios.js';
 import { checkedBudget } from './budget.js';
+import { checkedDeals } from './trade.js';
 import { ZONE_KINDS } from './zones.js';
 
 export const SAVE_VERSION = 1;
@@ -104,6 +105,7 @@ export function unpack(text) {
       && perCity(state.upgrades, (owned) => Array.isArray(owned) && owned.every((id) => has(UPGRADES, id)));
     if (!good) return null;
     if (state.budget !== undefined) state.budget = checkedBudget(state.budget, players);
+    if (state.deals !== undefined) state.deals = checkedDeals(state.deals, players);
     // The chart and the news are extras: a game still loads without them.
     const chart = perCity(scores?.series, Array.isArray) && whole(scores.turns) && whole(scores.every) && scores.every > 0;
     return {
