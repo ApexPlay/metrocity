@@ -1034,3 +1034,53 @@ export function upgradeHouse(state, index, monthPart = 0) {
   money[state.current] -= price;
   return { ok: true, state: { ...state, tiles, money, buildsLeft: state.buildsLeft - 1 } };
 }
+
+// Level Up for several buildings at once. A group is only the single moves made
+// one after another, so it costs the same and ends the same.
+
+// Which single move a tile takes in a group: a house turns into apartments,
+// the others level up. null if this kind of tile never does either.
+export function groupStep(state, index) {
+  const type = state.tiles[index]?.type;
+  if (type === 'house') return 'house';
+  return NEXT_LEVEL[kindOf(type)] ? 'levelup' : null;
+}
+
+const groupPrice = (state, index) => (groupStep(state, index) === 'house' ? UPGRADE_COST : LEVEL_UP_COST);
+
+// Dearest first, so that Night Crew's double price falls on the cheapest one.
+const groupOrder = (state, indexes) =>
+  [...new Set(indexes)].sort((a, b) => groupPrice(state, b) - groupPrice(state, a) || a - b);
+
+// All of them or none: { ok: true, state, cost, builds } or { ok: false, reason, at }.
+export function groupLevelUp(state, indexes, monthPart = 0) {
+  const order = groupOrder(state, indexes);
+  if (!order.length) return { ok: false, reason: 'Pick a building first.', at: null };
+  const locked = lockedReason(state, 'levelup', state.current);
+  if (locked) return { ok: false, reason: locked, at: order[0] };
+  let next = state;
+  for (const index of order) {
+    const step = groupStep(next, index);
+    if (!step) return { ok: false, reason: 'Pick a windmill, water wheel, mine, farm, shop, park or house.', at: index };
+    const move = step === 'house' ? upgradeHouse(next, index, monthPart) : act(next, 'levelup', index, monthPart);
+    if (!move.ok) return { ok: false, reason: move.reason, at: index };
+    next = move.state;
+  }
+  return { ok: true, state: next, cost: state.money[state.current] - next.money[state.current], builds: order.length };
+}
+
+// Why this tile cannot join the tiles already picked, or null if it can.
+export function groupProblem(state, indexes, index) {
+  const all = groupOrder(state, [...indexes, index]);
+  if (groupStep(state, index) && !state.over) {
+    const builds = state.buildsLeft;
+    if (builds > 0 && all.length > builds) {
+      return `You have ${builds} build${builds === 1 ? '' : 's'} left, so pick up to ${builds}.`;
+    }
+    const night = all.length === builds && owns(state, state.current, 'night');
+    const cost = all.reduce((sum, i) => sum + groupPrice(state, i), 0) + (night ? groupPrice(state, all.at(-1)) : 0);
+    if (all.length > 1 && cost > state.money[state.current]) return 'That one would cost more than you have.';
+  }
+  const result = groupLevelUp(state, all);
+  return result.ok ? null : result.reason;
+}

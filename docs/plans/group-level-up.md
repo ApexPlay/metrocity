@@ -92,7 +92,7 @@ player's turn, nothing is picked.
 
 ### Tests
 
-In a new `tests/group-level-up.test.js`:
+Release A is built (version 1.36.0). Its tests are in `tests/game.test.js`:
 - a group of three equals the same three moves in order: tiles, money and builds;
 - refused with nothing changed when builds or money run short, for another player's building, and for an unfinished one;
 - repeats count once; the state passed in is unchanged;
