@@ -1,6 +1,7 @@
 // Data views: how well each tile is covered. Views only read the state and use the same
 // range helpers as the rules, so the map never disagrees with the score. No DOM.
 import { CLOUD_RANGE, POWER_MADE, WATER_MADE, powerOf, powerUse, sewageOf, waterOf, waterUse } from './networks.js';
+import { PICKUP, PILED, bagsAt, bagsMade } from './garbage.js';
 import { trafficLevel } from './traffic.js';
 import { BUILDINGS, COLS, ROWS, around, countNearby, hasExtra, isBuilt, isHome, jobsOf, kindOf, working } from './game.js';
 import { isWaterIn } from './terrain.js';
@@ -119,6 +120,20 @@ export const VIEWS = [
       });
     },
     source: (state, tile) => tile.type === 'waterworks',
+  },
+  {
+    id: 'garbage',
+    group: 'City',
+    name: 'Garbage',
+    extra: 'garbage',
+    legend: ['Makes none', 'Bags piling up', 'Picked up', 'Picks up'],
+    levels: (state) => SIZE().map((i) => {
+      const type = working(state, state.tiles[i]);
+      if (PICKUP[type]) return 3;
+      if (bagsAt(state, i) >= PILED) return 1;
+      return type && bagsMade(type) ? 2 : 0;
+    }),
+    source: (state, tile) => Boolean(PICKUP[tile.type]),
   },
   {
     id: 'jobs',

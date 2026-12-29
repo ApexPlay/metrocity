@@ -6,6 +6,7 @@ import { fireLevel, healthLevel, safetyLevel, smokeFrom } from './wellbeing.js';
 import { nearStop } from './transport.js';
 import { nearCloudy, unpowered, unwatered } from './networks.js';
 import { isWaterIn } from './terrain.js';
+import { nearBags, nearYard } from './garbage.js';
 import { fundingOf, taxMood } from './budget.js';
 import { JAM_TILES, jamsOnWay } from './traffic.js';
 
@@ -67,6 +68,8 @@ export function moodReasons(state, index) {
   add('power', unpowered(state, index) ? -15 : 0, 'The lights are off: there is not enough power.');
   add('water', unwatered(state, index) ? -15 : 0, 'There is no clean water here.');
   add('cloudy', nearCloudy(state, index) ? -8 : 0, 'The water nearby is cloudy.');
+  add('garbage', nearBags(state, index) ? -8 : 0, 'Bags of garbage are waiting here.');
+  add('yard', nearYard(state, index) ? -5 : 0, 'The recycling yard next door is busy.');
   add('tax', tax, tax < 0 ? 'Taxes are high.' : 'Low taxes are welcome.');
   return reasons.sort((a, b) => (a.points < 0) === (b.points < 0) ? Math.abs(b.points) - Math.abs(a.points) : a.points - b.points);
 }
@@ -91,6 +94,7 @@ export function moodTip(state, index) {
     else if (worst === 'power') help = 'A windmill, solar field or power line would help.';
     else if (worst === 'water') help = 'A pump or water tower on this road would help.';
     else if (worst === 'cloudy') help = 'A water works would help.';
+    else if (worst === 'garbage') help = 'A recycling yard or compost garden on a road nearby would help.';
     else if (worst === 'tax') help = 'A lower tax would help.';
     else if (worst === 'safety') help = 'A police station would help.';
     else if (worst === 'fire') help = 'A fire station or water tower would help.';

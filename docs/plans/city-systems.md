@@ -291,7 +291,7 @@ by road).
 
 This is the largest art job. If it grows, ship rail as 1.42.0 and highway as its own release after it.
 
-**As built** (1.48.0, rail and highway together). Track over water is $20 a tile in all. The small station unlocks at
+**As built** (1.49.0, rail and highway together). Track over water is $20 a tile in all. The small station unlocks at
 level 1, gives no job and may stand with no line. A road can't be laid over track: take the track up first. A level
 crossing is on land, on a road that runs one way only, and no road or highway may be added on the track's side of it.
 Highways need dry land, cross neither road nor track, and carry no power or water. Walkers keep off them; cars drive on
@@ -358,6 +358,14 @@ from the first station to the farthest; cars do not wait for it at crossings.
 **Save** Optional `bags` on tiles, and two ids.
 
 **Tests** `tests/garbage.test.js`: rates, reach by road, limit of 3, catching up, both cities, undo.
+
+**As built** (1.48.0)
+- Bags per home are a quarter of its room for people, rounded up (not who lives there). Only shops and factories (leveled-up ones too) make 1; cafes, bakeries and farms make none.
+- "15 people" means room for 15 in built homes, both cities together. Under that, no new bags; waiting ones are still picked up.
+- Compost gardens pick up first, then yards, each nearest building by road first. The 3 bag limit applies after pickup.
+- "Mood -8 beside it" is the home's own bags or a building side by side, once. "Within 1 step" of a yard includes corners.
+- Both buildings are in the Land tab (Civic and Work are full). The yard opens at level 2. The compost garden is not a park: no mood or people bonus, and it needs no power or water.
+- The truck is part of the yard's picture and does not drive.
 
 ## 1.46.0: Zones
 

@@ -9,9 +9,10 @@ import {
   tallyKey, hasExtra,
 } from './game.js';
 import { LAND_TOOLS, isWaterIn } from './terrain.js';
+import { PILED, bagsAt, garbageStarted } from './garbage.js';
 import { LINE, powerOf, sewageOf, unpowered, unwatered, waterOf } from './networks.js';
 import {
-  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isBig, bigPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT, NO_POWER, NO_WATER, cloudyWater, wires, wiresIso,
+  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isBig, bigPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT, NO_POWER, NO_WATER, bagPile, cloudyWater, wires, wiresIso,
 } from './art.js';
 import { cityMood, faceOf, forRent, landValue, moodOf, moodTip } from './mood.js';
 import { DEMAND_NOTES, demandHint, demandMood, shortClock } from './hud.js';
@@ -50,7 +51,7 @@ const EXTRA_KEYS = { u: 'levelup', Backspace: 'clear' }; // Level Up and Clear a
 const TOOL_NAMES = { clear: 'Bulldozer', levelup: 'Level Up', avenue: AVENUE.name, powerline: LINE.name };
 const toolName = (id) => TOOL_NAMES[id] ?? LAND_TOOLS[id]?.name ?? BUILDINGS[id].name;
 // One word under each build card. A card without an entry uses its own name.
-const CARD_NAMES = { halt: 'Halt', clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', busstop: 'Bus', powerline: 'Line', solarfield: 'Solar', pump: 'Pump', waterworks: 'Works', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
+const CARD_NAMES = { halt: 'Halt', clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', busstop: 'Bus', powerline: 'Line', solarfield: 'Solar', pump: 'Pump', waterworks: 'Works', recycling: 'Recycle', compost: 'Compost', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
 const cardName = (id) => CARD_NAMES[id] ?? toolName(id);
 const TOOL_TABS = [
   { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'] },
@@ -58,7 +59,7 @@ const TOOL_TABS = [
   { id: 'civic', label: 'Civic', tools: ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower', 'waterworks'] },
   { id: 'fun', label: 'Fun', tools: ['park', 'bandstand', 'cinema'] },
   { id: 'travel', label: 'Travel', tools: ['road', 'avenue', 'busstop', 'rail', 'halt', 'highway', 'station', 'dock'] },
-  { id: 'land', label: 'Land', tools: ['clear', 'trees', 'pond', 'fill', 'hill', 'powerline'] },
+  { id: 'land', label: 'Land', tools: ['clear', 'trees', 'pond', 'fill', 'hill', 'powerline', 'recycling', 'compost'] },
   { id: 'upgrades', label: 'Upgrades', tools: [] }, // Shows the skill tree instead.
 ];
 // Upgraded buildings have no button of their own: the Level Up tool makes them.
@@ -66,7 +67,7 @@ const TOOL_TABS = [
 // Road stands in two tabs, but has one card.
 const TOOLS = [...new Set(TOOL_TABS.flatMap((t) => t.tools))];
 // Tools of an extra challenge are hidden while it is off. They stand last in their tab, so numbers stay.
-const TOOL_EXTRA = { powerline: 'power', solarfield: 'power', pump: 'water', waterworks: 'water' };
+const TOOL_EXTRA = { powerline: 'power', solarfield: 'power', pump: 'water', waterworks: 'water', recycling: 'garbage', compost: 'garbage' };
 const toolOn = (id) => !TOOL_EXTRA[id] || hasExtra(state, TOOL_EXTRA[id]);
 // A tool's number is its place in its tab, so the keys follow the cards in view, from 1 to at most 9.
 const toolNumber = (id) => {
@@ -697,7 +698,7 @@ const mapButtons = MAP_SEEDS.map((m) => {
 });
 
 // The extra challenges, all off to begin with. Each gets a checkbox on the start screen and applies to both players.
-const EXTRAS = [{ id: 'water', name: 'Water and pipes', help: 'Buildings need water from pumps and water towers, and a growing town needs a water works.' }, { id: 'power', name: 'Power and lights', help: 'Buildings need power from windmills, water wheels and solar fields. Without it they pay half.' }, { id: 'rushhour', name: 'Rush hour', help: 'A jammed way to work makes a home less happy, and late workers earn less.' }, { id: 'moving', name: 'Moving homes', help: 'Families move out of homes that stay unhappy, and come back when things get better.' }];
+const EXTRAS = [{ id: 'garbage', name: 'Clean streets', help: 'Homes, shops and factories make bags of garbage. Recycling yards and compost gardens pick them up.' }, { id: 'water', name: 'Water and pipes', help: 'Buildings need water from pumps and water towers, and a growing town needs a water works.' }, { id: 'power', name: 'Power and lights', help: 'Buildings need power from windmills, water wheels and solar fields. Without it they pay half.' }, { id: 'rushhour', name: 'Rush hour', help: 'A jammed way to work makes a home less happy, and late workers earn less.' }, { id: 'moving', name: 'Moving homes', help: 'Families move out of homes that stay unhappy, and come back when things get better.' }];
 const chosenExtras = {};
 for (const { id, name, help } of EXTRAS) {
   const label = document.createElement('label');
@@ -1211,7 +1212,9 @@ function inspectTile(index) {
   const value = dataView === 'value' ? landValue(state, index) : 0;
   const dark = unpowered(state, index) ? ' No power, so it pays half. A windmill, solar field or power line would help.' : '';
   const dry = unwatered(state, index) ? ' No water. A pump or water tower on this road would help.' : '';
-  return aboutTile(index) + dry + dark + (thoughts ? ` ${thoughts}` : '') + (value ? ` Land value: ${value} ${value === 1 ? 'coin' : 'coins'}.` : '');
+  const bags = bagsAt(state, index);
+  const rubbish = bags ? ` ${bags} ${bags === 1 ? 'bag' : 'bags'} waiting. A recycling yard or compost garden on a road nearby would help.` : '';
+  return aboutTile(index) + rubbish + dry + dark + (thoughts ? ` ${thoughts}` : '') + (value ? ` Land value: ${value} ${value === 1 ? 'coin' : 'coins'}.` : '');
 }
 
 function aboutTile(index) {
@@ -2325,6 +2328,18 @@ function waterRow() {
   return `<p class="power-row" data-hint="Water\n${note}">Water ${water.need} of ${water.made}${water.off.size || cloudy ? ' <b>&#9888;</b>' : ''}</p>`;
 }
 
+function garbageRow() {
+  if (!hasExtra(state, 'garbage')) return '';
+  const counts = state.tiles.map((_, i) => bagsAt(state, i));
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  const piled = counts.filter((n) => n >= PILED).length;
+  const note = [
+    piled ? `${piled} ${piled === 1 ? 'building has' : 'buildings have'} bags piling up. A recycling yard or compost garden would help.` : 'The streets are clean.',
+    garbageStarted(state) ? '' : 'A town with room for under 15 people makes no garbage.',
+  ].filter(Boolean).join('\n');
+  return `<p class="power-row" data-hint="Garbage\n${note}">Bags waiting ${total}${piled ? ' <b>&#9888;</b>' : ''}</p>`;
+}
+
 function powerRow() {
   const power = powerOf(state);
   if (!power) return '';
@@ -2384,7 +2399,7 @@ function renderPlayers() {
         ${levelButton(player, people)}
         ${goalsCard}
         <p class="builds-row"${active ? ` data-hint-key="builds-${player}" data-hint="Builds\n${buildsLabel()}."` : ''}>${pips}<span>${builds}</span></p>
-        ${powerRow()}${waterRow()}
+        ${powerRow()}${waterRow()}${garbageRow()}
         <dl>
           ${stat('money', player, 'Money', `$${money}`, `${sign('money')}$${money} <small>${signed(income)}</small>`, `Money: $${money}, and $${Math.abs(income)} ${income < 0 ? 'less' : 'more'} each year`,
             `<p>Each year you ${income < 0 ? 'pay' : 'earn'} $${Math.abs(income)}.</p>${tipLines(parts.money, 'Build homes and jobs to earn money.', '$')}${mines}${wheat}${
@@ -2668,6 +2683,8 @@ function renderTile(element, index) {
   const dry = unwatered(state, index);
   const plug = (dry || dark) && anchor ? `<span class="no-power" aria-hidden="true">${dry ? NO_WATER : NO_POWER}</span>` : '';
   const cloudy = wet && Boolean(sewageOf(state)?.cloudy);
+  const bags = anchor ? bagsAt(state, index) : 0;
+  const pile = bags ? `<span class="bags">${bagPile(bags)}</span>` : '';
   const count = isHome(tile) && !waiting && anchor ? `<b>${big ? allPeople : people}</b>` : '';
   // A finished home shows how its family feels, and an empty one that it is for rent.
   const mood = isHome(tile) && !waiting && anchor ? moodOf(state, index) : null;
@@ -2691,7 +2708,7 @@ function renderTile(element, index) {
       ? `<span class="ghost${['road', 'rail', 'highway'].includes(offered) ? ' ghost-ground' : ''}" data-player="${state.current}" aria-hidden="true">${ghostArt.ground}${ghostArt.sprite}</span>`
       : '';
     sprites[index] = tile && !waiting ? art.sprite : '';
-    nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${wired ? wiresIso(rotateLinks(wireLinks, turn)) : ''}${count}${feeling}${plug}${tile ? '' : resourceBadge(kind)}${ghost}`;
+    nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${wired ? wiresIso(rotateLinks(wireLinks, turn)) : ''}${count}${feeling}${plug}${pile}${tile ? '' : resourceBadge(kind)}${ghost}`;
   } else {
     if (wet) classes.push('water');
     sprites[index] = '';
@@ -2701,7 +2718,7 @@ function renderTile(element, index) {
     const ghost = showGhost
       ? `<span class="ghost" data-player="${state.current}" aria-hidden="true">${wet && tool === 'road' ? bridgeDeck(links) : cached('ghost', ghostPicture, offered, links, 4, face, '', 0, ghostExtra())}</span>`
       : '';
-    nextHtml = ground + picked + (edged ? parkEdge() : '') + (wired ? wires(wireLinks) : '') + count + feeling + plug + (tile ? '' : resourceBadge(kind)) + ghost;
+    nextHtml = ground + picked + (edged ? parkEdge() : '') + (wired ? wires(wireLinks) : '') + count + feeling + plug + pile + (tile ? '' : resourceBadge(kind)) + ghost;
   }
   if (pickAt >= 0) nextHtml += `<span class="pick-badge" aria-hidden="true">✓${pickAt + 1}</span>`;
   // Written once here, after the water class is known. Compared with the live value, so classes
@@ -2728,6 +2745,7 @@ function renderTile(element, index) {
   if (dry) label += ', no water';
   if (cloudy) label += ', cloudy';
   if (dark) label += ', no power';
+  if (bags) label += `, ${bags} ${bags === 1 ? 'bag' : 'bags'} waiting`;
   if (mood !== null) label += `, ${faceOf(mood)}, mood ${mood}${rent ? ', for rent' : ''}`;
   const withered = wither(state, index);
   if (withered > 0) label += withered < 1 ? ', withering' : ', withered';

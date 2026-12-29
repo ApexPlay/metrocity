@@ -64,7 +64,7 @@ test('a house with its road behind has a different picture, with a lamp at the e
 
 const ISO_BUILDINGS = ['busstop', 'house', 'duplex', 'cafe', 'bandstand', 'lumbermill', 'apartment', 'shop', 'market', 'bank', 'farm', 'greenhouse', 'school', 'library', 'clinic', 'townhall', 'factory', 'cleanfactory',
   'mine', 'deepmine', 'windmill', 'megaturbine', 'waterwheel', 'hydroplant', 'arcade', 'bazaar', 'orchard', 'estate', 'twinmine', 'grandmine', 'twinturbine', 'windpark', 'twinhydro', 'powerhouse',
-  'bakery', 'fire', 'police', 'post', 'watertower', 'cinema', 'dock', 'station', 'halt', 'terrace', 'twintower', 'markethall', 'solarfield', 'pump', 'waterworks'];
+  'bakery', 'fire', 'police', 'post', 'watertower', 'cinema', 'dock', 'station', 'halt', 'terrace', 'twintower', 'markethall', 'solarfield', 'pump', 'waterworks', 'recycling', 'compost'];
 const FACES = ['front', 'side', 'up', 'left'];
 
 test('in 2.5D the wall away from the light is 20 to 30% darker', () => {

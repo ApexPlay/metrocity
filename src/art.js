@@ -1032,6 +1032,50 @@ function isoWaterworks(face) {
   return castIso(...footprint(at, -10, -10, 11, 10), 5, false) + footIso(...footprint(at, -10, -10, 0, -3)) + (hidden ? tanks + hut : hut + tanks) + flagIso(at(-10, -10, 9), 6);
 }
 
+// The recycling yard: a shed, three sorting bins with a mark each, and a small truck.
+function recycling() {
+  const bin = (x, fill, mark) => `${rc(x, 16, 6, 9, fill, 1.1)}${rc(x - 0.5, 14.6, 7, 1.8, fill, 0.9)}<path fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" d="${mark}"/>`;
+  return `${bin(13, '#4f8fc0', 'M14.6 20.5h2.8')}${bin(21, '#e2b33c', 'M22.6 22l1.4-3 1.4 3z')}${bin(29, '#5a9b55', 'M31 21h2M32 20v2')}
+    ${blk({ x: 2, w: 8, top: 14, bot: 25, look: LOOKS.waterwheel, roof: 'pitch', h: 5 })}${door(4, 19, 3.6, 6, TEAM)}
+    ${rc(11, 28, 14, 7, '#5a9b55', 1.2)}${rc(25, 30, 7, 5, TEAM, 1.2)}<circle cx="15" cy="35.5" r="2.2" fill="${INK}"/><circle cx="28" cy="35.5" r="2.2" fill="${INK}"/>`;
+}
+
+// The compost garden: two slatted boxes of soil among bushes, and a little flag.
+function compost() {
+  const box = (x, y) => `${rc(x, y, 11, 8, '#a9794c', 1.2)}<path stroke="#5b3d22" stroke-width=".8" d="M${x} ${y + 2.7}h11M${x} ${y + 5.4}h11"/><ellipse cx="${x + 5.5}" cy="${y}" rx="5.5" ry="2.2" fill="#6b492b" stroke="${INK}" stroke-width="1"/>`;
+  return `${box(7, 17)}${box(22, 24)}${bush(30, 13, 5.4)}${bush(11, 31, 4.6, 'var(--leaf-dark, #3b763b)')}${bush(18, 11, 3.4, 'var(--leaf-light, #7fb85c)')}${pennant(4, 16)}`;
+}
+
+// A plain box seen at an angle, with a top.
+const isoBox = (lay, [x0, y0, x1, y1], z0, z1, fill) => {
+  const top = loop3([lay.at(x0, y0, z1), lay.at(x1, y0, z1), lay.at(x1, y1, z1), lay.at(x0, y1, z1)]);
+  const way = wallsIso(lay, [x0, y0, x1, y1], z0, z1, fill);
+  return hull(way.d + top) + way.art + flat3(top, fill);
+};
+
+function isoRecycling(face) {
+  const lay = layout(face);
+  const { hidden, at } = lay;
+  const hut = isoHut(lay, [-10, -10, -1, -2], 8);
+  const bins = ['#4f8fc0', '#e2b33c', '#5a9b55'].map((c, i) => isoBox(lay, [2 + i * 3.4, -9, 4.6 + i * 3.4, -5], 0, 6, c)).join('');
+  const truck = isoBox(lay, [-8, 3, 2, 8], 1.5, 7, '#5a9b55') + isoBox(lay, [2.6, 3, 7, 8], 1.5, 5.5, '#e6d9c0')
+    + dots3([at(-5.5, 8.4, 1.5), at(4.8, 8.4, 1.5)], INK, 3.6);
+  return castIso(...footprint(at, -10, -10, 11, 9), 5, false) + footIso(...footprint(at, -10, -10, -1, -2)) + (hidden ? truck + bins + hut : hut + bins + truck) + flagIso(at(-10, -10, 10), 6);
+}
+
+function isoCompost(face) {
+  const lay = layout(face);
+  const { at } = lay;
+  const boxes = [[-8, -6], [0, 1]].map(([x, y]) => isoBox(lay, [x, y, x + 7, y + 6], 0, 4.5, '#a9794c')
+    + dots3([at(x + 2, y + 2, 5), at(x + 4.5, y + 3.5, 5)], '#6b492b', 3.4)).join('');
+  const bushes = [at(7, -7, 4), at(-7, 7, 3), at(9, -3, 2)];
+  return castIso(...footprint(at, -8, -6, 7, 7), 3, false) + footIso(...footprint(at, -8, -6, -1, 0)) + boxes + dots3(bushes, INK, 8) + dots3(bushes, 'var(--leaf-mid, #539547)', 6) + flagIso(at(-10, -10, 0), 7);
+}
+
+// Bags waiting beside a building: one shape for each bag.
+export const bagPile = (count) => `<svg viewBox="0 0 30 14" aria-hidden="true">${[[7, 0], [17, 0], [26, 0]].slice(0, count)
+  .map(([x]) => `<path fill="#4a5560" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round" d="M${x - 1.6} 4.4l-1-2.6 2.6 1.2 2.6-1.2-1 2.6c4 1.6 5 8 1.4 8.6h-6c-3.6-.6-2.6-7 1.4-8.6z"/><path stroke="#fff" stroke-opacity=".5" stroke-width="1" d="M${x - 2} 7.4v2.6"/>`).join('')}</svg>`;
+
 // Brown patches that lie over a water tile when the used water is not cleaned. Shape as well as color.
 export function cloudyWater(iso) {
   const patches = (iso ? [[34, 18], [62, 27], [46, 37]] : [[11, 11], [28, 22], [13, 30]])
@@ -1040,6 +1084,8 @@ export function cloudyWater(iso) {
 }
 
 const PICTURES = {
+  recycling,
+  compost,
   pump,
   waterworks,
   bakery: () => bakery(),
@@ -3176,6 +3222,8 @@ const ISO_CUSTOM = {
   solarfield: isoSolarField,
   pump: isoPump,
   waterworks: isoWaterworks,
+  recycling: isoRecycling,
+  compost: isoCompost,
   station: isoStation,
   halt: isoHalt,
   busstop: isoBusStop,
@@ -3235,7 +3283,7 @@ const SIGNS = {
   money: '<circle cx="8" cy="8" r="7"/><path d="M10.4 5.4C9 4.200 5.900 4.500 5.900 6.300c0 2.200 4.400 1.200 4.400 3.400 0 1.900-3.200 2.100-4.700.8M8 3.300v9.400" fill="none" stroke="#fffdf6" stroke-width="1.4" stroke-linecap="round"/>',
   people: '<circle cx="8" cy="4.600" r="3.300"/><path d="M1.800 15c0-4 2.600-6 6.200-6s6.200 2 6.200 6z"/>',
   jobs: '<path d="M5.200 4V2.600C5.200 1.700 5.800 1 6.700 1h2.600c.9 0 1.500.7 1.500 1.600V4H14c.6 0 1 .4 1 1v3.200H1V5c0-.6.4-1 1-1zm1.500 0h2.600V2.500H6.700zM1 9.500h5.500V11h3V9.500H15V13c0 .6-.4 1-1 1H2c-.6 0-1-.4-1-1z"/>',
-  points: '<path d="m8 .9 2.200 4.600 5 .7-3.600 3.500.9 5L8 12.300l-4.500 2.400.9-5L.8 6.200l5-.7z"/>',
+  points: '<path d="m8 .9 2.200 4.600 5 .7-3.6 3.500.9 5L8 12.300l-4.500 2.400.9-5L.8 6.200l5-.7z"/>',
   homes: '<path d="M8 1 .7 7.600h2V15H6.500v-4.500h3V15h3.800V7.600h2z"/>',
   shops: '<path d="M2.200 1.500h11.600L15.500 6c0 1.200-1 2-2 2s-1.800-.8-1.800-.8S11 8 9.900 8 8 7.200 8 7.200 7.200 8 6.100 8s-1.800-.8-1.800-.8S3.500 8 2.500 8s-2-.8-2-2zM2 9.300h12V15H9.800v-4H6.400v4H2z"/>',
   factories: '<path d="M11.300 1H14l.8 14H1V8l4-2.500V8l4-2.500V8l2-1.200z"/>',

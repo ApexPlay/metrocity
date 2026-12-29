@@ -13,7 +13,7 @@ export const POWER_MADE = {
   windmill: 10, waterwheel: 12, solarfield: 15, megaturbine: 25, hydroplant: 30,
   twinturbine: 35, twinhydro: 40, windpark: 45, powerhouse: 50,
 };
-const NO_POWER_NEEDED = ['road', 'rail', 'highway', 'park', 'pump']; // A pump makes water with or without power.
+const NO_POWER_NEEDED = ['road', 'rail', 'highway', 'park', 'pump', 'compost']; // A pump makes water with or without power.
 
 export const powerUse = (type) => {
   const kind = kindOf(type);
@@ -145,7 +145,7 @@ export const CLOUD_RANGE = 3;
 
 export const waterUse = (type) => {
   const kind = kindOf(type);
-  if (WATER_MADE[type] || ['road', 'rail', 'highway', 'park', 'waterworks'].includes(kind)) return 0;
+  if (WATER_MADE[type] || ['road', 'rail', 'highway', 'park', 'waterworks', 'compost'].includes(kind)) return 0;
   return kind === 'factory' || kind === 'apartment' || kind === 'duplex' ? 2 : 1;
 };
 
