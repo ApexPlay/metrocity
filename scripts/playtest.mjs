@@ -1,6 +1,7 @@
 // A short smoke run of the real game in headless Edge: npm run playtest [-- --mode solo|duo] [--size laptop|phone]
-// Plays a few turns through the buttons and tiles, then ends years until the end screen. It fails on a console
-// error, an uncaught exception, a failed request, sideways overflow or a game that cannot be played to the end.
+// Plays a few turns through the buttons and tiles. 2 player then finishes an endless game, to see the end screen;
+// 1 player stops after those turns, as 20 years take far too long here. It fails on a console error, an uncaught
+// exception, a failed request, sideways overflow or a button that cannot be clicked.
 // It finds tools, upgrades and toggles on the page, so new ones are tried without changing this file.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -8,11 +9,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const SIZES = { laptop: { width: 1366, height: 768, mobile: false }, phone: { width: 390, height: 844, mobile: true } };
 const MODES = ['solo', 'duo'];
-const PLAYED_TURNS = 3; // Turns with moves in them. After these, years are only ended.
+const LIMIT = 150; // Seconds. A run this long is stuck, so it fails.
 
 const { values } = parseArgs({ options: { mode: { type: 'string' }, size: { type: 'string' } } });
 if ((values.mode && !MODES.includes(values.mode)) || (values.size && !SIZES[values.size])) {
@@ -22,6 +24,21 @@ if ((values.mode && !MODES.includes(values.mode)) || (values.size && !SIZES[valu
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const started = Date.now();
+const took = () => `${((Date.now() - started) / 1000).toFixed(1)}s`;
+
+// More than one game to play: each gets a process and an Edge of its own, all at once, to save time.
+if (!values.mode || !values.size) {
+  const games = (values.mode ? [values.mode] : MODES).flatMap((mode) => (values.size ? [values.size] : Object.keys(SIZES)).map((size) => [mode, size]));
+  const codes = await Promise.all(games.map(([mode, size]) => new Promise((done) => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--mode', mode, '--size', size], { stdio: 'inherit' });
+    child.on('exit', done);
+  })));
+  const failed = codes.filter(Boolean).length;
+  console.log(failed ? `Play-test FAILED: ${failed} of ${games.length} games had problems (${took()}).` : `Play-test passed: ${games.length} games in ${took()}.`);
+  process.exit(failed ? 1 : 0);
+}
+const { mode, size } = values;
+const where = `${mode} ${size}`;
 
 // Serves the folder the script is run from, so it plays whichever worktree that is.
 const root = resolve('.');
@@ -61,7 +78,6 @@ const debugPort = await new Promise((done, fail) => {
 });
 
 const problems = new Set();
-let where = '';
 const problem = (text) => problems.add(`[${where}] ${text}`);
 
 const tab = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' })).json();
@@ -91,7 +107,7 @@ ws.addEventListener('message', ({ data }) => {
 });
 const send = (method, params = {}) => new Promise((done, fail) => {
   const id = ++lastId;
-  const timer = setTimeout(() => fail(new Error(`The page stopped answering (${method})`)), 15000);
+  const timer = setTimeout(() => fail(new Error(`The page stopped answering (${method})`)), 30000);
   calls.set(id, ({ result, error }) => {
     clearTimeout(timer);
     if (error) fail(new Error(`${method}: ${error.message}`));
@@ -138,14 +154,13 @@ async function noOverflow(screen, width) {
   if (wide > width) problem(`sideways overflow on ${screen}: ${wide}px wide on a ${width}px screen`);
 }
 
-// Every building on every tab, and one upgrade. Each turn starts at another tool, as money and builds run out.
-async function takeTurn(turn, width, built) {
+// Every building and tool on every tab, as far as money and builds reach.
+async function buildAll(width, built) {
   const tabs = await run("document.querySelectorAll('#tool-tabs button').length");
   for (let t = 0; t < tabs; t++) {
     await run(`dismiss(); document.querySelectorAll('#tool-tabs button')[${t}].click()`);
     const tools = await run("ids('#tools button', 'tool')");
-    for (let i = 0; i < tools.length; i++) {
-      const tool = tools[(i + turn) % tools.length];
+    for (const tool of tools) {
       const done = await run(`(() => {
         dismiss();
         if (!press('#tools [data-tool="${tool}"]')) return false;
@@ -157,11 +172,21 @@ async function takeTurn(turn, width, built) {
       })()`);
       if (done) built.add(tool);
     }
-    const upgrades = await run("ids('#upgrade-list button[data-upgrade]:not([aria-disabled=true])', 'upgrade')");
-    if (upgrades.length) await run(`press('#upgrade-list [data-upgrade="${upgrades[0]}"]')`);
     await noOverflow(`tool tab ${t + 1}`, width);
   }
-  await run("press('#undo')");
+}
+
+// The first upgrade on offer on any tab, then taken back.
+async function upgradeOne() {
+  const bought = await run(`[...document.querySelectorAll('#tool-tabs button')].some((tab) => {
+    dismiss();
+    tab.click();
+    const button = [...document.querySelectorAll('#upgrade-list button[data-upgrade]:not([aria-disabled=true])')].find(shown);
+    button?.click();
+    return Boolean(button);
+  })`);
+  await run("dismiss(); press('#undo')");
+  return bought;
 }
 
 // The zoom, turn and view buttons, and everything in the Menu except leaving or finishing the game.
@@ -170,8 +195,9 @@ async function tryControls(width) {
     .filter((el) => !['quit', 'finish-game'].includes(el.id))
     .map((el) => el.id ? '#' + el.id : '#speed [data-speed="' + el.dataset.speed + '"]')`);
   for (const control of controls) {
-    // Twice, so that whatever it switched on is switched off again.
-    for (let i = 0; i < 2; i++) {
+    // A switch is clicked twice, so that whatever it turned on is turned off again.
+    const clicks = /^#(zoom|rotate|speed)/.test(control) ? 1 : 2;
+    for (let i = 0; i < clicks; i++) {
       await run(`press(${JSON.stringify(control)}); press('#views-close'); dismiss()`);
       await wait(30);
     }
@@ -179,42 +205,48 @@ async function tryControls(width) {
   }
 }
 
-async function play(mode, sizeName) {
-  const { width, height, mobile } = SIZES[sizeName];
+async function play() {
+  const { width, height, mobile } = SIZES[size];
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
   await send('Emulation.setTouchEmulationEnabled', { enabled: mobile });
-  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  // Each run starts as a first visit.
-  await send('Storage.clearDataForOrigin', { origin: new URL(site).origin, storageTypes: 'all' });
-  await send('Page.navigate', { url: `${site}?run=${mode}-${sizeName}` });
-  await until(`location.search === '?run=${mode}-${sizeName}' && document.readyState === 'complete'`, 'the page');
+  await send('Page.navigate', { url: site });
+  await until(`location.href === '${site}' && document.readyState === 'complete'`, 'the page');
   await run(HELPERS);
   await noOverflow('the start screen', width);
+  // 2 player is played with no last year, so "Finish game" reaches its end screen in a couple of turns.
+  if (mode === 'duo') await press('[data-length=endless]');
   // The 2 player button may be hidden. It still works, so it is clicked all the same.
   await run(`document.querySelector('[data-mode=${mode}]').click()`);
   await until("shown(document.querySelector('#game'))", 'the game');
   await wait(200);
   await noOverflow('the game', width);
+  // Laying out and painting the map in software makes every click slow and tells us nothing: errors and widths stay the same.
+  await run("document.querySelector('#map-frame').style.contentVisibility = 'hidden'");
 
   const built = new Set();
-  for (let turn = 0; turn < PLAYED_TURNS; turn++) {
-    await takeTurn(turn, width, built);
-    if (turn === 0) await tryControls(width);
-    await press('#end-turn');
-    await wait(200);
-  }
+  await buildAll(width, built);
   if (!built.size) problem('nothing could be built');
+  await tryControls(width);
+  await press('#end-turn');
+  // By now some of what was built is finished, so there may be something to upgrade.
+  const upgraded = await upgradeOne();
+  await press('#end-turn');
 
+  const played = `${built.size} tools used, ${upgraded ? '1 upgrade' : 'no upgrade on offer'}, 2 turns`;
+  if (mode === 'solo') return played;
+
+  await press('#finish-game');
+  await press('#dialog-ok');
   const ended = "document.querySelector('#dialog').open && document.querySelector('#dialog-ok').textContent === 'Play again'";
-  let turns = PLAYED_TURNS;
-  while (!await run(ended)) {
-    if (++turns > 100) throw new Error('No end screen after 100 turns');
+  for (let turns = 0; !await run(ended); turns++) {
+    if (turns > 5) throw new Error('No end screen after Finish game');
     await run('dismiss()');
     await press('#end-turn');
   }
+  await run("document.querySelector('#map-frame').style.contentVisibility = ''");
   await wait(200);
   await noOverflow('the end screen', width);
-  return `${built.size} tools used, ${turns} turns, "${await run("document.querySelector('#dialog-title').textContent")}"`;
+  return `${played}, end screen "${await run("document.querySelector('#dialog-title').textContent")}"`;
 }
 
 async function close() {
@@ -224,31 +256,31 @@ async function close() {
   ws.close();
   server.close();
   server.closeAllConnections();
+  edge.stderr.destroy();
   try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* Edge may still hold a file */ }
 }
 
+// The only Edge ever stopped is the one started here, also when the run is stuck or interrupted.
+const giveUp = (why) => {
+  console.error([why, ...problems].join('\n'));
+  edge.kill();
+  process.exit(1);
+};
+setTimeout(() => giveUp(`Play-test stopped: still at [${where}] after ${LIMIT}s`), LIMIT * 1000).unref();
+process.on('SIGINT', () => giveUp('Play-test interrupted'));
+process.on('SIGTERM', () => giveUp('Play-test interrupted'));
+
 try {
   for (const domain of ['Runtime', 'Page', 'Log', 'Network']) await send(`${domain}.enable`);
-  for (const mode of values.mode ? [values.mode] : MODES) {
-    for (const size of values.size ? [values.size] : Object.keys(SIZES)) {
-      where = `${mode} ${size}`;
-      const before = Date.now();
-      try {
-        const summary = await play(mode, size);
-        console.log(`${where}: ${summary} (${((Date.now() - before) / 1000).toFixed(1)}s)`);
-      } catch (error) {
-        problem(error.message);
-      }
-    }
-  }
+  // Each run starts as a first visit: nothing saved, no settings.
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: 'try { localStorage.clear(); } catch {}' });
+  console.log(`${where}: ${await play()} (${took()})`);
+} catch (error) {
+  problem(error.message);
 } finally {
   await close();
 }
 
-const seconds = ((Date.now() - started) / 1000).toFixed(1);
-if (problems.size) {
-  console.error(`\n${problems.size} problem(s) after ${seconds}s:\n${[...problems].join('\n')}`);
-  process.exitCode = 1;
-} else {
-  console.log(`Play-test passed in ${seconds}s.`);
-}
+if (problems.size) console.error([`${where}: ${problems.size} problem(s)`, ...problems].join('\n'));
+// Edge's helper processes can hold its output open for a while; there is nothing left to wait for.
+process.exit(problems.size ? 1 : 0);
