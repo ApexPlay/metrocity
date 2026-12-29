@@ -2653,6 +2653,12 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
   background: var(--card); border: 2px solid var(--line); border-radius: 10px; box-shadow: 0 3px 10px rgb(44 36 24 / .2); pointer-events: none;
 }
 .person-card[hidden] { display: none; }
+.tile-card {
+  position: fixed; left: 0; top: 0; z-index: 44; width: min(20rem, calc(100vw - 16px)); padding: .55rem .75rem; display: grid; gap: .15rem; font-size: 1rem; line-height: 1.35;
+  background: var(--card); border: 2px solid var(--line); border-radius: 12px; box-shadow: 0 4px 14px rgb(44 36 24 / .25); pointer-events: none;
+}
+.tile-card b { font-size: 1.1rem; }
+.tile-card b:empty, .tile-card[hidden] { display: none; }
 
 /* Town news is a slim toast, clear of the minimap, that fades as it leaves. */
 .news:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: .4rem; }
