@@ -6,6 +6,7 @@ import {
   BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
   act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, isWater, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
+  tallyKey,
 } from './game.js';
 import {
   ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture,
@@ -21,6 +22,7 @@ import { goalList, scenarioCards, starRow } from './scenario-menu.js';
 import { createPeople } from './people.js';
 import { bubbleFor, demandFact, mayorMood, mayorPicture, neighbourLine, nextGoal, personCard, quoteFor } from './town-talk.js';
 import { createSmoke } from './motion.js';
+import { comingSoon, nextView, viewById, viewText } from './views.js';
 import { SPEEDS, SPEED_KEY, parseSpeed } from './speed.js';
 import { rotateCell, rotateLinks, rotatePoint, unrotateCell, unrotateDir, unrotatePoint } from './rotate.js';
 import { isMuted, playBuild, playTurn, playUndo, playWin, setMuted, setWind } from './sound.js';
@@ -322,10 +324,16 @@ for (const type of ['pointerup', 'pointercancel']) {
     line = null;
   });
 }
-// A held finger that draws a line must not scroll the map too.
-$('map-frame').addEventListener('touchmove', (event) => {
+// A held finger that draws a line must not scroll the map too. A touch keeps aiming at the piece it started on,
+// and the preview redraws that piece, so listen on the piece itself and not on the map around it.
+function stopScroll(event) {
   if (line?.touch) event.preventDefault();
-}, { passive: false });
+}
+// Also on the map, so that the browser knows from the start that a move here may be stopped.
+$('map-frame').addEventListener('touchmove', stopScroll, { passive: false });
+$('map-frame').addEventListener('touchstart', (event) => {
+  event.target.addEventListener('touchmove', stopScroll, { passive: false });
+}, { passive: true });
 $('map-frame').addEventListener('pointermove', (event) => hold.move(event.clientX, event.clientY));
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, hold.cancel);
 $('map-frame').addEventListener('scroll', hold.cancel, { passive: true });
@@ -522,6 +530,8 @@ function open(game, saved = false) {
   fresh = [];
   bounced = [];
   carsKey = '';
+  dataView = 'normal';
+  dataKey = [];
   drawn.length = 0; // The whole map is drawn again, even the tiles that were off screen.
   people.clear();
   boatsKey = '';
@@ -959,6 +969,8 @@ function describeChange(before, after) {
 function undo() {
   if (!history.length) return;
   state = history.pop();
+  clearPeek(); // A road that is back must not come back marked for the Bulldozer.
+  marked = null;
   fresh = [];
   bounced = [];
   message = 'Took that back.';
@@ -1578,6 +1590,7 @@ function render() {
   if ($('message').textContent !== message) $('message').textContent = message;
   renderPlayers();
   renderDemand();
+  renderDataView();
   renderTiles();
   renderBars();
   renderProgress();
@@ -1875,6 +1888,7 @@ if ('ResizeObserver' in window) {
     const top = bar.offsetHeight;
     $('players').style.setProperty('--hud-top', `${top}px`);
     $('minimap-card').style.setProperty('--hud-top', `${top + $('players').offsetHeight + 6}px`);
+    $('views-card').style.setProperty('--hud-top', `${top + $('players').offsetHeight + 6}px`);
     $('news').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
     $('demand-pill').style.setProperty('--hud-bottom', `${panel.offsetHeight}px`);
   });
@@ -2076,6 +2090,40 @@ function isRoad(index) {
 let fadeOf = null;
 let culledFor = '';
 let fadeKey = [];
+// The data view in use. It is not saved, and both players see the same one.
+let dataView = 'normal';
+let dataKey = [];
+let dataLevels = [];
+// Redraws the layer only when the tiles, the month, the player or the view change.
+function renderDataView() {
+  const key = [state.tiles, tallyKey(state), state.current, state.upgrades, dataView];
+  if (key.length === dataKey.length && !key.some((part, i) => part !== dataKey[i])) return;
+  dataKey = key;
+  const on = dataView !== 'normal';
+  dataLevels = on ? viewById(dataView).levels(state, state.current) : [];
+  tiles.forEach((element, index) => {
+    const tile = state.tiles[index];
+    if (on) element.dataset.level = dataLevels[index];
+    else delete element.dataset.level;
+    element.toggleAttribute('data-soon', on && comingSoon(state, dataView, index));
+    element.toggleAttribute('data-faded', on && Boolean(tile) && tile.type !== 'road');
+  });
+  if (on) $('game').dataset.layer = dataView;
+  else delete $('game').dataset.layer;
+  $('game').style.setProperty('--squash', ISO.th / ISO.tw);
+  for (const id of ['data-toggle', 'data-top']) $(id).setAttribute('aria-pressed', String(on));
+  $('views-card').hidden = !on;
+  if (!on) return;
+  const { name, legend } = viewById(dataView);
+  $('views-name').textContent = name;
+  $('views-legend').innerHTML = legend.map((text, level) => `<li><span class="swatch" data-level="${level}" aria-hidden="true"></span>${text}</li>`).join('');
+}
+
+function setDataView(id) {
+  dataView = id;
+  render();
+}
+
 function renderTiles() {
   const placement = view === 'iso' ? `iso${turn}` : view;
   tiles.forEach((element, index) => {
@@ -2276,6 +2324,7 @@ function renderTile(element, index) {
     else if (tool === 'clear') label += ', can clear';
     else label += tool === 'levelup' ? `, can level up to ${nameOf(offered)}` : ', can build';
   }
+  if (dataView !== 'normal') label += `, ${viewText(state, dataView, index, dataLevels)}`;
   const ariaLabel = `Row ${row + 1}, column ${col + 1}: ${label}`;
   if (labelled[index] !== ariaLabel) {
     labelled[index] = ariaLabel;
@@ -2677,6 +2726,17 @@ $('bar-more').addEventListener('keydown', (event) => {
   $('bar-menu').focus();
 });
 $('view-toggle').addEventListener('click', toggleView);
+for (const id of ['data-toggle', 'data-top']) {
+  $(id).addEventListener('click', () => {
+    closeBarMenu(); // Or the menu would cover the map.
+    setDataView(nextView(dataView));
+  });
+}
+$('views-next').addEventListener('click', () => {
+  setDataView(nextView(dataView));
+  if (dataView === 'normal') ($('data-top').offsetParent ? $('data-top') : $('bar-menu')).focus();
+});
+$('views-close').addEventListener('click', () => setDataView('normal'));
 $('night-toggle').addEventListener('click', toggleNight);
 $('sound-toggle').addEventListener('click', toggleSound);
 $('upgrade-btn').addEventListener('click', doUpgrade);
@@ -2732,6 +2792,11 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key.toLowerCase() === 'v') {
+    event.preventDefault();
+    setDataView(nextView(dataView));
+    return;
+  }
   const lower = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   const picked = EXTRA_KEYS[lower] ?? (/^[1-9]$/.test(lower) ? TOOL_TABS.find((t) => t.id === activeTab)?.tools[Number(lower) - 1] : undefined);
   if (picked) pickTool(picked);

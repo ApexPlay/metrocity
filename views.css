@@ -1,0 +1,82 @@
+/* Data views: a patterned layer over the tiles, and the legend card. Color is never the only clue. */
+.game .map .tile[data-level]:not(.doomed)::before,
+.game .views-card .swatch {
+  background-color: var(--level-bg);
+  background-image: var(--level-pattern);
+  background-size: var(--level-size, auto);
+}
+.game [data-level="0"] { --level-bg: rgb(60 60 60 / .14); --level-pattern: none; }
+.game [data-level="1"] {
+  --level-bg: rgb(255 214 90 / .5);
+  --level-pattern: radial-gradient(#5b4300 22%, transparent 26%);
+  --level-size: 8px 8px;
+}
+.game [data-level="2"] {
+  --level-bg: rgb(90 180 235 / .52);
+  --level-pattern: repeating-linear-gradient(45deg, #0b3f66 0 2px, transparent 2px 7px);
+}
+.game [data-level="3"] {
+  --level-bg: rgb(60 170 90 / .6);
+  --level-pattern: repeating-linear-gradient(45deg, #0d3d1d 0 2px, transparent 2px 6px),
+    repeating-linear-gradient(-45deg, #0d3d1d 0 2px, transparent 2px 6px);
+}
+/* Smoke: more is not better, so it turns gray and purple instead of green. */
+.game [data-layer="smoke"] [data-level="2"] { --level-bg: rgb(150 130 150 / .6); }
+.game [data-layer="smoke"] [data-level="3"] { --level-bg: rgb(110 80 130 / .65); }
+
+.game .map .tile[data-level]:not(.doomed)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+/* In 2.5D a tile is a diamond: a square, turned and squashed. */
+.game[data-view="iso"] .map .tile[data-level]:not(.doomed)::before {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 70.71%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scaleY(var(--squash, .5)) rotate(45deg);
+}
+.game .map .tile[data-soon]:not(.doomed)::before { border: 2px dashed #1f2430; box-sizing: border-box; }
+.game .map .tile[data-faded] svg:not(.meadow-deco):not(.water-svg),
+.game .map .tile[data-faded] .site { opacity: .45; }
+
+.game .views-card {
+  position: absolute;
+  top: 13.5rem;
+  right: .5rem;
+  z-index: 40;
+  width: 12.5rem;
+  padding: .5rem .6rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-dark);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-size: .85rem;
+  text-align: left;
+}
+.views-card[hidden] { display: none; }
+.views-card h2 { margin: 0 0 .35rem; font-size: .95rem; }
+.views-card ul { display: grid; gap: .25rem; margin: 0 0 .4rem; padding: 0; list-style: none; }
+.views-card li { display: flex; align-items: center; gap: .45rem; }
+.views-card .swatch { flex: none; width: 1.3rem; height: 1.3rem; border: 1px solid var(--line-dark); border-radius: 4px; }
+.game .views-card .views-buttons { display: flex; gap: .4rem; }
+.game .views-card button { min-width: 44px; min-height: 44px; }
+
+/* On a phone the card sits under the city cards, so the build tools stay free. */
+@media (max-width: 859px) {
+  .game .views-card { position: fixed; top: calc(var(--hud-top, 8rem) + .35rem); left: .4rem; right: .4rem; width: auto; }
+  .views-card ul { grid-template-columns: 1fr 1fr; }
+  .game .views-card .views-buttons button { flex: 1; }
+}
+
+/* The button sits in the top bar on a laptop and in the menu on a phone. */
+.game > .bar .data-top { display: none; }
+@media (min-width: 860px) and (min-height: 501px), (min-width: 860px) and (pointer: fine) {
+  .game > .bar .data-top { display: inline-flex; align-items: center; }
+  .game > .bar .data-top[aria-pressed="true"] { background: var(--sel-bg); color: var(--city-dark); }
+  .game > .bar .bar-more #data-toggle { display: none; }
+}

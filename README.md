@@ -35,7 +35,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - A Mayor in a top hat walks each town, visits newly finished buildings and waves on a new level and at the end of a year.
 - Now and then a small bubble floats over somebody. Point at a person (or tap one on a road) to see who they are. A clicked building says what residents think of it, and tapping a demand bar gives the real numbers behind it.
 - A 1 player town can be named on the start screen (optional, up to 24 characters). Tap the name in the top bar to change it.
-- Each building button shows how many you have built. **Map**, `2.5D`, `Day`, `SFX`, **Report**, **Finish game** and **New game** are under **Menu**.
+- Each building button shows how many you have built. **Map**, **Data views** (phones; laptops have it in the top bar), `2.5D`, `Day`, `SFX`, **Report**, **Finish game** and **New game** are under **Menu**.
 - Cities have levels. A city grows from level 1 to 4 as more people live in it (12, 30, and 60 people), and each level unlocks
   buildings: schools, windmills, mines, water wheels, duplexes, bandstands, lumber mills, bakeries, fire stations and post offices at level 2; factories, apartments, Level Up, police stations,
   water towers, movie theaters and river docks at level 3; banks and train stations at level 4.
@@ -116,7 +116,9 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - When a timed game ends, **Keep playing** carries on with the same city. The stars or the winner stay.
 - The city is saved on this device at the end of every turn and when you leave the page. **Continue** on the start screen opens it again, and a new game asks before replacing it.
 
-Keys: arrows move around the map, Enter builds, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up, and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
+Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up, and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
+
+**Data views** colors and patterns the map to show one thing at a time: **Parks and fun**, **Cafes and bakeries**, **Schools and services**, **Smoke** or **Jobs** (your own city's workplaces). A small legend explains the four levels, a dashed edge marks something still being built, and you can keep building while a view is on.
 
 ## Work on it
 

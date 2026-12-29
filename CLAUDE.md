@@ -79,6 +79,7 @@ There is nothing to install. Node 22 or newer is enough.
   Use `yearsOf(state)` for how long a game lasts, never the mode's years directly.
 - `src/main.js` draws the state and turns input into moves. It holds no rules.
 - `src/hud.js` holds the short texts of the phone HUD (demand hint, small clock), as pure functions. The phone layout itself is the last section of `styles.css`.
+- `src/views.js` holds the data views (who reaches which tile, and the legend words), as pure functions; `views.css` is their patterns and the legend card. A new view is one more entry in `VIEWS`.
 - `src/help.js` holds the starting view spot, the build preview and the demand sentence, as pure functions; `src/hold.js` is press and hold on touch screens. Their styles are in `help.css`.
 - `src/hint.js` is the hover text of the compact icons. Give an element `data-hint` (first line is the name) instead of `title`, and an
   `aria-label`. Add a `data-hint-key` if a redraw makes the element anew. It shows on hover, keyboard focus, and press and hold.

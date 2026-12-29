@@ -13,8 +13,8 @@ and one coding agent, and the game is complete and playable after each one.
 | --- | --- | --- | --- |
 | 1.32.0 | 1. Bulldozer, and the base for extras | Yes | |
 | 1.33.0 | 2. Data views | Yes | 1 |
-| 1.34.0 | 3. Happy homes and land value | Faces yes, moving out is an extra | 2 |
-| 1.35.0 | 4. Scenario towns | Own picker | 1 |
+| 1.34.0 | 4. Scenario towns | Own picker | 1 |
+| 1.35.0 | 3. Happy homes and land value | Faces yes, moving out is an extra | 2 |
 | 1.36.0 | 5. Town money: tax, funding, loans | Yes, starts neutral | 3 |
 | 1.37.0 | 6. Clean air, safety and health | Views yes, effects with "Happy homes" | 3 |
 | 1.38.0 | 7. Busy roads | Views yes, effects are an extra | 3 |
@@ -127,7 +127,7 @@ The layer redraws only when tiles, month or view change.
 
 **Tests** `tests/views.test.js`: levels match `reach` at distance 0, 2, 3 and 4; unfinished buildings don't count; every view has a legend and text; both players get their own coverage.
 
-## 1.34.0: Happy homes and land value
+## 1.35.0: Happy homes and land value
 
 **Rules**
 - Every finished home has a mood from 0 to 100, worked out fresh from the state: start at 50.
@@ -160,7 +160,7 @@ The layer redraws only when tiles, month or view change.
 
 **Tests** `tests/mood.test.js`: each table line and its cap; faces at 34, 35, 64, 65; leaving at month 6 and not 5; return; never below 0; off means the balance script is unchanged; undo; both cities.
 
-## 1.35.0: Scenario towns
+## 1.34.0: Scenario towns
 
 **Rules** Each scenario has its own land, starting town, money, time and three goals. One star per goal; score stars don't apply.
 
