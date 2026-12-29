@@ -291,6 +291,13 @@ by road).
 
 This is the largest art job. If it grows, ship rail as 1.42.0 and highway as its own release after it.
 
+**As built** (1.49.0, rail and highway together). Track over water is $20 a tile in all. The small station unlocks at
+level 1, gives no job and may stand with no line. A road can't be laid over track: take the track up first. A level
+crossing is on land, on a road that runs one way only, and no road or highway may be added on the track's side of it.
+Highways need dry land, cross neither road nor track, and carry no power or water. Walkers keep off them; cars drive on
+them. An end of a highway is a tile with at most one other highway tile beside it. One train runs on each line (at most 4),
+from the first station to the farthest; cars do not wait for it at crossings.
+
 ## 1.43.0: Power
 
 **Rules** Extra **Power and lights**.
@@ -376,7 +383,7 @@ This is the largest art job. If it grows, ship rail as 1.42.0 and highway as its
 
 **Tests** `tests/zones.test.js`: limits, demand, order, never over a building or patch, unlocks, 3 a year, the same after undo and reload, neither player gains from going first.
 
-**As built (1.49.0)**
+**As built (1.50.0)**
 - The three tools have their own **Zones** tab, shown only with the extra: the Land tab would have passed nine tools.
 - A city starts at most one building each growing month, trying homes, then shops, then work. A shop is called for when people are at least 8 times (shops + 1).
 - Homes and shops can't be zoned on a patch. A work zone may; a patch zone waits for its farm or mine to be unlocked.

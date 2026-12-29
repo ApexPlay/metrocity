@@ -117,6 +117,11 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - Parks next to a factory wither the same way. They stay on the map, but after a year they no longer add people to homes.
   They grow back when there is no factory next to them anymore.
 - Cars drive on the roads, and now and then a semi-truck. They turn at corners, turn around at dead ends, take turns at crossroads and go slower on short roads. Busy roads get more and slower cars. The cars themselves are just for show.
+- **Trains:** lay **Track** (Travel, $10 a tile, $20 over water, no build used); it can cross a straight road. A **Small
+  station** ($80, 3 months, one build) goes beside a road and a track. Two stations joined by track (the Train Station counts)
+  run a train, and homes and workplaces within 3 steps of them take all of their trips off the roads.
+- **Highways** (Travel, $25 a tile, no build used) carry 4 times what a road does. Buildings still need a road, a highway
+  joins roads at its ends only, and homes beside it are less happy. Drag to lay track or highway.
 - **Buses:** a **Bus stop** (Travel, $30, 1 month, 1 job at $2, no build used) goes beside a road, at least 3 steps from another
   stop. Two or more stops beside the same joined roads make a line with a yellow bus. Homes and workplaces within 2 steps of its
   stops take half of their trips off the road. Homes near a stop are a little happier.
