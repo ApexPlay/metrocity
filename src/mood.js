@@ -3,6 +3,7 @@
 // and a mood never reads homeSize: the two would call each other.
 import { around, countNearby, hasExtra, homeSize, isBuilt, isHome, kindOf, neighbors, plantAt, smokeAt, wither, working } from './game.js';
 import { fireLevel, healthLevel, safetyLevel, smokeFrom } from './wellbeing.js';
+import { nearStop } from './transport.js';
 import { nearCloudy, unpowered, unwatered } from './networks.js';
 import { isWaterIn } from './terrain.js';
 import { fundingOf, taxMood } from './budget.js';
@@ -59,6 +60,7 @@ export function moodReasons(state, index) {
   add('service', 6 * Math.min(3, count(state, index, SERVICES)) * fundingOf(state, state.tiles[index].owner).mood, 'Good town services are close by.');
   add('shop', 5 * Math.min(2, count(state, index, SHOPS)), 'The shops are handy.');
   add('green', greenBeside(state, index) ? 4 : 0, 'The trees and flowers next door look lovely.');
+  add('bus', nearStop(state, index) ? 4 : 0, 'The bus stop is close by.');
   add('rush', hasExtra(state, 'rushhour') && jamsOnWay(state, index) >= JAM_TILES ? -10 : 0, 'The way to work is jammed.');
   const tax = isHome(state.tiles[index]) ? taxMood(state, state.tiles[index].owner) : 0;
   add('power', unpowered(state, index) ? -15 : 0, 'The lights are off: there is not enough power.');

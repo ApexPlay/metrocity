@@ -717,6 +717,15 @@ function station() {
     ${rc(2, 32, 36, 1.6, '#ded2b4', 0.8)}<path stroke="#7a5536" stroke-width="1.2" d="M5 34.6v3.2M10 34.6v3.2M15 34.6v3.2M20 34.6v3.2M25 34.6v3.2M30 34.6v3.2M35 34.6v3.2"/><path stroke="#4a4743" stroke-width=".9" d="M2 35.4h36M2 37h36"/>`;
 }
 
+// A shelter with a bench, and a round sign with a little bus on it.
+const BUS_SIGN = `<circle r="4.6" fill="#2f6fb0" stroke="${INK}" stroke-width="1.3"/><rect x="-2.8" y="-2.4" width="5.6" height="4.2" rx="1" fill="#fffdf4"/><path stroke="#2f6fb0" stroke-width="1.3" d="M-2-.9h4"/><path stroke="#fffdf4" stroke-width="1.4" stroke-linecap="round" d="M-1.6 2.6h.01M1.6 2.6h.01"/>`;
+
+function busStop() {
+  return `${rc(3, 33, 34, 3, '#ded2b4', 0.8)}${rc(7, 20, 20, 13, '#c4e6ee')}<path stroke="${INK}" stroke-width="1.6" d="M7 20v14M27 20v14"/>
+    <path d="M4 21l2-5h22l2 5z" fill="${TEAM}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>${rc(10, 28, 14, 2, '#a9794c', 0.9)}
+    <path stroke="${INK}" stroke-width="1.6" d="M34 34V19"/><g transform="translate(34 15)">${BUS_SIGN}</g>`;
+}
+
 // ---- Levels 3 and 4. Each keeps the level 2 look and adds parts; the plaque counts the level. ----
 
 // A small plaque with one notch for each level, so the level never rests on colour.
@@ -1034,6 +1043,7 @@ const PICTURES = {
   cinema: () => cinema(),
   dock: () => dock(),
   station: () => station(),
+  busstop: () => busStop(),
   duplex: () => duplex(),
   cafe: () => cafe(),
   bandstand: () => bandstand(),
@@ -3025,6 +3035,21 @@ function isoStation(face) {
   return castIso(...footprint(at, ...box), 8) + (hidden ? rails + platform + house : house + platform + rails);
 }
 
+// The bus stop: a glass shelter with its back to the town and a bench, and the sign by the road.
+function isoBusStop(face) {
+  const lay = layout(face);
+  const { at, front } = lay;
+  const pad = skin(loop3([at(-10, -5, 0.6), at(10, -5, 0.6), at(10, 6, 0.6), at(-10, 6, 0.6)]), '#e4dccb', 0.6);
+  const glass = rectOn(lay, -3, -8, 4, 0.6, 8);
+  const back = hull(glass) + flat3(glass, front('#c4e6ee')) + lines3([-4, 0].map((u) => [at(u, -3, 0.6), at(u, -3, 8)]), INK, 0.7);
+  const bench = lines3([[at(-6, -1, 3), at(2, -1, 3)]], INK, 2.8) + lines3([[at(-6, -1, 3), at(2, -1, 3)]], '#a9794c', 1.5);
+  const posts = lines3([-8, 4].map((u) => [at(u, 1.4, 0.6), at(u, 1.4, 8)]), INK, 1.4);
+  const c = canopyIso(lay, -3.6, -8.8, 4.8, 10, 8.4, 5.6, 7, TEAM);
+  const roof = hull(c.d, 1.2) + flat3(c.cream, front('#fffaf0')) + c.art;
+  const pole = lines3([[at(8, 4, 0.6), at(8, 4, 10)]], INK, 1.6) + signIso(lay, 8, 4, 13, BUS_SIGN);
+  return castIso(...footprint(at, -8, -3, 4, 2), 6) + pad + footIso(...footprint(at, -8, -3, 4, 2)) + back + bench + posts + roof + pole;
+}
+
 // ---- Levels 3 and 4 in 2.5D ----
 // Flat-drawn parts laid over a level 2 picture, shrunk a little to make room.
 const shrunk = (art, k = 0.86) => `<g transform="translate(${r1(20 - 20 * k)} ${r1(36 - 36 * k)}) scale(${k})">${art}</g>`;
@@ -3074,6 +3099,7 @@ const ISO_CUSTOM = {
   pump: isoPump,
   waterworks: isoWaterworks,
   station: isoStation,
+  busstop: isoBusStop,
   dock: (face, river) => isoDock(face, river),
   bandstand: isoBandstand, lumbermill: isoLumberMill,
   market: isoMarket,

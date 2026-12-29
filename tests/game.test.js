@@ -933,11 +933,12 @@ test('the dock numbers the tools of each tab from 1, and no number is a zoom key
   assert.ok(src.includes('const toolNumber ='), 'the dock labels come from the tab position');
   assert.ok(!src.includes('TOOL_KEYS'), 'the old global key list is gone');
   const tabs = [...src.matchAll(/\{ id: '(\w+)', label: '\w+', tools: \[([^\]]*)\]/g)];
-  assert.equal(tabs.length, 6);
+  assert.equal(tabs.length, 7);
   for (const [, , list] of tabs) assert.ok(list.split(',').filter(Boolean).length <= 9);
-  assert.ok(src.includes('const TOOLS = TOOL_TABS.flatMap('), 'the cards stand in tab order');
+  assert.ok(src.includes('const TOOLS = [...new Set(TOOL_TABS.flatMap('), 'the cards stand in tab order');
   const listed = tabs.flatMap(([, , list]) => list.split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean));
-  assert.deepEqual(listed.sort(), [...Object.keys(BUILDINGS).filter((id) => !BUILDINGS[id].from && !BUILDINGS[id].joins), 'clear', 'levelup', 'trees', 'pond', 'fill', 'hill', 'avenue', 'powerline'].sort(), 'every tool is in one tab');
+  assert.deepEqual([...new Set(listed)].sort(), [...Object.keys(BUILDINGS).filter((id) => !BUILDINGS[id].from && !BUILDINGS[id].joins), 'clear', 'levelup', 'trees', 'pond', 'fill', 'hill', 'avenue', 'powerline'].sort(), 'every tool is in a tab');
+  assert.equal(listed.length, new Set(listed).size + 1, 'only the road stands in two tabs');
   const town = tabs.find((t) => t[1] === 'town')[2].split(',').map((x) => x.trim().replace(/'/g, ''));
   assert.deepEqual(town, ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'], 'roads, then homes, then shops, then the locked bank');
 });

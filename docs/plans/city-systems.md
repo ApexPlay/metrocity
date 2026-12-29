@@ -266,6 +266,14 @@ be reached until release 11 (cloudy water). Smoke 2 and 3 cost the same -20, and
 
 **Tests** `tests/transport.test.js`: one stop does nothing; joined and unjoined stops; load falls by half and never below 0; spacing; undo.
 
+**As built** (1.46.0). Avenue moved from Land to Travel; Road has one card shown in both Town and Travel. A step is up, down,
+left or right. A line is two or more finished stops beside the same joined roads, of either city. A trip rides when its home
+and its workplace (or shop) are each within 2 steps of a stop on a line that its walk's roads belong to; half of them,
+rounded down, leave the road, pay is unchanged. Mood +4 is within 2 steps of any finished stop. Stops unlock at city level 1
+and can be laid with no builds left. The bus is one of the cars on the loop that passes the most stops of its line. For rail,
+`src/transport.js` gives each line `{ kind, stops, roads, reach, share }`: add lines to `linesOf` (leave `roads` off if not
+by road).
+
 ## 1.42.0: Rail and highway
 
 **Rules**
@@ -324,7 +332,7 @@ This is the largest art job. If it grows, ship rail as 1.42.0 and highway as its
 
 **Tests** Supply, shortage order, no works under 20 people, cloudy tiles, clearing up, each extra alone and both together.
 
-**As built** (1.46.0)
+**As built** (1.47.0)
 - Makers and water works use no water; every other working building uses 1 unless listed. A pump needs no power.
 - No free first year. The Pump opens at level 1 (Work tab), the Water Works at level 2 (Civic tab). Water Works pays $5 a job and works beside any road.
 - "20 people" means room for 20 in built homes, both cities together. Only water that is delivered needs cleaning. Cleaning is one total for the whole map.
