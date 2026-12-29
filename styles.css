@@ -678,11 +678,9 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
   border-radius: 4px;
   background: var(--car-color, #e05a3a);
   box-shadow: 0 1px 1px rgb(0 0 0 / .32), inset 0 1.5px 0 rgb(255 255 255 / .42);
+  /* With the origin in the corner, this centres the car on its `translate` however far it is turned. */
+  transform-origin: 0 0;
   transform: translate(-50%, -50%);
-}
-.car.car-v {
-  width: 1.7%;
-  height: 3.4%;
 }
 /* Semi-trucks: a long pale trailer with a colored cab at the leading end */
 .car.semi {
@@ -690,10 +688,6 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
   height: 2.7%;
   border-radius: 3px;
   background: #d5dadd;
-}
-.car.car-v.semi {
-  width: 2.1%;
-  height: 7.4%;
 }
 .car.semi::after {
   content: '';
@@ -704,24 +698,9 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
   background: var(--car-color, #e05a3a);
 }
 .semi.cab-right::after { left: 72%; border-left-width: 1.5px; }
-.semi.cab-left::after { right: 72%; border-right-width: 1.5px; }
-.semi.cab-bottom::after { top: 72%; border-top-width: 1.5px; }
-.semi.cab-top::after { bottom: 72%; border-bottom-width: 1.5px; }
-/* Cars move with translate (not left/top), so each frame skips layout. Positions are in cqw, the map's width. */
+/* Cars move with translate (not left/top), so each frame skips layout. Positions are in cqw, the map's width.
+   main.js drives them along their routes, turning them with `rotate`. */
 .car { left: 0; top: 0; will-change: translate; }
-@keyframes drive-seg-x {
-  0% { translate: var(--start) var(--lane); opacity: 0; }
-  6% { opacity: 1; }
-  94% { opacity: 1; }
-  100% { translate: var(--end) var(--lane); opacity: 0; }
-}
-@keyframes drive-seg-y {
-  0% { translate: var(--lane) var(--start); opacity: 0; }
-  6% { opacity: 1; }
-  94% { opacity: 1; }
-  100% { translate: var(--lane) var(--end); opacity: 0; }
-}
-
 /* People on the sidewalks: one canvas (see people.js) over the map. In 2.5D it rubs out the people that
    buildings in front would cover, so it can sit above all the tiles. */
 .people-layer { position: absolute; inset: 0; pointer-events: none; }
@@ -1033,21 +1012,12 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
   width: 2.3%;
   height: 1.65%;
   border-radius: 4px;
-  transform: translate(-50%, -50%) rotate(var(--rot, 26.5deg));
 }
 .car.car-iso.semi {
   width: 5.2%;
   height: 2.1%;
   border-radius: 3px;
 }
-/* No z-index in here: that would keep the page busy on every frame. main.js sets it (see placeCars). */
-@keyframes drive-iso {
-  from { translate: var(--x0) var(--y0); opacity: 0; }
-  4% { opacity: 1; }
-  96% { opacity: 1; }
-  to { translate: var(--x1) var(--y1); opacity: 0; }
-}
-
 /* The 64 by 64 diamond map is as big as the zoom says. JS sets --iso-w and --iso-h in pixels from the zoom. */
 .game[data-view="iso"] .map-frame { padding: 3.6rem 0 7rem; }
 .game[data-view="iso"] .map-wrap {
@@ -1478,18 +1448,10 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
   height: calc(var(--tile-px) * 0.17);
   border-radius: calc(var(--tile-px) * 0.06);
 }
-:not([data-view="iso"]) .car.car-v {
-  width: calc(var(--tile-px) * 0.17);
-  height: calc(var(--tile-px) * 0.34);
-}
 :not([data-view="iso"]) .car.semi {
   width: calc(var(--tile-px) * 0.68);
   height: calc(var(--tile-px) * 0.21);
   border-radius: calc(var(--tile-px) * 0.045);
-}
-:not([data-view="iso"]) .car.car-v.semi {
-  width: calc(var(--tile-px) * 0.21);
-  height: calc(var(--tile-px) * 0.68);
 }
 .game .boat {
   width: calc(var(--tile-px) * 0.38);
@@ -1968,9 +1930,6 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
   background: linear-gradient(90deg, var(--roof) 0 62%, var(--glass) 62% 100%);
   box-shadow: 0 0 0 1px rgb(42 43 46 / .6);
 }
-.car:not(.semi).cab-left::before { background: linear-gradient(270deg, var(--roof) 0 62%, var(--glass) 62% 100%); inset: 16% 22% 16% 18%; }
-.car:not(.semi).car-v.cab-bottom::before { background: linear-gradient(180deg, var(--roof) 0 62%, var(--glass) 62% 100%); inset: 22% 16% 18% 16%; }
-.car:not(.semi).car-v.cab-top::before { background: linear-gradient(0deg, var(--roof) 0 62%, var(--glass) 62% 100%); inset: 18% 16% 22% 16%; }
 /* Small dark tyres peeking out of the wheel arches, front and back. */
 .car:not(.semi)::after {
   content: '';
@@ -1982,14 +1941,6 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
     radial-gradient(ellipse 1.7px 1.3px at 78% 0, var(--ink) 98%, transparent),
     radial-gradient(ellipse 1.7px 1.3px at 22% 100%, var(--ink) 98%, transparent),
     radial-gradient(ellipse 1.7px 1.3px at 78% 100%, var(--ink) 98%, transparent);
-}
-.car.car-v:not(.semi)::after {
-  inset: 0 -2px;
-  background:
-    radial-gradient(ellipse 1.3px 1.7px at 0 22%, var(--ink) 98%, transparent),
-    radial-gradient(ellipse 1.3px 1.7px at 0 78%, var(--ink) 98%, transparent),
-    radial-gradient(ellipse 1.3px 1.7px at 100% 22%, var(--ink) 98%, transparent),
-    radial-gradient(ellipse 1.3px 1.7px at 100% 78%, var(--ink) 98%, transparent);
 }
 /* Semi-trucks and delivery trailers keep their cab design and get the same ink and shadow. */
 .car.semi { background: #e6e0cf; }
@@ -2004,9 +1955,6 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
   box-shadow: 2px 2px 2px rgb(30 35 30 / .24), 0 0 5px 1px rgb(255 214 120 / .55);
 }
 [data-theme="night"] .car:not(.semi).cab-right::after { background: radial-gradient(circle at 100% 22%, #fff1b0 0 1px, rgb(255 214 120 / .0) 3px), radial-gradient(circle at 100% 78%, #fff1b0 0 1px, rgb(255 214 120 / 0) 3px); inset: 0; }
-[data-theme="night"] .car:not(.semi).cab-left::after { background: radial-gradient(circle at 0 22%, #fff1b0 0 1px, rgb(255 214 120 / 0) 3px), radial-gradient(circle at 0 78%, #fff1b0 0 1px, rgb(255 214 120 / 0) 3px); inset: 0; }
-[data-theme="night"] .car:not(.semi).cab-bottom::after { background: radial-gradient(circle at 22% 100%, #fff1b0 0 1px, rgb(255 214 120 / 0) 3px), radial-gradient(circle at 78% 100%, #fff1b0 0 1px, rgb(255 214 120 / 0) 3px); inset: 0; }
-[data-theme="night"] .car:not(.semi).cab-top::after { background: radial-gradient(circle at 22% 0, #fff1b0 0 1px, rgb(255 214 120 / 0) 3px), radial-gradient(circle at 78% 0, #fff1b0 0 1px, rgb(255 214 120 / 0) 3px); inset: 0; }
 @media (prefers-reduced-motion: reduce) {
   .car::before { animation: none; }
 }
