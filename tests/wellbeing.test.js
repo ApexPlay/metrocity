@@ -25,6 +25,11 @@ test('smoke gets weaker with distance, and a mine makes one less', () => {
   }
 });
 
+test('a Clean Factory makes one step less smoke, and trees still help', () => {
+  for (const [steps, smoke] of [[1, 2], [2, 1], [3, 0]]) assert.equal(smokeLevel(town([[steps, 0, 'cleanfactory']]), HOME), smoke);
+  assert.equal(smokeLevel(town([[1, 0, 'cleanfactory']], [[-1, 0, 'trees']]), HOME), 1);
+});
+
 test('trees and parks take smoke away, never below 0', () => {
   assert.equal(smokeLevel(town([[1, 0, 'factory']], [[-1, 0, 'trees']]), HOME), 2);
   assert.equal(smokeLevel(town([[2, 0, 'factory'], [-2, 0, 'park']], [[0, 1, 'pines'], [0, 2, 'trees']]), HOME), 0);

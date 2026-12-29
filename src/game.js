@@ -71,6 +71,7 @@ export const BUILDINGS = {
   greenhouse: { name: 'Greenhouse Farm', from: 'farm', cost: LEVEL_UP_COST, months: 4, jobs: 7, pay: 7, output: 2, help: '7 jobs that pay $7 a year each. Grows as much wheat as 2 farms.' },
   market: { name: 'Market', from: 'shop', cost: LEVEL_UP_COST, months: 4, jobs: 7, pay: 7, help: '7 jobs that pay $7 a year each.' },
   grandpark: { name: 'Grand Park', from: 'park', cost: LEVEL_UP_COST, months: 3, boost: 3, help: 'Homes nearby gain 3 people. Withers next to a factory.' },
+  cleanfactory: { name: 'Clean Factory', from: 'factory', cost: LEVEL_UP_COST, months: 4, jobs: 6, pay: 5, help: 'A Factory with filter caps. It makes one step less smoke. Same 6 jobs at $5 a year; homes nearby still lose 2 people and plants next to it still wither.' },
   arcade: { name: 'Shopping Arcade', from: 'market', cost: LEVEL_UP_COSTS[1], months: 6, jobs: 11, pay: 8, help: '11 jobs that pay $8 a year each.' },
   bazaar: { name: 'Grand Bazaar', from: 'arcade', cost: LEVEL_UP_COSTS[2], months: 8, jobs: 15, pay: 9, help: '15 jobs that pay $9 a year each.' },
   orchard: { name: 'Orchard Farm', from: 'greenhouse', cost: LEVEL_UP_COSTS[1], months: 6, jobs: 10, pay: 8, output: 3, help: '10 jobs that pay $8 a year each. Grows as much wheat as 3 farms.' },
@@ -458,7 +459,7 @@ export function plantAt(state, index) {
   return state.plants[index] && wither(state, index) < 1 ? state.plants[index].kind : null;
 }
 
-const isFactory = (tile) => tile?.type === 'factory';
+const isFactory = (tile) => kindOf(tile?.type) === 'factory';
 
 // Whether a factory here would make any plants or parks wither that are still healthy.
 export function harmsGreenery(state, index) {
@@ -562,7 +563,7 @@ function factoryHarm(state, index) {
   return best(reach('factory', index)
     .filter((n) => !hillBetween(state, n, index))
     .map((n) => state.tiles[n])
-    .filter((tile) => working(state, tile) === 'factory')
+    .filter((tile) => kindOf(working(state, tile)) === 'factory')
     .map((tile) => (owns(state, tile.owner, 'clean') ? UPGRADES.clean.harm : HOME_SWING)));
 }
 
@@ -829,7 +830,7 @@ export function demand(state, player) {
   state.tiles.forEach((tile) => {
     if (tile?.owner !== player) return;
     if (['shop', 'cafe', 'bakery'].includes(kindOf(tile.type))) shops++;
-    if (tile.type === 'factory') factories++;
+    if (kindOf(tile.type) === 'factory') factories++;
   });
   const clamp = (n) => Math.max(15, Math.min(100, Math.round(n)));
   if (people === 0 && jobs === 0) return { homes: 85, shops: 45, factories: 40 };
@@ -881,7 +882,7 @@ export function problemWith(state, tool, index) {
   if (tool === 'levelup') {
     const locked = lockedReason(state, tool);
     if (locked) return locked;
-    if (!NEXT_LEVEL[kindOf(tile?.type)]) return 'Only a windmill, water wheel, mine, farm, shop or park can level up.';
+    if (!NEXT_LEVEL[kindOf(tile?.type)]) return 'Only a windmill, water wheel, mine, farm, shop, park or factory can level up.';
     if (tile.owner !== state.current) return 'That belongs to the other player.';
     if (!isBuilt(state, tile)) return 'Wait until this is finished.';
     if (!NEXT_LEVEL[tile.type]) return 'This is already at the top level.';
@@ -1184,7 +1185,7 @@ export function groupLevelUp(state, indexes, monthPart = 0) {
   let next = state;
   for (const index of order) {
     const step = groupStep(next, index);
-    if (!step) return { ok: false, reason: 'Pick a windmill, water wheel, mine, farm, shop, park or house.', at: index };
+    if (!step) return { ok: false, reason: 'Pick a windmill, water wheel, mine, farm, shop, park, factory or house.', at: index };
     const move = step === 'house' ? upgradeHouse(next, index, monthPart) : act(next, 'levelup', index, monthPart);
     if (!move.ok) return { ok: false, reason: move.reason, at: index };
     next = move.state;

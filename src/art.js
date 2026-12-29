@@ -344,6 +344,8 @@ function blk({ x, w, top, bot, look, roof = 'flat', h = 7, brick = false }) {
   return s;
 }
 
+const filterCap = (x, y) => `<path class="filter-cap" fill="#eef2f0" stroke="${INK}" stroke-width=".9" stroke-linejoin="round" d="M${r1(x - 3.4)} ${y}v-2.6q3.4-2.4 6.8 0v2.6z"/><path stroke="${INK}" stroke-width=".6" d="M${r1(x - 1.4)} ${r1(y - 2.6)}V${y}M${r1(x + 1.4)} ${r1(y - 2.6)}V${y}"/>`;
+const smallPuff = (x, y) => `<g class="chimney-puff"><circle cx="${x}" cy="${y}" r=".9" fill="#fff" opacity=".8"/></g>`;
 const stack = (x, y, w, h) => chimney(x, y, w, h) + puff(r1(x + w / 2), r1(y - 2.4)); // A house's chimney and its smoke.
 
 // The yard of a house in the flat view: the same thing as in 2.5D, in front of the left corner.
@@ -426,7 +428,8 @@ function shop() {
     ${rc(31.2, 31.4, 3, 2.6, '#a4623f', 1)}${bush(32.7, 30.8, 1.5)}`;
 }
 
-function factory() {
+// A Clean Factory has a wide filter cap on each chimney, and only a small puff of white.
+function factory(clean = false) {
   const x = 3, w = 26, s = 26 / 3, top = 20, bot = 34, xr = x + w;
   const out = [blk({ x, w, top, bot, look: LOOKS.factory })];
   out.push(poly([[x, top], [xr, top], [xr + OD, top - OL], [x + OD, top - OL]], '#8f897c', 1.2));
@@ -443,7 +446,7 @@ function factory() {
     `<path fill="none" stroke="#000" stroke-opacity=".16" stroke-width=".6" d="${[8.3, 12.6, 16.9, 21.2, 25.5].map((vx) => `M${vx} ${top + 2.6}V${bot - 2.5}`).join('')}"/>`,
     rc(x - 0.6, top - 0.4, w + 1.2, 2.2, TEAM, 1.1), rc(6, 23.4, 4, 3, GLASS, 1), rc(12, 23.4, 4, 3, GLASS, 1),
     rc(18, 25.2, 8.6, 8.8, TEAM, 1.2), '<path fill="none" stroke="#000" stroke-opacity=".25" stroke-width=".6" d="M18 27.4h8.6M18 29.6h8.6M18 31.8h8.6"/>',
-    chimney(4.2, 3.4, 3.8, 17), chimney(9.4, 8, 3.2, 11), puff(6.2, 0.4),
+    chimney(4.2, 3.4, 3.8, 17), chimney(9.4, 8, 3.2, 11), clean ? filterCap(6.1, 4.8) + filterCap(11, 9.4) + smallPuff(6.2, .4) : puff(6.2, 0.4),
     '<path fill="none" stroke="#fff" stroke-opacity=".8" stroke-width=".7" d="M4.4 12h3.4"/>',
     rc(32.6, 31, 3, 3, '#b98750', 1), rc(30.2, 31.6, 2.6, 2.4, '#a4733f', 1),
   );
@@ -592,7 +595,7 @@ const FLAT_EXTRAS = {
   gardens: (kind) => { const [x0, x1, d0, d1, y] = HEDGES[kind]; return flatHedge(x0, x1, d0, d1, y); },
   busy: () => `${awn(4.8, 28.4, 10.8, 1.7, 9, BUSY)}<path fill="#fffaf0" stroke="${INK}" stroke-width="1" stroke-linejoin="round" d="M29 25 35.5 20.8 37.6 23.6 31 28z"/><path fill="${BUSY}" d="M29 25l1.7-1.1 2 3-1.7 1.1zM32.3 22.9l1.6-1 2.1 3-1.7 1z"/>`,
   clean: () => `<path fill="${CLEAN}" stroke="${INK}" stroke-width=".9" d="M4.2 6.4H8v7H4.2zM9.4 10.6h3.2v5H9.4z"/>${LEAF(6.1, 9.8, 0.5)}`,
-  shifts: () => `${chimney(14.4, 5.6, 3.4, 11)}${puff(16.2, 2.8)}<path stroke="${TEAM}" stroke-width="1.8" d="M4.7 7h2.8M9.9 11.4h2.2M14.9 9.2h2.4"/>${[6, 12].map((x) => rc(x, 23.4, 4, 3, '#ffe6a0', 1)).join('')}`,
+  shifts: (type) => `${chimney(14.4, 5.6, 3.4, 11)}${type === 'cleanfactory' ? filterCap(16.1, 7) : puff(16.2, 2.8)}<path stroke="${TEAM}" stroke-width="1.8" d="M4.7 7h2.8M9.9 11.4h2.2M14.9 9.2h2.4"/>${[6, 12].map((x) => rc(x, 23.4, 4, 3, '#ffe6a0', 1)).join('')}`,
 };
 
 function nightIcon() {
@@ -831,7 +834,8 @@ const PICTURES = {
   house: () => houseFamily(),
   apartment,
   shop,
-  factory,
+  factory: () => factory(),
+  cleanfactory: () => factory(true),
   park,
   school,
   library,
@@ -1035,7 +1039,7 @@ function cached(key, make) {
 
 // Buildings in the city are stretched up from their base, so roofs and chimneys rise above the
 // top of their cell (the road, park and bridge stay flat).
-const TALL = new Set(['house', 'apartment', 'shop', 'factory', 'school', 'library', 'clinic', 'townhall', 'bank', 'windmill', 'market', 'duplex', 'cafe', 'lumbermill', 'bakery', 'fire', 'police', 'post', 'cinema', 'station', 'arcade', 'bazaar']);
+const TALL = new Set(['house', 'apartment', 'shop', 'factory', 'cleanfactory', 'school', 'library', 'clinic', 'townhall', 'bank', 'windmill', 'market', 'duplex', 'cafe', 'lumbermill', 'bakery', 'fire', 'police', 'post', 'cinema', 'station', 'arcade', 'bazaar']);
 const tall = (shapes) => `<g transform="translate(0 -10.8) scale(1 1.3)">${shapes}</g>`;
 
 export function housePicture(people = 4, coat = 0, extra = '') {
@@ -1043,7 +1047,7 @@ export function housePicture(people = 4, coat = 0, extra = '') {
   return cached(`house${kind}-${coat}-${extra}`, () => [houseCottage, houseFamily, houseTownhouse, houseVilla][kind](houseLook(coat)) + YARDS_FLAT[houseLook(coat).yard] + (FLAT_EXTRAS[extra]?.(kind) ?? ''));
 }
 
-const buildingArt = (type, extra = '') => cached(`${type}-${extra}`, () => (extra === 'rooftop' ? apartment(true) : PICTURES[type]() + (FLAT_EXTRAS[extra]?.() ?? '') + notches(type, 1, 33.4)));
+const buildingArt = (type, extra = '') => cached(`${type}-${extra}`, () => (extra === 'rooftop' ? apartment(true) : PICTURES[type]() + (FLAT_EXTRAS[extra]?.(type) ?? '') + notches(type, 1, 33.4)));
 
 // A building on a flat map tile: taller than its cell, drawn over the rows behind it.
 export function tilePicture(type, links, people = 4, face = 'front', river = undefined, coat = 0, extra = '') {
@@ -1691,6 +1695,7 @@ const LOOKS = {
   townhall: { wall: '#f4dfbd', roof: '#5f9488', trim: '#fdf4df' },
   bank: { wall: '#ecebe4', roof: '#74767f' },
   factory: { wall: '#cbb8a2', roof: '#f0b73a' },
+  cleanfactory: { wall: '#cbb8a2', roof: '#f0b73a' },
   farm: { wall: '#bd7f50', roof: '#ddd2bb', silo: '#efe8d8' },
   mine: { wall: '#b07d50', roof: '#6d6470', trim: '#cf9a62', rock: '#c0b3a0', wheel: '#f0c552' },
   deepmine: { wall: '#e6d9c0', roof: '#8a8f9c', rock: '#a8a09a', steel: '#a4afba', brace: '#5d6470', portal: '#9a9ea6', portalTop: '#b9bec4', wheel: '#f7cf55' },
@@ -1727,6 +1732,7 @@ const TOWN = {
   library: { p: 8.4, H: 9.4, R: 5.4, floors: 1, cols: 3, columns: true, pediment: true, flag: true },
   clinic: { p: 8.3, H: 11, floors: 2, cols: 3, cross: true, flag: true },
   factory: { p: 9.2, H: 8.4, floors: 1, cols: 3, saw: true },
+  cleanfactory: { p: 9.2, H: 8.4, floors: 1, cols: 3, saw: true, filter: true },
   bakery: { p: 7.6, H: 9.4, R: 5, floors: 1, cols: 3, awning: true, bakery: true },
   police: { p: 8.2, H: 10.4, R: 4.8, floors: 2, cols: 3, badge: true, flag: true },
   post: { p: 8.2, H: 9.2, floors: 1, cols: 3, columns: true, letter: true, flag: true },
@@ -1934,7 +1940,7 @@ function isoBuilding(spec, look, face) {
   const walls = wallsIso(lay, box, 0, H, wall);
   const top = spec.saw ? sawIso(lay, box, H, wall, roof) : R ? pitchIso(spec.pediment ? lay : side, box, H, R, wall, roof) : deckIso(lay, box, H, roof, spec.awning);
   let a = castIso(-p, -p, p, p, H * 0.7 + (R ?? 0)) + plotIso(lay, p, doorU, spec.home, spec.gardens, look.yard) + footIso(-p, -p, p, p);
-  if (spec.saw) a += stackIso(lay, -p * 0.5, -p * 0.62, H, 19, spec.clean) + (spec.shifts ? stackIso(lay, p * 0.4, -p * 0.62, H, 16) : '');
+  if (spec.saw) a += stackIso(lay, -p * 0.5, -p * 0.62, H, 19, spec.clean, spec.filter) + (spec.shifts ? stackIso(lay, p * 0.4, -p * 0.62, H, 16, false, spec.filter) : '');
   a += hull(walls.d + top.d) + walls.art + flat3(rectOn(lay, p, -p, p, 0, 1.3) + rectOn(side, p, -p, p, 0, 1.3), 'rgba(50,40,40,.2)');
   if (spec.twin) a += flat3(rectOn(lay, p, 0, p, 1.3, H), front(look.wall2)); // The other half of the house.
   if (spec.brick) {
@@ -2151,12 +2157,12 @@ function sawIso({ doorLeft, at, front }, [x0, y0, x1, y1], H, wall, roof) {
 }
 
 // A tall round chimney with two bands in the owner's colour.
-function stackIso({ at }, x, y, z, h, clean) {
+function stackIso({ at }, x, y, z, h, clean, filter) {
   const [bx, by] = P3(...at(x, y, z)).map(r1);
   const t = r1(by - h);
   const slice = (k0, k1) => { const [r0, r2] = [2.5 - 0.7 * k0, 2.5 - 0.7 * k1]; const [y0, y1] = [by - h * k0, by - h * k1]; return `M${r1(bx - r0)} ${r1(y0)}Q${bx} ${r1(y0 + 1.4)} ${r1(bx + r0)} ${r1(y0)}L${r1(bx + r2)} ${r1(y1)}Q${bx} ${r1(y1 + 1.4)} ${r1(bx - r2)} ${r1(y1)}z`; };
   return hull(slice(0, 1) + `M${r1(bx - 1.8)} ${t}h3.6v-.6h-3.6z`) + flat3(slice(0, 1), '#f3e6cf') + (clean ? flat3(slice(0.52, 0.86), CLEAN) + LEAF(bx, r1(by - h * 0.7), 0.5) + flat3(slice(0.93, 1), TEAM) : flat3(slice(0.5, 0.68) + slice(0.84, 1), TEAM))
-    + `<path fill="rgba(40,25,35,.22)" d="M${r1(bx + 0.5)} ${r1(by + 0.8)}L${r1(bx + 2.5)} ${by}L${r1(bx + 1.8)} ${t}H${r1(bx + 0.4)}z"/><ellipse cx="${bx}" cy="${t}" rx="1.8" ry=".8" fill="#4a3a34"/>` + (clean ? '' : puff(r1(bx + 0.4), r1(t - 2.4)));
+    + `<path fill="rgba(40,25,35,.22)" d="M${r1(bx + 0.5)} ${r1(by + 0.8)}L${r1(bx + 2.5)} ${by}L${r1(bx + 1.8)} ${t}H${r1(bx + 0.4)}z"/><ellipse cx="${bx}" cy="${t}" rx="1.8" ry=".8" fill="#4a3a34"/>` + (filter ? filterCap(bx, t) + smallPuff(r1(bx + 0.4), r1(t - 6)) : clean ? '' : puff(r1(bx + 0.4), r1(t - 2.4)));
 }
 
 // A wooden water tank on a roof.
@@ -2867,7 +2873,7 @@ function isoBuildingArt(key, face, river, coat, extra) {
 const houseKind = (people) => (people <= 2 ? 0 : people <= 4 ? 1 : people <= 6 ? 2 : 3);
 
 // Which city upgrade shows on a building of this type, from the owner's upgrades. '' for none.
-const EXTRAS = { house: ['gardens'], shop: ['busy'], factory: ['clean', 'shifts'], apartment: ['rooftop'] };
+const EXTRAS = { house: ['gardens'], shop: ['busy'], factory: ['clean', 'shifts'], cleanfactory: ['clean', 'shifts'], apartment: ['rooftop'] };
 export const extraOf = (type, owned = []) => EXTRAS[type]?.find((id) => owned.includes(id)) ?? '';
 
 // Returns { ground, sprite } for isometric tiles so ground lies flush on the diamond

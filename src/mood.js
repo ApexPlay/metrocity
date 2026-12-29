@@ -43,7 +43,7 @@ export function moodReasons(state, index) {
   const reasons = [];
   const add = (key, points, text) => points && reasons.push({ key, points, text });
   const smoke = smokeFrom(state, index);
-  const beside = neighbors(index).some((n) => state.tiles[n]?.type === 'factory');
+  const beside = neighbors(index).some((n) => kindOf(state.tiles[n]?.type) === 'factory');
   // Smoke counts once, however many places make it. A mine too far off to smoke is still noisy.
   if (smoke.level >= 2 && smoke.source === 'factory') {
     add('factory', -20, beside ? 'The factory next door is smoky.' : 'A factory nearby is smoky.');

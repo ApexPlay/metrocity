@@ -35,7 +35,8 @@ export function smokeFrom(state, index) {
     const kind = kindAt(state, n);
     if (kind !== 'factory' && kind !== 'mine') continue;
     const steps = stepsBetween(index, n);
-    const made = Math.min(3, 4 - steps) - (kind === 'mine' ? 1 : 0);
+    // A mine and a Clean Factory make one step less smoke than a factory.
+    const made = Math.min(3, 4 - steps) - (kind === 'mine' || working(state, state.tiles[n]) === 'cleanfactory' ? 1 : 0);
     // A factory wins a tie, and a raised hill in between stops the smoke.
     if ((made > level || (made === level && kind === 'factory')) && !hillBetween(state, n, index)) {
       level = made;

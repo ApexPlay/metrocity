@@ -1113,9 +1113,11 @@ function aboutTile(index) {
     const rent = forRent(state, index) ? ' For rent until a family moves back.' : '';
     return `${kind}${b.name}: ${people} people living here (${b.help}) ${moodTip(state, index)} ${wellbeingTip(state, index)}${rent}`;
   }
-  if (tile.type === 'factory') {
+  if (kindOf(tile.type) === 'factory') {
     const extra = supply(state, tile.owner).supplied > 0 ? ` Coal & iron bonus +$${supplyBonus(state, tile.owner)}/yr!` : '';
-    return `Factory: ${jobsOf(state, tile.type, tile.owner)} jobs at $${b.pay}/yr.${extra}`;
+    const upgrade = tile.type === 'factory' && tile.owner === state.current && !state.over ? ` Level it up to a Clean Factory for ${levelUpCost(tile.type)}.` : '';
+    const clean = tile.type === 'cleanfactory' ? ' It makes less smoke.' : '';
+    return `${b.name}: ${jobsOf(state, kindOf(tile.type), tile.owner)} jobs at $${b.pay}/yr.${clean}${extra}${upgrade}`;
   }
   if (isPark(tile) && tile.withers !== undefined) {
     return wither(state, index) < 1
@@ -2510,7 +2512,7 @@ function renderTile(element, index) {
   let label = labelTile;
   if (tile && kind) label += ` on ${LAND[kind].name.toLowerCase()}`;
   else if (kind && !mountain && !wet) label += `, ${landTip(kind).split(': ')[1].slice(0, -1)}`;
-  if (tile && levelOf(shown) > 1) label += `, level ${levelOf(shown)} of 4`;
+  if (tile && levelOf(shown) > 1) label += `, level ${levelOf(shown)} of ${kindOf(shown) === 'factory' ? 2 : 4}`;
   if (waiting) label += `, being built, ready in ${readyMonth(tile)}`;
   else if (tile && !isBuilt(state, tile)) label += `, becoming ${withArticle(nameOf(tile.type))}, ready in ${readyMonth(tile)}`;
   else if (isHome(tile)) label += `, ${people} people`;
