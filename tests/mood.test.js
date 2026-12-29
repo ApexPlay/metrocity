@@ -88,3 +88,16 @@ test('a month remembers who had no job, and undo brings the home back', () => {
   assert.equal(move.ok, true);
   assert.equal(before.tiles[HOME].type, 'house');
 });
+
+test('a raised hill keeps factory smoke away, and a filled tile has land value', () => {
+  const state = town([home, [ROAD - 1, 10, 'factory']]);
+  const mountains = [...state.mountains];
+  mountains[at(ROAD - 1, 9)] = { ore: null, hill: true };
+  assert.equal(moodOf(state, HOME), 30);
+  assert.equal(moodOf({ ...state, mountains }, HOME), 50);
+  const wet = [...Array(ROWS * COLS).keys()].find((i) => isWater(i));
+  const terrain = Array(ROWS * COLS).fill(null);
+  terrain[wet] = { water: false };
+  assert.equal(landValue(state, wet), 0);
+  assert.ok(landValue({ ...state, terrain }, wet) >= 1);
+});

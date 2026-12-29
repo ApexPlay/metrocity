@@ -92,3 +92,6 @@
 .game[data-far="true"] .tile .for-rent { display: none; }
 .extra { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; }
 .extra input { flex: none; width: 1.2rem; height: 1.2rem; }
+/* A raised hill is a low mountain, and planted trees are small until they grow. */
+.tile.hill > svg:first-child { transform: scale(.7); transform-origin: 50% 80%; }
+.tile.young .plants { transform: scale(.55); transform-origin: 50% 80%; }

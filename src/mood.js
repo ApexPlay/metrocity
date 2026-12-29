@@ -1,8 +1,8 @@
 // Happy homes and land value: worked out fresh from the state. Pure, no DOM and no randomness.
 // game.js imports this file too, so nothing here may use game.js until a function is called,
 // and a mood never reads homeSize: the two would call each other.
-import { around, countNearby, hasExtra, homeSize, isBuilt, isHome, kindOf, neighbors, plantAt, wither, working } from './game.js';
-import { isWater } from './maps.js';
+import { around, countNearby, hasExtra, homeSize, isBuilt, isHome, kindOf, neighbors, plantAt, smokeAt, wither, working } from './game.js';
+import { isWaterIn } from './terrain.js';
 
 export const MOOD_BASE = 50;
 export const HAPPY_AT = 65;
@@ -20,6 +20,7 @@ const SERVICES = ['school', 'library', 'clinic', 'fire', 'police', 'post'];
 // Working places of these kinds that reach a tile. Shops and mines have no reach, so they count within 2 tiles.
 function count(state, index, kinds) {
   return kinds.reduce((sum, kind) => {
+    if (kind === 'factory') return sum + smokeAt(state, index);
     if (kind !== 'shop' && kind !== 'mine') return sum + countNearby(state, index, kind);
     return sum + around(index, NEAR).filter((n) => {
       const type = n !== index && working(state, state.tiles[n]);
@@ -92,9 +93,9 @@ export function cityMood(state, player) {
 
 // Land value from 1 to 5 coins, or 0 for water. It informs only, for now.
 export function landValue(state, index) {
-  if (isWater(index, state.map)) return 0;
+  if (isWaterIn(state, index)) return 0;
   const value = 2 + count(state, index, ['park'])
-    + (around(index, NEAR).some((n) => isWater(n, state.map)) ? 1 : 0)
+    + (around(index, NEAR).some((n) => isWaterIn(state, n)) ? 1 : 0)
     + (count(state, index, SERVICES) >= 2 ? 1 : 0)
     - count(state, index, ['factory', 'mine']);
   return Math.max(1, Math.min(5, value));

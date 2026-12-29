@@ -5,9 +5,10 @@ import { firstRoads, layoutOf } from './maps.js';
 import {
   BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
-  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, isWater, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
+  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
   tallyKey, hasExtra,
 } from './game.js';
+import { LAND_TOOLS, isWaterIn } from './terrain.js';
 import {
   ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT,
 } from './art.js';
@@ -38,18 +39,19 @@ const SAVE_KEY = 'metrocity-save';
 // Roads are free of the build limit, so Undo needs a limit of its own to keep a month quick to work out.
 const UNDO_STEPS = 30;
 const LENGTH_KEY = 'metrocity-length';
+const LAND_IDS = ['clear', ...Object.keys(LAND_TOOLS)]; // Tools with no city level and no building.
 const EXTRA_KEYS = { u: 'levelup', Backspace: 'clear' }; // Level Up and Clear also keep their own keys.
 const TOOL_NAMES = { clear: 'Bulldozer', levelup: 'Level Up' };
-const toolName = (id) => TOOL_NAMES[id] ?? BUILDINGS[id].name;
+const toolName = (id) => TOOL_NAMES[id] ?? LAND_TOOLS[id]?.name ?? BUILDINGS[id].name;
 // One word under each build card. A card without an entry uses its own name.
-const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station' };
+const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
 const cardName = (id) => CARD_NAMES[id] ?? toolName(id);
 const TOOL_TABS = [
   { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'] },
   { id: 'work', label: 'Work', tools: ['factory', 'farm', 'mine', 'windmill', 'waterwheel', 'lumbermill', 'levelup'] },
   { id: 'civic', label: 'Civic', tools: ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower'] },
   { id: 'fun', label: 'Fun', tools: ['park', 'bandstand', 'cinema', 'dock', 'station'] },
-  { id: 'land', label: 'Land', tools: ['clear'] },
+  { id: 'land', label: 'Land', tools: ['clear', 'trees', 'pond', 'fill', 'hill'] },
   { id: 'upgrades', label: 'Upgrades', tools: [] }, // Shows the skill tree instead.
 ];
 // Upgraded buildings have no button of their own: the Level Up tool makes them.
@@ -698,7 +700,7 @@ function showMenu() {
 }
 
 // What the info box says after switching tabs. It only talks about the cards in view.
-const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun and travel: parks, music, movies, boats and trains.', land: 'Pick the bulldozer to clear buildings, roads and mountains.', upgrades: 'Pick an upgrade for your city.' };
+const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun and travel: parks, music, movies, boats and trains.', land: 'Clear with the bulldozer, or plant trees, dig ponds, fill water and raise hills.', upgrades: 'Pick an upgrade for your city.' };
 function tabMessage(tab) {
   if (!state || state.over) return message;
   if (TAB_OF[tool] === tab) return helpFor(tool);
@@ -717,6 +719,7 @@ function helpFor(id) {
     const list = Object.keys(NEXT_LEVEL).map(nameOf);
     return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COST} and 1 build. The old one keeps working until the new one is ready.`;
   }
+  if (LAND_TOOLS[id]) return LAND_TOOLS[id].help;
   const { help } = BUILDINGS[id];
   const months = monthsOf(state, id);
   return months ? `${help} Takes ${months} months to build.` : help;
@@ -727,7 +730,7 @@ function pickTool(id) {
   marked = null;
   tool = id;
   activeTab = TAB_OF[id] ?? activeTab;
-  const locked = id !== 'clear' && !state.over && lockedReason(state, id);
+  const locked = !LAND_IDS.includes(id) && !state.over && lockedReason(state, id);
   message = locked ? `${locked} You have ${stats(state, state.current).people}.` : helpFor(id);
   message = `${toolName(id)}, ${toolPrice(id)}. ${message}`; // The cards show no names, so this line does.
   render();
@@ -876,8 +879,9 @@ function build(index) {
     const after = stats(move.state, state.current);
     const earlier = state;
     const demolished = Boolean(state.mountains[index]);
+    const hill = Boolean(state.mountains[index]?.hill);
     // No going back past a demolished mountain, or players could peek inside for free.
-    if (demolished) {
+    if (demolished && !hill) {
       history = [];
     } else {
       history = [...history, state].slice(-UNDO_STEPS);
@@ -890,7 +894,7 @@ function build(index) {
     if (demolished) {
       message = move.found
         ? `There was ${move.found.name} in the Mountain! Earned $${move.found.worth} from it.`
-        : 'The mountain is gone. This land is free now.';
+        : `The ${hill ? 'hill' : 'mountain'} is gone. This land is free now.`;
       if (move.found) showPop(index, `+$${move.found.worth}`);
     } else {
       message = tile && !isBuilt(state, tile)
@@ -1587,7 +1591,7 @@ function render() {
   $('finish-game').hidden = !(state.endless && state.mode === 'duo' && !state.over);
   $('finish-game').disabled = Boolean(state.finishing);
   $('finish-game').textContent = state.finishing ? 'Last turns' : 'Finish game';
-  const canStillBuild = state.buildsLeft > 0 && TOOLS.some((id) => id !== 'clear' && usesBuild(id) && !lockedReason(state, id) && canAfford(state, id));
+  const canStillBuild = state.buildsLeft > 0 && TOOLS.some((id) => !LAND_IDS.includes(id) && usesBuild(id) && !lockedReason(state, id) && canAfford(state, id));
   const doneBuilding = !state.over && !canStillBuild;
   endBtn.classList.toggle('not-ready', !state.over && canStillBuild);
   endBtn.classList.toggle('ready-pulse', doneBuilding);
@@ -1793,7 +1797,7 @@ function renderTool(button, id, { built = 0, coming = 0 } = {}) {
   button.setAttribute('aria-pressed', id === tool);
   button.disabled = state.over;
   // Still pickable, so players can read what it does while they save up.
-  const locked = !state.over && id !== 'clear' && Boolean(lockedReason(state, id));
+  const locked = !state.over && !LAND_IDS.includes(id) && Boolean(lockedReason(state, id));
   const short = id === 'clear' ? Math.max(0, ROAD_CLEAR_COST - state.money[state.current]) : moneyShort(state, id);
   const tooCostly = !state.over && !locked && short > 0;
   button.classList.toggle('locked', locked);
@@ -2134,7 +2138,8 @@ function renderTile(element, index) {
   const row = Math.floor(index / COLS);
   const alt = (row + col) % 2 === 1;
   const allowed = !problemWith(state, tool, index);
-  const showGhost = allowed && index === hovered;
+  const hill = Boolean(state.mountains[index]?.hill);
+  const showGhost = allowed && index === hovered && !LAND_TOOLS[tool];
   const kind = state.land[index];
   const plant = plantAt(state, index);
 
@@ -2164,12 +2169,12 @@ function renderTile(element, index) {
   ], turn);
   // Water wheels stand on the side where the river is.
   // The sides (up, right, down, left) that touch water. The river runs off the edge of the map, like the roads.
-  const wet = isWater(index, state.map);
+  const wet = isWaterIn(state, index);
   const shores = [
-    row === 0 ? wet : isWater(index - COLS, state.map),
-    col < COLS - 1 && isWater(index + 1, state.map),
-    row === ROWS - 1 ? wet : isWater(index + COLS, state.map),
-    col > 0 && isWater(index - 1, state.map),
+    row === 0 ? wet : isWaterIn(state, index - COLS),
+    col < COLS - 1 && isWaterIn(state, index + 1),
+    row === ROWS - 1 ? wet : isWaterIn(state, index + COLS),
+    col > 0 && isWaterIn(state, index - 1),
   ];
   // In a bend of a creek a wheel takes the side the flat view also shows.
   const beside4 = shores[1] || shores[3] ? [false, shores[1], false, shores[3]] : shores;
@@ -2197,8 +2202,10 @@ function renderTile(element, index) {
   const people = isHome(tile) && isBuilt(state, tile) ? size : 0;
   const classes = ['tile'];
   if (alt) classes.push('alt');
+  if (hill) classes.push('hill');
+  if (plant && state.plants[index].ready && !isBuilt(state, state.plants[index])) classes.push('young');
   const leftOf = beside(index, view === 'iso' ? unrotateDir(3, turn) : 3);
-  if (leftOf >= 0 && isWater(leftOf, state.map)) classes.push('river-left'); // Turns water wheels to the river.
+  if (leftOf >= 0 && isWaterIn(state, leftOf)) classes.push('river-left'); // Turns water wheels to the river.
   if (allowed) {
     classes.push('allowed');
     if (fadeKey[0] !== state.tiles || fadeKey[1] !== state.current) { fadeKey = [state.tiles, state.current]; fadeOf = spotFade(state, state.current); }
@@ -2248,7 +2255,7 @@ function renderTile(element, index) {
   // A bridge throws its shadow on the water just in front of it: on screen that bridge is above or to the left.
   const shade = wet && !tile ? [0, 3].find((side) => {
     const next = flows[side] ? beside(index, view === 'iso' ? unrotateDir(side, turn) : side) : -1;
-    return next >= 0 && isWater(next, state.map) && isRoad(next);
+    return next >= 0 && isWaterIn(state, next) && isRoad(next);
   }) ?? -1 : -1;
   const shown = atWork ?? tile?.type; // While it levels up, the old building is still there.
   const offered = tool === 'levelup' ? NEXT_LEVEL[tile?.type] : tool;
@@ -2265,7 +2272,7 @@ function renderTile(element, index) {
   const edged = isPark(tile) && !waiting && tile.withers !== undefined;
   let nextHtml;
   if (view === 'iso') {
-    const ground = wet ? waterIso(index, flows, narrow, shade) : mountain ? mountainIso(index, builtBehind) : kind ? landIso(kind) : tile ? '' : plant ? plantsIso(plant, index, quiet) : meadowIso(index, quiet);
+    const ground = wet ? waterIso(index, flows, narrow, shade) : mountain ? mountainIso(index, builtBehind || hill) : kind ? landIso(kind) : tile ? '' : plant ? plantsIso(plant, index, quiet) : meadowIso(index, quiet);
     const art = tile ? cached('iso', isoPicture, shown, isoLinks, size, isoFace, isoWater, coatOf(shown, index), extraOf(shown, state.upgrades[tile.owner])) : { ground: '', sprite: '' };
     const bridge = wet && tile?.type === 'road' && !waiting ? BRIDGE_ISO[(turn + deckTurn) % 2] : null;
     const lamp = tile?.type === 'road' && !waiting && !wet && (row + col) % 4 === 0 ? lampIso(isoLinks) : '';
@@ -2299,7 +2306,7 @@ function renderTile(element, index) {
 
   const labelTile = tile
     ? (wet && tile.type === 'road' ? 'Bridge' : BUILDINGS[shown].name)
-    : (wet ? 'River water' : mountain ? 'Mountain' : kind ? LAND[kind].name : plant ? PLANTS[plant].name : 'Empty land');
+    : (wet ? (state.terrain?.[index] ? 'Pond water' : 'River water') : hill ? 'Hill' : mountain ? 'Mountain' : kind ? LAND[kind].name : plant ? (classes.includes('young') ? 'Young trees' : PLANTS[plant].name) : 'Empty land');
   let label = labelTile;
   if (tile && kind) label += ` on ${LAND[kind].name.toLowerCase()}`;
   else if (kind && !mountain && !wet) label += `, ${landTip(kind).split(': ')[1].slice(0, -1)}`;
@@ -2391,7 +2398,7 @@ function renderMinimap() {
   const ctx = canvas.getContext('2d');
   const scale = canvas.width / COLS;
   // The terrain only changes when a tile, mountain or plant does, so it is painted once and copied.
-  const key = [state.tiles, state.mountains, state.plants, state.land, view === 'iso' ? turn : 0, $('game').dataset.season];
+  const key = [state.tiles, state.mountains, state.plants, state.terrain, state.land, view === 'iso' ? turn : 0, $('game').dataset.season];
   if (!minimapBase || key.some((part, i) => part !== minimapKey[i])) {
     minimapKey = key;
     minimapBase ??= document.createElement('canvas');
@@ -2406,7 +2413,7 @@ function renderMinimap() {
       const [row, col] = view === 'iso' ? rotateCell(row0, col0, turn, COLS) : [row0, col0]; // The minimap turns with the 2.5D map.
       const tile = state.tiles[i];
       let color = colors.grass;
-      if (isWater(i, state.map)) color = tile?.type === 'road' ? colors.road : colors.water;
+      if (isWaterIn(state, i)) color = tile?.type === 'road' ? colors.road : colors.water;
       else if (tile) {
         if (tile.type === 'road') color = colors.road;
         else if (isPark(tile)) color = colors.park;
