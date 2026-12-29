@@ -151,7 +151,7 @@ export function buildingCounts(state, player, startRoads = COLS) {
     if (tile.owner !== player) continue;
     const done = isBuilt(state, tile);
     if (BUILDINGS[tile.type].from) of('levelup')[done ? 'built' : 'coming']++;
-    of(kindOf(tile.type))[working(state, tile) ? 'built' : 'coming']++;
+    of(kindOf(tile.type))[working(state, tile) || isBuilt(state, tile) ? 'built' : 'coming']++;
   }
   counts.road.built = Math.max(0, counts.road.built);
   return counts;

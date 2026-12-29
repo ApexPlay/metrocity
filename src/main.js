@@ -5,12 +5,14 @@ import { firstRoads, layoutOf } from './maps.js';
 import {
   BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COSTS, kindOf, levelOf, levelUpCost, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, START_YEAR, UNLOCKS, UPGRADES, usesBuild, lineOnTop,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
-  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, groupLevelUp, groupProblem, groupStep, blockOf, join, joinOf, joinPrice, joinProblem, joinSpots, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
+  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isClosed, isHome, lockedReason, monthsPlayed, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, groupLevelUp, groupProblem, groupStep, blockOf, join, joinOf, joinPrice, joinProblem, joinSpots, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
   tallyKey, hasExtra,
 } from './game.js';
 import { LAND_TOOLS, isWaterIn } from './terrain.js';
 import { ZONE_KINDS, ZONE_LIMIT, ZONE_TOOLS, emptyZones, sideOfTown, starGoals, zoneAt } from './zones.js';
 import { PILED, bagsAt, garbageStarted } from './garbage.js';
+import { REPAIR_COST, levelOfSurprises, repair, surpriseNews } from './surprises.js';
+import { BOARDS, SURPRISE_ICONS } from './art.js';
 import { LINE, powerOf, sewageOf, unpowered, unwatered, waterOf } from './networks.js';
 import {
   ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isBig, bigPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT, NO_POWER, NO_WATER, bagPile, cloudyWater, wires, wiresIso, zoneMark,
@@ -711,14 +713,27 @@ const mapButtons = MAP_SEEDS.map((m) => {
 });
 
 // The extra challenges, all off to begin with. Each gets a checkbox on the start screen and applies to both players.
-const EXTRAS = [{ id: 'zones', name: 'Growing zones', help: 'Mark land for homes, shops or work, and buildings go up there free while the town has call for them. Star goals are higher.' }, { id: 'garbage', name: 'Clean streets', help: 'Homes, shops and factories make bags of garbage. Recycling yards and compost gardens pick them up.' }, { id: 'water', name: 'Water and pipes', help: 'Buildings need water from pumps and water towers, and a growing town needs a water works.' }, { id: 'power', name: 'Power and lights', help: 'Buildings need power from windmills, water wheels and solar fields. Without it they pay half.' }, { id: 'rushhour', name: 'Rush hour', help: 'A jammed way to work makes a home less happy, and late workers earn less.' }, { id: 'moving', name: 'Moving homes', help: 'Families move out of homes that stay unhappy, and come back when things get better.' }];
+const EXTRAS = [{ id: 'surprises', name: 'Surprises', help: 'Now and then a storm, a heat wave or a lucky find. A forecast comes first, and nobody is ever hurt.' }, { id: 'zones', name: 'Growing zones', help: 'Mark land for homes, shops or work, and buildings go up there free while the town has call for them. Star goals are higher.' }, { id: 'garbage', name: 'Clean streets', help: 'Homes, shops and factories make bags of garbage. Recycling yards and compost gardens pick them up.' }, { id: 'water', name: 'Water and pipes', help: 'Buildings need water from pumps and water towers, and a growing town needs a water works.' }, { id: 'power', name: 'Power and lights', help: 'Buildings need power from windmills, water wheels and solar fields. Without it they pay half.' }, { id: 'rushhour', name: 'Rush hour', help: 'A jammed way to work makes a home less happy, and late workers earn less.' }, { id: 'moving', name: 'Moving homes', help: 'Families move out of homes that stay unhappy, and come back when things get better.' }];
 const chosenExtras = {};
 for (const { id, name, help } of EXTRAS) {
   const label = document.createElement('label');
   label.className = 'extra';
   label.innerHTML = `<input type="checkbox"> <span><strong>${name}</strong> ${help}</span>`;
-  label.querySelector('input').addEventListener('change', (event) => { chosenExtras[id] = event.target.checked; });
+  const box = label.querySelector('input');
   $('extra-list').append(label);
+  if (id !== 'surprises') {
+    box.addEventListener('change', () => { chosenExtras[id] = box.checked; });
+    continue;
+  }
+  // Surprises also asks how often.
+  const often = document.createElement('select');
+  often.className = 'extra-often';
+  often.setAttribute('aria-label', 'How often surprises come');
+  often.innerHTML = '<option value="gentle">Gentle: one every 4 years</option><option value="lively">Lively: one every 2 years</option>';
+  const pick = () => { chosenExtras[id] = box.checked && often.value; };
+  box.addEventListener('change', pick);
+  often.addEventListener('change', () => { box.checked = true; pick(); });
+  $('extra-list').append(often);
 }
 $('extras').hidden = !EXTRAS.length;
 
@@ -771,6 +786,7 @@ function open(game, saved = false) {
   fillViewPicker();
   moodSeen = moodTrouble();
   moodNewsSeason = '';
+  surpriseSeen = '';
   drawn.length = 0; // The whole map is drawn again, even the tiles that were off screen.
   people.clear();
   boatsKey = '';
@@ -1197,7 +1213,7 @@ function build(index) {
     fresh = [];
     bounced = [];
     const existing = state.tiles[index];
-    selectedHouse = existing && existing.type === 'house' && existing.owner === state.current && isBuilt(state, existing) ? index : null;
+    selectedHouse = existing && existing.owner === state.current && (isClosed(state, existing) || (existing.type === 'house' && isBuilt(state, existing))) ? index : null;
     message = existing && !['clear', 'levelup', 'avenue', 'powerline'].includes(tool) ? inspectTile(index) : move.reason;
     if (state.mountains[index] && tool !== 'clear') message += ' It is under Land.';
   }
@@ -1240,6 +1256,7 @@ function aboutTile(index) {
   const tile = state.tiles[index];
   if (!tile) return 'Empty land.';
   const b = BUILDINGS[tile.type];
+  if (isClosed(state, tile)) return `${b.name}: closed for repairs. It opens by itself in ${tile.closedUntil - monthsPlayed(state)} month(s), free, or repair it for $${REPAIR_COST}.`;
   if (!isBuilt(state, tile) && tile.from) return `${BUILDINGS[tile.from].name}: becoming ${withArticle(nameOf(tile.type))}, ready in ${readyMonth(tile)}. It keeps working until then.`;
   if (!isBuilt(state, tile)) return `${b.name}: being built, ready in ${readyMonth(tile)}.`;
   if (isHome(tile)) {
@@ -1539,7 +1556,7 @@ function showReport(player, paid = 0) {
 }
 
 // A small toast for town news: it fades away by itself, or the × puts it away at once.
-function showNews(text, ms) {
+function showNews(text, ms, icon) {
   const toast = $('news');
   const words = document.createElement('span');
   words.textContent = text;
@@ -1550,6 +1567,7 @@ function showNews(text, ms) {
   close.textContent = '×';
   close.addEventListener('click', () => { toast.hidden = true; });
   toast.replaceChildren(words, close);
+  if (icon) toast.insertAdjacentHTML('afterbegin', `<span class="news-icon" aria-hidden="true">${icon}</span>`);
   toast.classList.remove('leaving');
   toast.hidden = false;
   clearTimeout(newsTimer);
@@ -1975,6 +1993,12 @@ function toggleNight() {
 function updateUpgradeBtn() {
   const btn = $('upgrade-btn');
   const tile = selectedHouse != null ? state.tiles[selectedHouse] : null;
+  if (tile?.owner === state.current && isClosed(state, tile)) {
+    btn.hidden = false;
+    btn.textContent = `Repair ($${REPAIR_COST})`;
+    btn.disabled = state.money[state.current] < REPAIR_COST;
+    return;
+  }
   const valid = !state.over && tile?.type === 'house' && tile.owner === state.current && isBuilt(state, tile);
   if (!valid) {
     btn.hidden = true;
@@ -1987,6 +2011,7 @@ function updateUpgradeBtn() {
 
 function doUpgrade() {
   if (selectedHouse == null) return;
+  if (isClosed(state, state.tiles[selectedHouse])) return doRepair(selectedHouse);
   const move = upgradeHouse(state, selectedHouse, monthMs / MONTH_MS);
   if (move.ok) {
     history.push(state);
@@ -2117,7 +2142,45 @@ function moodTrouble() {
   return state.money.reduce((sum, _, player) => sum + cityMood(state, player).unhappy, 0);
 }
 
+// A forecast, or a surprise that has just come: each is told once, with its weather picture.
+let surpriseSeen = '';
+function surpriseCheck() {
+  const news = surpriseNews(state);
+  const key = news && `${state.year}:${state.month}:${news.title}`;
+  if (!news || key === surpriseSeen) return false;
+  surpriseSeen = key;
+  showNews(`${news.title}. ${news.text}`, 9000, SURPRISE_ICONS[news.kind]);
+  if (!news.title.startsWith('Forecast')) showSky(news.kind);
+  return true;
+}
+
+// A short weather effect over the map. It goes away by itself.
+function showSky(kind) {
+  if (!['storm', 'snow', 'heat'].includes(kind)) return;
+  const sky = document.createElement('div');
+  sky.className = `surprise-sky sky-${kind}`;
+  sky.setAttribute('aria-hidden', 'true');
+  document.body.append(sky);
+  setTimeout(() => sky.remove(), 5000);
+}
+
+function doRepair(index) {
+  const move = repair(state, index);
+  if (move.ok) {
+    history.push(state);
+    state = move.state;
+    fresh = [index];
+    selectedHouse = null;
+    message = 'Repaired and open again!';
+    playBuild('road');
+  } else {
+    message = move.reason;
+  }
+  render();
+}
+
 function checkNews() {
+  if (surpriseCheck()) return;
   const ev = currentEvent(state);
   if (ev && lastEventYear !== state.year) {
     lastEventYear = state.year;
@@ -2630,7 +2693,8 @@ function renderTile(element, index) {
   const quiet = !tile && AROUND.some(([dr, dc]) => row + dr >= 0 && row + dr < ROWS && col + dc >= 0 && col + dc < COLS && state.tiles[index + dr * COLS + dc]);
   const size = homeSize(state, index);
   const atWork = working(state, tile);
-  const waiting = tile && !atWork;
+  const closed = isClosed(state, tile);
+  const waiting = tile && !atWork && !closed;
   // Same as residents(): a home counts people only once it is built.
   const people = residents(state, index);
   const classes = ['tile'];
@@ -2722,9 +2786,9 @@ function renderTile(element, index) {
   const cloudy = wet && Boolean(sewageOf(state)?.cloudy);
   const bags = anchor ? bagsAt(state, index) : 0;
   const pile = bags ? `<span class="bags">${bagPile(bags)}</span>` : '';
-  const count = isHome(tile) && !waiting && anchor ? `<b>${big ? allPeople : people}</b>` : '';
+  const count = isHome(tile) && !waiting && !closed && anchor ? `<b>${big ? allPeople : people}</b>` : '';
   // A finished home shows how its family feels, and an empty one that it is for rent.
-  const mood = isHome(tile) && !waiting && anchor ? moodOf(state, index) : null;
+  const mood = isHome(tile) && !waiting && !closed && anchor ? moodOf(state, index) : null;
   // The old buildings stand in scaffolding while they are being joined.
   const works = tile?.block !== undefined && !isBuilt(state, tile) ? `<span class="site"><span class="scaffold">${SITE_SCAFFOLD}</span></span>` : '';
   const rent = mood !== null && forRent(state, index);
@@ -2760,6 +2824,10 @@ function renderTile(element, index) {
   if (pickAt >= 0) nextHtml += `<span class="pick-badge" aria-hidden="true">✓${pickAt + 1}</span>`;
   // Written once here, after the water class is known. Compared with the live value, so classes
   // added elsewhere (such as the range highlight) are still wiped as before.
+  if (closed) {
+    nextHtml += BOARDS;
+    classes.push('closed');
+  }
   const sign = townAt(state, index);
   if (sign) nextHtml += SIGNPOST;
   const className = classes.join(' ');
@@ -2778,6 +2846,7 @@ function renderTile(element, index) {
   else if (kind && !mountain && !wet) label += `, ${landTip(kind).split(': ')[1].slice(0, -1)}`;
   if (tile && levelOf(shown) > 1) label += `, level ${levelOf(shown)} of ${kindOf(shown) === 'factory' ? 2 : 4}`;
   if (waiting) label += `, being built, ready in ${readyMonth(tile)}`;
+  else if (closed) label += ', closed for repairs';
   else if (tile && !isBuilt(state, tile)) label += `, becoming ${withArticle(nameOf(tile.type))}, ready in ${readyMonth(tile)}`;
   else if (isHome(tile)) label += parts.length > 1 ? `, ${allPeople} people in all` : `, ${people} people`;
   if (wired) label += ', power line';

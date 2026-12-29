@@ -1,7 +1,8 @@
 // Happy homes and land value: worked out fresh from the state. Pure, no DOM and no randomness.
 // game.js imports this file too, so nothing here may use game.js until a function is called,
 // and a mood never reads homeSize: the two would call each other.
-import { around, countNearby, hasExtra, homeSize, isBuilt, isHome, kindOf, neighbors, plantAt, smokeAt, wither, working } from './game.js';
+import { tooHot } from './surprises.js';
+import { around, countNearby, hasExtra, homeSize, isBuilt, isClosed, isHome, kindOf, neighbors, plantAt, smokeAt, wither, working } from './game.js';
 import { fireLevel, healthLevel, safetyLevel, smokeFrom } from './wellbeing.js';
 import { nearStop } from './transport.js';
 import { nearCloudy, unpowered, unwatered } from './networks.js';
@@ -70,6 +71,7 @@ export function moodReasons(state, index) {
   add('cloudy', nearCloudy(state, index) ? -8 : 0, 'The water nearby is cloudy.');
   add('garbage', nearBags(state, index) ? -8 : 0, 'Bags of garbage are waiting here.');
   add('yard', nearYard(state, index) ? -5 : 0, 'The recycling yard next door is busy.');
+  add('heat', tooHot(state, index) ? -10 : 0, 'It is very hot, with no park or water tower nearby.');
   add('tax', tax, tax < 0 ? 'Taxes are high.' : 'Low taxes are welcome.');
   return reasons.sort((a, b) => (a.points < 0) === (b.points < 0) ? Math.abs(b.points) - Math.abs(a.points) : a.points - b.points);
 }
@@ -95,6 +97,7 @@ export function moodTip(state, index) {
     else if (worst === 'water') help = 'A pump or water tower on this road would help.';
     else if (worst === 'cloudy') help = 'A water works would help.';
     else if (worst === 'garbage') help = 'A recycling yard or compost garden on a road nearby would help.';
+    else if (worst === 'heat') help = 'A park or water tower would help.';
     else if (worst === 'tax') help = 'A lower tax would help.';
     else if (worst === 'safety') help = 'A police station would help.';
     else if (worst === 'fire') help = 'A fire station or water tower would help.';
@@ -112,7 +115,7 @@ export function cityMood(state, player) {
   let unhappy = 0;
   const bother = {};
   state.tiles.forEach((tile, index) => {
-    if (tile?.owner !== player || !isHome(tile) || !isBuilt(state, tile)) return;
+    if (tile?.owner !== player || !isHome(tile) || !isBuilt(state, tile) || isClosed(state, tile)) return;
     homes += 1;
     if (faceOf(moodOf(state, index)) !== 'unhappy') return;
     unhappy += 1;
@@ -168,6 +171,6 @@ function moveHome(state, tile, index) {
 // One month of families moving out and back in. Only the Moving homes extra does this.
 export function moveMonth(state) {
   if (!hasExtra(state, 'moving')) return state;
-  const tiles = state.tiles.map((tile, index) => (isHome(tile) && isBuilt(state, tile) ? moveHome(state, tile, index) : tile));
+  const tiles = state.tiles.map((tile, index) => (isHome(tile) && isBuilt(state, tile) && !isClosed(state, tile) ? moveHome(state, tile, index) : tile));
   return tiles.some((tile, index) => tile !== state.tiles[index]) ? { ...state, tiles } : state;
 }

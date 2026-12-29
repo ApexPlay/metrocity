@@ -94,6 +94,14 @@ export function unpack(text) {
     // A broken count of this year's zone growth starts over.
     const { grown } = state;
     if (grown !== undefined && !(Number.isInteger(grown?.year) && Array.isArray(grown.counts) && grown.counts.every(Number.isInteger) && Array.isArray(grown.news))) delete state.grown;
+    // Broken closings and weather from surprises are dropped.
+    state.tiles = state.tiles.map((tile) => {
+      if (tile?.closedUntil === undefined || Number.isInteger(tile.closedUntil)) return tile;
+      const { closedUntil, ...open } = tile;
+      return open;
+    });
+    const { weather } = state;
+    if (weather !== undefined && !(typeof weather?.kind === 'string' && Number.isInteger(weather.until))) delete state.weather;
     // A scenario from a later version, or one that does not fit, opens as a normal game on the same map.
     if (!has(SCENARIOS, state.scenario) || state.mode !== 'solo') delete state.scenario;
     const whole = (n, below = Infinity) => Number.isInteger(n) && n >= 0 && n < below;

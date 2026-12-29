@@ -3316,3 +3316,18 @@ export function zoneMark(kind, iso, owner = 0) { // The second city's letter sit
   const edge = iso ? 'M50 4L92 25 50 46 8 25z' : 'M3 3h34v34H3z';
   return `<svg class="${iso ? 'iso-ground-svg ' : ''}zone-mark" viewBox="0 0 ${iso ? '100 50' : '40 40'}" aria-hidden="true"><path d="${edge}" fill="${color}" fill-opacity=".22" stroke="${color}" stroke-width="2" stroke-dasharray="6 3"/><path d="${spots.map(([x, y]) => mark(x, y)).join('')}" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/><rect x="${cx - 9}" y="${cy - 9}" width="18" height="18" rx="${owner ? 2 : 9}" fill="#fff" stroke="${color}" stroke-width="2"/><text x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="bold" fill="${color}">${letter}</text></svg>`;
 }
+
+// The weather pictures on a surprise's news card.
+const icon = (inside) => `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="#2a2b2e" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round">${inside}</svg>`;
+const CLOUD = '<path fill="#cfd8e3" d="M6.5 14a4 4 0 0 1 .6-8 5.5 5.5 0 0 1 10.500 1.200A3.500 3.500 0 0 1 17 14z"/>';
+export const SURPRISE_ICONS = {
+  storm: icon(`${CLOUD}<path fill="none" stroke="#2f6fb3" stroke-width="1.8" d="M7 17l-2 4M12 17l-2 4M17 17l-2 4"/>`),
+  fire: icon('<path fill="#8d96a0" d="M4 11h16v7a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/><path d="M2 12h2M20 12h2"/><path fill="none" d="M9 8c-2-2 2-3 0-5M15 8c-2-2 2-3 0-5"/>'),
+  heat: icon('<circle cx="12" cy="12" r="5" fill="#ffc93c"/><path fill="none" d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
+  snow: icon(`${CLOUD}<path fill="none" stroke="#2f6fb3" d="M7 17v4M5 19h4M15 17v4M13 19h4"/>`),
+  power: icon('<path fill="#ffc93c" d="M13 2L5 13h5l-2 9 10-13h-6z"/>'),
+  lucky: icon('<path fill="#ffc93c" d="M12 2l3 6.500 7 .800-5.200 4.700 1.400 7-6.200-3.600L5.800 21l1.400-7L2 9.300l7-.800z"/>'),
+};
+
+// Boards nailed over a building that is closed for repairs.
+export const BOARDS = '<span class="boards" aria-hidden="true"><svg viewBox="0 0 40 40"><g stroke="#2a2b2e" stroke-width="1.2" stroke-linejoin="round"><path fill="#c8935a" d="M7 19l25 12-2.500 4.500-25-12z"/><path fill="#d9a766" d="M33 19L8 31l2.500 4.500 25-12z"/></g><g fill="#2a2b2e"><circle cx="8.500" cy="22.500" r="1"/><circle cx="29" cy="32" r="1"/><circle cx="31.500" cy="22.500" r="1"/><circle cx="11" cy="32" r="1"/></g></svg></span>';
