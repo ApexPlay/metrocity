@@ -29,7 +29,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - Town services, under Civic: a **Fire Station** (level 2), **Post Office** (level 2), **Police Station** (level 3) and **Water Tower** (level 3). Each
   kind near a home adds 1 person, up to 2 together, and a second one of the same kind adds nothing. The first three reach 2 tiles, the tower 3.
 - Also new: a **Bakery** (Town, level 2) shares the cafe's help to the homes it touches. A **Movie Theater** (Fun, level 3) shares the bandstand's.
-  A **River Dock** (Fun, level 3) goes beside the river and gives jobs. A **Train Station** (Fun, level 4) gives the most jobs, one for each city.
+  A **River Dock** (Travel, level 3) goes beside the river and gives jobs. A **Train Station** (Travel, level 4) gives the most jobs, one for each city.
 - The Town Hall (Civic, level 3, $280) takes 8 months, has 4 jobs at $6 a year and gives nearby homes 1 more person. One for each city.
 - The Mayor's face sits beside the advice. After each turn a small **Mayor's Report** shows money earned, the change in people, the next goal and a few words from a townsperson. The clock waits while you read it, any tap puts it away, and **Report** under Menu turns it off.
 - A Mayor in a top hat walks each town, visits newly finished buildings and waves on a new level and at the end of a year.
@@ -117,6 +117,9 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - Parks next to a factory wither the same way. They stay on the map, but after a year they no longer add people to homes.
   They grow back when there is no factory next to them anymore.
 - Cars drive on the roads, and now and then a semi-truck. They turn at corners, turn around at dead ends, take turns at crossroads and go slower on short roads. Busy roads get more and slower cars. The cars themselves are just for show.
+- **Buses:** a **Bus stop** (Travel, $30, 1 month, 1 job at $2, no build used) goes beside a road, at least 3 steps from another
+  stop. Two or more stops beside the same joined roads make a line with a yellow bus. Homes and workplaces within 2 steps of its
+  stops take half of their trips off the road. Homes near a stop are a little happier.
 - **Traffic:** each day the people of a home go to the nearest free jobs by road, and some of them to the nearest shop. A road is quiet
   under 12 people, busy from 12 and jammed from 24; an avenue holds twice as many. A second road or an avenue helps. With the extra
   challenge **Rush hour** (off by default, under **Extra challenges** on the start screen), a home whose way to work has 3 or more
@@ -143,7 +146,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - The city is saved on this device at the end of every turn and when you leave the page. **Continue** on the start screen opens it again, and a new game asks before replacing it.
 
 Keys: arrows move around the map, Enter builds, `V` steps through the data views, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up (`G` then picks several,
-Enter or Space takes one, `Esc` clears and then leaves), and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
+Enter or Space takes one, `Esc` clears and then leaves), and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Travel / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
 
 **Power and lights** (off by default, under **Extra challenges**): power runs along the roads. A windmill powers 10 homes' worth, a water wheel 12, the new **Solar Field** (Work, $120) 15, and leveled-up ones more. A home or other building uses 1, a duplex or apartments 2, a factory or mine 3; roads and parks use none. A town generator powers everything in the first year and gives 6 after that. When there is not enough, the buildings furthest by road from a source go without: they pay half, a home is less happy, and a crossed-out plug marks them. A **Power line** (Land, $5, no build) joins roads that do not touch. A **Power** data view shows who has it.
 

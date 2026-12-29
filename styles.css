@@ -2381,7 +2381,7 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
   .hud-open > .panel .message { -webkit-line-clamp: none; height: auto; min-height: 46px; }
   .game > .panel .upgrade-btn { height: 46px; }
 
-  .game > .panel .tool-tabs { grid-template-columns: repeat(6, auto); gap: .2rem; }
+  .game > .panel .tool-tabs { grid-template-columns: repeat(7, auto); gap: .2rem; }
   .game > .panel .tool-tab { min-height: 0; height: 41px; padding: 0 .2rem; font-size: .84rem; position: relative; }
   .game > .panel .tool-tab::after { content: ""; position: absolute; inset: -2px -2px -5px; }
 
@@ -2672,3 +2672,10 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
 @media (min-width: 860px) { .game > .news { right: 12.6rem; max-width: min(18rem, calc(100vw - 26rem)); } }
 @media (pointer: coarse) { .news .news-close { min-width: 44px; min-height: 44px; margin: -.25rem -.2rem -.25rem 0; } }
 .report .report-wait { grid-column: 1 / -1; font-size: .72rem; opacity: .7; }
+
+/* Buses: a long yellow car with a row of windows, one for each bus line. */
+.map .car.bus, .map .car.bus.car-iso { background: #f2b51d; }
+.map .car.bus::before { inset: 18% 8% 18% 10%; border-radius: 2px; background: repeating-linear-gradient(90deg, #fffaf0 0 22%, #3f6f7a 22% 33%); animation: none; }
+.map .car.bus::after { display: none; }
+:not([data-view="iso"]) .car.bus { width: calc(var(--tile-px) * .56); height: calc(var(--tile-px) * .21); }
+.game[data-view="iso"] .car.car-iso.bus { width: calc(var(--tile-px) * .56); height: calc(var(--tile-px) * .22); }
