@@ -708,9 +708,10 @@ test('each city has its own upgrades, and keeps them', () => {
 const UPGRADED = [
   ['windmill', 'megaturbine'], ['waterwheel', 'hydroplant'], ['mine', 'deepmine'], ['farm', 'greenhouse'], ['shop', 'market'],
 ];
+const LEVELS = [...UPGRADED, ['park', 'grandpark'], ['factory', 'cleanfactory']];
 
 test('windmills, water wheels, mines and farms can level up once, by their owner', () => {
-  assert.deepEqual(Object.entries(NEXT_LEVEL), [...UPGRADED, ['park', 'grandpark']]);
+  assert.deepEqual(Object.entries(NEXT_LEVEL), LEVELS);
   for (const [from, to] of UPGRADED) {
     const spot = at(ROAD_ROW - 1, 0);
     const before = withTiles(newGame('duo'), [[ROAD_ROW - 1, 0, from]]);
@@ -734,7 +735,7 @@ test('windmills, water wheels, mines and farms can level up once, by their owner
 });
 
 test('nothing else can level up, and upgraded buildings are not built from scratch', () => {
-  const state = withTiles(newGame('solo'), [[ROAD_ROW - 1, 0, 'house'], [ROAD_ROW - 1, 1, 'factory']]);
+  const state = withTiles(newGame('solo'), [[ROAD_ROW - 1, 0, 'house'], [ROAD_ROW - 1, 1, 'school']]);
   for (const spot of [at(ROAD_ROW - 1, 0), at(ROAD_ROW - 1, 1), at(ROAD_ROW - 1, 2), at(ROAD_ROW, 0), at(0, RIVER_COL)]) {
     assert.match(problemWith(state, 'levelup', spot), /Only a windmill/);
   }

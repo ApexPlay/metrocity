@@ -1,7 +1,7 @@
 // The scenario towns: each has its own land, starting town, money, time and three goals, one star each.
 // Pure data, plus goalsOf to say how far a game has got. Never change the seed or map of a released scenario.
 import { COLS, RIVER_COL, ROWS, firstRoads, isWater } from './maps.js';
-import { isHome, reach, stats, working } from './game.js';
+import { isHome, kindOf, reach, stats, working } from './game.js';
 
 // A row of the same building: run('house', 24, 31, 6) is six houses from column 24 going right.
 const run = (type, col, row, count) => Array.from({ length: count }, (_, i) => [type, col + i, row]);
@@ -39,7 +39,7 @@ export const scenarioOf = (state) => (Object.hasOwn(SCENARIOS, state.scenario ??
 const count = (state, test) => state.tiles.filter((tile, index) => tile && test(tile, index)).length;
 const open = (state, type) => count(state, (tile) => working(state, tile) === type);
 // Homes with a factory, finished or not, close enough to bother them.
-const smokyHomes = (state) => count(state, (tile, index) => isHome(tile) && reach('factory', index).some((n) => state.tiles[n]?.type === 'factory'));
+const smokyHomes = (state) => count(state, (tile, index) => isHome(tile) && reach('factory', index).some((n) => kindOf(state.tiles[n]?.type) === 'factory'));
 
 // Whether a road leads from the main road to the station.
 function roadToStation(state) {
