@@ -8,6 +8,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="help.css">
+  <link rel="stylesheet" href="views.css">
   <link rel="stylesheet" href="bars.css">
   <script type="module" src="src/main.js"></script>
 </head>
@@ -85,7 +86,7 @@
         </div>
       </details>
       </div>
-      <p id="version" class="version">Version 1.32.1</p>
+      <p id="version" class="version">Version 1.33.1</p>
     </div>
   </main>
 
@@ -108,10 +109,12 @@
         <button type="button" id="rotate-left" class="quiet" aria-label="Rotate map left" data-hint="Rotate map left&#10;Key Q">&#8634;</button>
         <button type="button" id="rotate-right" class="quiet" aria-label="Rotate map right" data-hint="Rotate map right&#10;Key E">&#8635;</button>
       </div>
+      <button type="button" id="data-top" class="quiet data-top" aria-pressed="false" title="Data views (V)">Data views</button>
       <button type="button" id="bar-menu" class="quiet bar-menu" aria-expanded="false" title="More controls">Menu</button>
       <div id="bar-more" class="bar-more" role="group" aria-label="More controls">
         <button type="button" id="map-toggle" class="quiet map-toggle" aria-pressed="true" title="Show or hide minimap (M)">Map</button>
         <button type="button" id="view-toggle" class="quiet view-toggle" aria-pressed="true" title="Switch between flat map and 2.5D diorama">2.5D</button>
+        <button type="button" id="data-toggle" class="quiet" aria-pressed="false" title="Data views (V)">Data views</button>
         <button type="button" id="night-toggle" class="quiet night-toggle" aria-pressed="false" title="Switch between day and cozy night mode">Day</button>
         <button type="button" id="sound-toggle" class="quiet sound-toggle" aria-pressed="true" title="Turn sound effects on or off">SFX</button>
         <button type="button" id="finish-game" class="quiet" hidden>Finish game</button>
@@ -134,6 +137,14 @@
       </div>
     </div>
     <div id="breeze" class="breeze-layer" aria-hidden="true" data-on="false"></div>
+    <div id="views-card" class="views-card" role="region" aria-labelledby="views-name" hidden>
+      <h2 id="views-name" aria-live="polite"></h2>
+      <ul id="views-legend"></ul>
+      <div class="views-buttons">
+        <button type="button" id="views-next" class="quiet">Next view</button>
+        <button type="button" id="views-close" class="quiet">Close</button>
+      </div>
+    </div>
     <div id="map-frame" class="map-frame">
       <div class="map-wrap">
         <div id="iso-slab" class="iso-slab" aria-hidden="true"></div>
