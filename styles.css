@@ -2679,3 +2679,10 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
 .map .car.bus::after { display: none; }
 :not([data-view="iso"]) .car.bus { width: calc(var(--tile-px) * .56); height: calc(var(--tile-px) * .21); }
 .game[data-view="iso"] .car.car-iso.bus { width: calc(var(--tile-px) * .56); height: calc(var(--tile-px) * .22); }
+
+/* The train: a red engine and cars with windows. */
+.map .car.train, .map .car.train.car-iso { background: #b83b32; }
+.map .car.train::before { inset: 20% 6% 20% 6%; border-radius: 1px; background: repeating-linear-gradient(90deg, #fffaf0 0 14%, #b83b32 14% 24%); animation: none; }
+.map .car.train::after { display: none; }
+.map:not([data-view="iso"]) .car.train { width: calc(var(--tile-px) * .8); height: calc(var(--tile-px) * .2); }
+.game[data-view="iso"] .car.car-iso.train { width: calc(var(--tile-px) * .72); height: calc(var(--tile-px) * .2); }

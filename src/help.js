@@ -78,6 +78,11 @@ export function buildPreview(state, tool, index) {
   const price = `$${priceOf(state, tool, index)}`;
   const wait = !clearing && building.months ? ` · ready in ${plural(monthsOf(state, type), 'month')}` : '';
   const title = `${clearing ? 'Clear the ' : ''}${building.name} · ${price}${wait}`;
+  if (type === 'rail' || type === 'highway' || (clearing && tile.rail)) {
+    if (!clearing) return { title, lines: [building.help, 'Does not use up a build.'] };
+    const name = tile.type === 'highway' ? 'highway' : 'track';
+    return { title: `Clear the ${name} · ${price}`, lines: [`This ${name} will be gone. No money back.`, 'Does not use up a build.'] };
+  }
   if (type === 'road') {
     if (!clearing) return { title, lines: ['Lets you build beside it. Everyone can use it.', 'Does not use up a build.'] };
     const name = isWaterIn(state, index) ? 'bridge' : 'road';

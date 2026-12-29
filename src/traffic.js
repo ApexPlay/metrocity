@@ -3,9 +3,9 @@
 // about how busy each road is are at the bottom.
 // Points are in tile units (x along the columns, y along the rows). Headings are in degrees: 0 right, 90 down.
 
-import { BUILDINGS, jobsOf, kindOf, residents, tallyKey, working } from './game.js';
+import { BUILDINGS, isRoad, jobsOf, kindOf, residents, tallyKey, working } from './game.js';
 import { COLS, ROWS } from './maps.js';
-import { linesOf, ridersOf } from './transport.js';
+import { HIGHWAY_HOLDS, joined, linesOf, ridersOf } from './transport.js';
 
 const LANE = 0.11; // How far right of the middle of the road a car drives.
 const BEND = 0.25; // How far before the corner of its lane a car starts to turn.
@@ -66,13 +66,14 @@ function tilePoints(col, row, d, out, run) {
 
 // Every route on a cols by rows map. `isRoad(col, row)` says where the roads are. Roads of one or two tiles
 // get no car. Each route ends on the point it starts on.
-export function findRoutes(isRoad, cols, rows) {
-  const road = (col, row) => col >= 0 && row >= 0 && col < cols && row < rows && isRoad(col, row);
-  const open = (col, row) => STEPS.map(([x, y]) => road(col + x, row + y));
+export function findRoutes(paved, cols, rows, joins = () => true) {
+  const road = (col, row) => col >= 0 && row >= 0 && col < cols && row < rows && paved(col, row);
+  const way = (col, row, x, y) => road(col + x, row + y) && joins(col, row, col + x, row + y);
+  const open = (col, row) => STEPS.map(([x, y]) => way(col, row, x, y));
   const runLength = (col, row, d) => {
     const [x, y] = STEPS[d];
     let length = 1;
-    for (const way of [1, -1]) for (let i = 1; road(col + x * i * way, row + y * i * way); i++) length++;
+    for (const side of [1, -1]) for (let i = 0; way(col + x * i * side, row + y * i * side, x * side, y * side); i++) length++;
     return length;
   };
   const seen = new Set();
@@ -173,12 +174,12 @@ export function poseAt({ points, times }, time) {
 }
 
 // Crossroads and T-junctions: road tiles with three or more ways out. Only one car at a time gets to be in each.
-export function findJunctions(isRoad, cols, rows) {
-  const road = (col, row) => col >= 0 && row >= 0 && col < cols && row < rows && isRoad(col, row);
+export function findJunctions(paved, cols, rows, joins = () => true) {
+  const road = (col, row) => col >= 0 && row >= 0 && col < cols && row < rows && paved(col, row);
   const junctions = new Set();
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      if (road(col, row) && STEPS.filter(([x, y]) => road(col + x, row + y)).length > 2) junctions.add(`${col},${row}`);
+      if (road(col, row) && STEPS.filter(([x, y]) => road(col + x, row + y) && joins(col, row, col + x, row + y)).length > 2) junctions.add(`${col},${row}`);
     }
   }
   return junctions;
@@ -318,7 +319,7 @@ function countLoads(state) {
   const loads = new Int32Array(TILES);
   const tiles = state.tiles;
   const paved = new Uint8Array(TILES);
-  tiles.forEach((tile, index) => { if (tile?.type === 'road') paved[index] = 1; });
+  tiles.forEach((tile, index) => { if (isRoad(tile)) paved[index] = 1; });
   const road = (index) => paved[index] === 1;
   const beside = new Array(TILES);
   const near = (index) => (beside[index] ??= besideList(index));
@@ -331,8 +332,9 @@ function countLoads(state) {
     const open = [index];
     network[index] = networks;
     while (open.length) {
-      for (const next of near(open.pop())) {
-        if (road(next) && network[next] < 0) {
+      const at = open.pop();
+      for (const next of near(at)) {
+        if (network[next] < 0 && joined(tiles, at, next)) {
           network[next] = networks;
           open.push(next);
         }
@@ -340,7 +342,8 @@ function countLoads(state) {
     }
     networks += 1;
   }
-  const networksOf = (index) => [...new Set(near(index).filter(road).map((n) => network[n]))];
+  const street = (index) => tiles[index]?.type === 'road'; // Buildings can't use a highway.
+  const networksOf = (index) => [...new Set(near(index).filter(street).map((n) => network[n]))];
 
   const free = new Int32Array(TILES);
   const freeIn = [new Int32Array(networks), new Int32Array(networks)];
@@ -349,7 +352,7 @@ function countLoads(state) {
   const homes = [];
   tiles.forEach((tile, index) => {
     const type = working(state, tile);
-    if (!type || type === 'road') return;
+    if (!type || isRoad(tile)) return;
     const people = residents(state, index);
     if (people > 0) homes.push([index, people]);
     if (SHOPPING.includes(kindOf(type))) {
@@ -377,7 +380,7 @@ function countLoads(state) {
     if (!visitors && !looking) return;
     let tail = 0;
     for (const start of near(home)) {
-      if (!road(start)) continue;
+      if (!street(start)) continue;
       seen[start] = stamp;
       from[start] = -1;
       queue[tail++] = start;
@@ -393,11 +396,11 @@ function countLoads(state) {
     for (let head = 0; head < tail && (visitors || (seeking && looking)); head += 1) {
       const at = queue[head];
       for (const next of near(at)) {
-        if (visitors && shop[next]) {
+        if (visitors && shop[next] && street(at)) {
           walk(at, visitors - ridersOf(lines, home, next, visitors, at));
           visitors = 0;
         }
-        if (seeking && free[next] > 0 && tiles[next].owner === owner) {
+        if (seeking && free[next] > 0 && tiles[next].owner === owner && street(at)) {
           const people = Math.min(seeking, free[next]);
           seeking -= people;
           free[next] -= people;
@@ -405,7 +408,7 @@ function countLoads(state) {
           looking = jobsLeft();
           trips.push({ home, work: next, people, path: walk(at, people - ridersOf(lines, home, next, people, at)) });
         }
-        if (paved[next] && seen[next] !== stamp) {
+        if (seen[next] !== stamp && joined(tiles, at, next)) {
           seen[next] = stamp;
           from[next] = at;
           queue[tail++] = next;
@@ -427,7 +430,7 @@ function countLoads(state) {
   return { loads, jams, late, workers };
 }
 
-const lanesOf = (tile) => (tile?.lanes === 2 ? 2 : 1);
+const lanesOf = (tile) => (tile?.type === 'highway' ? HIGHWAY_HOLDS : tile?.lanes === 2 ? 2 : 1);
 const counted = new WeakMap();
 
 // The last count of each map, redone when anything that can change it does.
@@ -447,7 +450,7 @@ export const roadLoads = (state) => traffic(state).loads;
 // 0 for no road, 1 quiet, 2 busy, 3 jammed. An avenue holds twice as many.
 export function trafficLevel(state, index) {
   const tile = state.tiles[index];
-  if (tile?.type !== 'road') return 0;
+  if (!isRoad(tile)) return 0;
   const load = roadLoads(state)[index] / lanesOf(tile);
   return load >= JAMMED_AT ? 3 : load >= BUSY_AT ? 2 : 1;
 }

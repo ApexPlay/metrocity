@@ -291,6 +291,13 @@ by road).
 
 This is the largest art job. If it grows, ship rail as 1.42.0 and highway as its own release after it.
 
+**As built** (1.49.0, rail and highway together). Track over water is $20 a tile in all. The small station unlocks at
+level 1, gives no job and may stand with no line. A road can't be laid over track: take the track up first. A level
+crossing is on land, on a road that runs one way only, and no road or highway may be added on the track's side of it.
+Highways need dry land, cross neither road nor track, and carry no power or water. Walkers keep off them; cars drive on
+them. An end of a highway is a tile with at most one other highway tile beside it. One train runs on each line (at most 4),
+from the first station to the farthest; cars do not wait for it at crossings.
+
 ## 1.43.0: Power
 
 **Rules** Extra **Power and lights**.

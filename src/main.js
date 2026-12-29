@@ -33,7 +33,7 @@ import { wellbeingTip } from './wellbeing.js';
 import { SPEEDS, SPEED_KEY, parseSpeed } from './speed.js';
 import { rotateCell, rotateLinks, rotatePoint, unrotateCell, unrotateDir, unrotatePoint } from './rotate.js';
 import { findJunctions, findRoutes, giveWay, placeOnRoutes, poseAt, paceRoutes, trafficLevel, AVENUE } from './traffic.js';
-import { busRoutes, linesOf } from './transport.js';
+import { busRoutes, hasTrack, joined, linesOf, railJoined, roadRunsDown, trainPath, trainRoute } from './transport.js';
 import { isMuted, playBuild, playTurn, playUndo, playWin, setMuted, setWind } from './sound.js';
 import { breezeHtml, breezeOn, windGain } from './breeze.js';
 
@@ -51,14 +51,14 @@ const EXTRA_KEYS = { u: 'levelup', Backspace: 'clear' }; // Level Up and Clear a
 const TOOL_NAMES = { clear: 'Bulldozer', levelup: 'Level Up', avenue: AVENUE.name, powerline: LINE.name };
 const toolName = (id) => TOOL_NAMES[id] ?? LAND_TOOLS[id]?.name ?? BUILDINGS[id].name;
 // One word under each build card. A card without an entry uses its own name.
-const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', busstop: 'Bus', powerline: 'Line', solarfield: 'Solar', pump: 'Pump', waterworks: 'Works', recycling: 'Recycle', compost: 'Compost', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
+const CARD_NAMES = { halt: 'Halt', clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station', busstop: 'Bus', powerline: 'Line', solarfield: 'Solar', pump: 'Pump', waterworks: 'Works', recycling: 'Recycle', compost: 'Compost', trees: 'Trees', pond: 'Pond', fill: 'Fill', hill: 'Hill' };
 const cardName = (id) => CARD_NAMES[id] ?? toolName(id);
 const TOOL_TABS = [
   { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'] },
   { id: 'work', label: 'Work', tools: ['factory', 'farm', 'mine', 'windmill', 'waterwheel', 'lumbermill', 'levelup', 'solarfield', 'pump'] },
   { id: 'civic', label: 'Civic', tools: ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower', 'waterworks'] },
   { id: 'fun', label: 'Fun', tools: ['park', 'bandstand', 'cinema'] },
-  { id: 'travel', label: 'Travel', tools: ['road', 'avenue', 'busstop', 'station', 'dock'] },
+  { id: 'travel', label: 'Travel', tools: ['road', 'avenue', 'busstop', 'rail', 'halt', 'highway', 'station', 'dock'] },
   { id: 'land', label: 'Land', tools: ['clear', 'trees', 'pond', 'fill', 'hill', 'powerline', 'recycling', 'compost'] },
   { id: 'upgrades', label: 'Upgrades', tools: [] }, // Shows the skill tree instead.
 ];
@@ -164,7 +164,7 @@ const ghostPicture = (type, links, size, face, river, coat, extra) => picture(ty
 const coatOf = (type, index) => (type === 'house' ? houseCoat(index % COLS, Math.floor(index / COLS)) : 0);
 function cached(kind, make, type, links, size, face = 'front', river = '', coat = 0, extra = '') {
   // Only roads draw differently for each set of links; a building depends on its facing alone.
-  const key = `${kind}|${type}|${type === 'road' ? links.map(Number).join('') : '-'}|${size}|${face}|${river}|${coat}|${extra}`;
+  const key = `${kind}|${type}|${['road', 'rail', 'highway'].includes(type) ? links.map(Number).join('') : '-'}|${size}|${face}|${river}|${coat}|${extra}`;
   let found = pictures.get(key);
   if (found === undefined) {
     found = make(type, links, size, face, river || undefined, coat, extra);
@@ -281,6 +281,7 @@ const hold = createHold({
       marked = index;
       startLine(index, true);
     }
+    if (tool === 'rail' || tool === 'highway') startLine(index, true);
     setHovered(index);
     renderTile(tiles[index], index);
     updateRangeHighlight();
@@ -457,13 +458,14 @@ let line = null;
 function startLine(index, touch = false) {
   line = null;
   if (!state || state.over) return;
-  if (tool === 'clear' && state.tiles[index]?.type === 'road') line = { kind: 'clear', last: index, used: false, saved: false, touch };
+  if (tool === 'clear' && ['road', 'rail', 'highway'].includes(state.tiles[index]?.type)) line = { kind: 'clear', last: index, used: false, saved: false, touch };
   else if (picking && canPick(index)) line = { kind: 'pick', last: index, used: false, touch };
+  else if (tool === 'rail' || tool === 'highway') line = { kind: 'lay', tool, last: index, used: false, saved: false, count: 0, spent: 0, touch };
 }
 function dragLine(index) {
   let [row, col] = [Math.floor(line.last / COLS), line.last % COLS];
   const [toRow, toCol] = [Math.floor(index / COLS), index % COLS];
-  const visit = line.kind === 'pick' ? (i) => addPick(i, true) : clearRoad;
+  const visit = line.kind === 'pick' ? (i) => addPick(i, true) : line.kind === 'lay' ? layTile : clearRoad;
   if (!line.used) visit(line.last);
   line.used = true;
   // One step at a time, so a quick drag leaves no gaps.
@@ -474,8 +476,30 @@ function dragLine(index) {
   }
   line.last = index;
 }
+// Track or highway under a dragged finger or mouse, with a running price.
+function layTile(index) {
+  const move = act(state, line.tool, index, monthMs / MONTH_MS);
+  if (!move.ok) {
+    // A line passes over taken spots without a word, and only says when the money runs out.
+    if (canAfford(state, line.tool, index) || message === move.reason) return;
+    message = move.reason;
+    render();
+    return;
+  }
+  // One Undo takes the whole line back.
+  if (!line.saved) history = [...history, state].slice(-UNDO_STEPS);
+  line.saved = true;
+  line.count += 1;
+  line.spent += priceOf(state, line.tool, index);
+  state = move.state;
+  held = false;
+  fresh = [index];
+  message = `${BUILDINGS[line.tool].name} laid: ${line.count} ${line.count === 1 ? 'tile' : 'tiles'}, $${line.spent}.`;
+  playBuild('road');
+  render();
+}
 function clearRoad(index) {
-  if (state.tiles[index]?.type !== 'road') return;
+  if (!['road', 'rail', 'highway'].includes(state.tiles[index]?.type)) return;
   const move = act(state, 'clear', index, monthMs / MONTH_MS);
   if (!move.ok) {
     if (message === move.reason) return;
@@ -1220,6 +1244,13 @@ function aboutTile(index) {
     const line = linesOf(state).find((l) => l.stops.includes(index));
     return `${b.name}: ${line ? `On a bus line with ${line.stops.length} stops.` : 'Put another stop beside the same road to make a line.'}`;
   }
+  if (tile.type === 'halt' || tile.type === 'station') {
+    const line = linesOf(state).find((l) => l.kind === 'rail' && l.stops.includes(index));
+    const words = line ? `On a train line with ${line.stops.length} stations.` : 'Join it by track to another station to make a train line.';
+    if (tile.type === 'halt') return `${b.name}: ${words}`;
+  }
+  if (tile.type === 'road' && tile.rail) return `Level crossing: a road and a track. Traffic: ${TRAFFIC_WORDS[trafficLevel(state, index)]}.`;
+  if (tile.type === 'highway') return `${b.name}: ${b.help} Traffic: ${TRAFFIC_WORDS[trafficLevel(state, index)]}.`;
   if (tile.type === 'road') {
     const traffic = TRAFFIC_WORDS[trafficLevel(state, index)];
     return `${tile.lanes === 2 ? `${AVENUE.name}: ${AVENUE.help}` : `${b.name}: ${b.help}`} Traffic: ${traffic}.`;
@@ -1688,6 +1719,9 @@ let routes = []; // The loops the cars drive, see traffic.js.
 let junctions = new Set();
 let nextCar = 0;
 const BUS_HALF = 0.3;
+const TRAINS_MAX = 4;
+let trains = [];
+const isPaved = (tile) => tile?.type === 'road' || tile?.type === 'highway';
 const CAR_HALF = 0.19; // Half the length of a car and of a semi-truck, in tiles.
 const SEMI_HALF = 0.35;
 const TICK = 100; // Milliseconds between looks at who has to wait.
@@ -1751,16 +1785,18 @@ function driveFrames({ points, times, seconds }) {
 
 function renderCars() {
   const lines = linesOf(state);
-  const nextKey = `${view}${turn}:${lines.map((l) => l.stops).join(';')}:${state.tiles.map((t, i) => (t?.type === 'road' ? trafficLevel(state, i) : '.')).join('')}`;
+  const nextKey = `${view}${turn}:${lines.map((l) => l.stops).join(';')}:${state.tiles.map((t, i) => (hasTrack(t) ? `r${trafficLevel(state, i)}` : isPaved(t) ? trafficLevel(state, i) : '.')).join('')}`;
   if (nextKey === carsKey) return;
   carsKey = nextKey;
 
   // Cars already out stay where they are, as long as their road is still there.
   const old = traffic.map((car) => ({ ...carPose(car), car }));
   const pace = CAR_PACE[view === 'iso' ? 'iso' : 'flat'];
-  const roadAt = (col, row) => isRoad(row * COLS + col);
-  routes = paceRoutes(findRoutes(roadAt, COLS, ROWS), pace, (index) => trafficLevel(state, index));
-  junctions = findJunctions(roadAt, COLS, ROWS);
+  // Cars drive on roads, level crossings and highways.
+  const roadAt = (col, row) => isPaved(state.tiles[row * COLS + col]);
+  const joins = (col, row, nextCol, nextRow) => joined(state.tiles, row * COLS + col, nextRow * COLS + nextCol);
+  routes = paceRoutes(findRoutes(roadAt, COLS, ROWS, joins), pace, (index) => trafficLevel(state, index));
+  junctions = findJunctions(roadAt, COLS, ROWS, joins);
   const layer = $('cars');
   layer.textContent = '';
   const busOn = busRoutes(lines, routes.map((route) => route.points));
@@ -1781,6 +1817,16 @@ function renderCars() {
     const half = bus ? BUS_HALF : semi ? SEMI_HALF : CAR_HALF;
     return { id, color, semi, half, route, start, stopped: null, waited: car?.waited, element, drive };
   });
+  // One train goes to and fro on each train line.
+  trains = lines.filter((l) => l.kind === 'rail').slice(0, TRAINS_MAX).map((l) => trainPath(state, l)).filter((path) => path.length > 1).map((path) => {
+    const route = trainRoute(path);
+    const element = document.createElement('span');
+    element.className = `car train${view === 'iso' ? ' car-iso' : ''}`;
+    layer.append(element);
+    const drive = element.animate(driveFrames(route), { duration: route.seconds * 1000, iterations: Infinity });
+    drive.startTime = 0;
+    return { element, route, drive };
+  });
   steerCars();
   placeCars();
 }
@@ -1789,6 +1835,11 @@ function renderCars() {
 // so it is set here when it changes, and cars out of view are paused.
 function placeCars() {
   if (view !== 'iso' || !sight || document.hidden) return;
+  trains.forEach(({ element, route, drive }) => {
+    const { x, y } = poseAt(route, (drive.currentTime ?? 0) / 1000);
+    const depth = String(isoDepth(depthOf(x, y)));
+    if (element.style.zIndex !== depth) element.style.zIndex = depth;
+  });
   traffic.forEach((car) => {
     const { x, y } = carPose(car);
     const point = project(x, y);
@@ -2401,6 +2452,24 @@ function isRoad(index) {
   return state.tiles[index]?.type === 'road';
 }
 
+// The sides (up, right, down, left) a road, highway or track of this `type` reaches from a tile.
+function linksOf(index, type) {
+  const row = Math.floor(index / COLS);
+  const col = index % COLS;
+  const sides = [row > 0 ? index - COLS : -1, col < COLS - 1 ? index + 1 : -1, row < ROWS - 1 ? index + COLS : -1, col > 0 ? index - 1 : -1];
+  if (type === 'rail') {
+    // A track not yet laid on a road shows the way across it.
+    if (state.tiles[index]?.type === 'road') {
+      const down = roadRunsDown(state.tiles, index);
+      return [!down, Boolean(down), !down, Boolean(down)];
+    }
+    return sides.map((n) => n >= 0 && (state.tiles[index] ? railJoined(state.tiles, index, n) : hasTrack(state.tiles[n])));
+  }
+  const tiles = state.tiles[index] ? state.tiles : state.tiles.with(index, { type: type === 'highway' ? type : 'road' });
+  // Roads run off the edge of the map, so the town feels connected to the world.
+  return sides.map((n, side) => (n < 0 ? side % 2 === 1 : joined(tiles, index, n)));
+}
+
 // Draws every tile. Tiles far off screen (marked data-off) that are already drawn in the right place are left alone,
 // since nobody sees them: they are drawn when they come into view, see cull() above. Only 4096 tiles
 // at a few microseconds each, but this runs after every move.
@@ -2423,7 +2492,7 @@ function renderDataView() {
     if (on) element.dataset.level = dataLevels[index];
     else delete element.dataset.level;
     element.toggleAttribute('data-soon', on && comingSoon(state, dataView, index));
-    element.toggleAttribute('data-faded', on && Boolean(tile) && tile.type !== 'road');
+    element.toggleAttribute('data-faded', on && Boolean(tile) && !['road', 'rail', 'highway'].includes(tile.type));
   });
   if (on) $('game').dataset.layer = dataView;
   else delete $('game').dataset.layer;
@@ -2478,13 +2547,7 @@ function renderTile(element, index) {
   const kind = state.land[index];
   const plant = plantAt(state, index);
 
-  // Roads run off the edge of the map, so the town feels connected to the world.
-  const links = [
-    row > 0 && isRoad(index - COLS),
-    col === COLS - 1 || isRoad(index + 1),
-    row < ROWS - 1 && isRoad(index + COLS),
-    col === 0 || isRoad(index - 1),
-  ];
+  const links = tile || index === hovered ? linksOf(index, tile?.type ?? tool) : [false, true, false, true];
 
   // Buildings turn to the roads that really touch them (the map edge is not a road).
   const face = facing([
@@ -2593,10 +2656,11 @@ function renderTile(element, index) {
     const next = flows[side] ? beside(index, view === 'iso' ? unrotateDir(side, turn) : side) : -1;
     return next >= 0 && isWaterIn(state, next) && isRoad(next);
   }) ?? -1 : -1;
-  const lanes = tile?.lanes === 2 ? 'avenue' : '';
-  const ghostExtra = () => (tool === 'avenue' ? 'avenue' : extraOf(offered, state.upgrades[state.current]));
+  const lanes = [tile?.lanes === 2 && 'avenue', tile?.rail && 'rail'].filter(Boolean).join(' ');
+  const overWater = tile?.type === 'rail' && wet ? 'water' : '';
+  const ghostExtra = () => (tool === 'avenue' ? 'avenue' : tool === 'rail' && tile?.type === 'road' ? 'rail' : tool === 'rail' && wet ? 'water' : extraOf(offered, state.upgrades[state.current]));
   const shown = atWork ?? tile?.type; // While it levels up, the old building is still there.
-  const offered = tool === 'avenue' ? 'road' : tool !== 'levelup' ? tool : tile?.type === 'house' ? 'apartment' : NEXT_LEVEL[tile?.type];
+  const offered = tool === 'rail' && tile?.type === 'road' ? 'road' : tool === 'avenue' ? 'road' : tool !== 'levelup' ? tool : tile?.type === 'house' ? 'apartment' : NEXT_LEVEL[tile?.type];
   // Under construction: a faint plan of the building, with the finished part drawn over it.
   const site = (plan, rising) => `<span class="site"><span class="dirt">${SITE_DIRT}</span><span class="plan">${plan}</span><span class="rising">${
     rising}</span><span class="scaffold">${SITE_SCAFFOLD}</span></span>`;
@@ -2635,13 +2699,13 @@ function renderTile(element, index) {
   if (view === 'iso') {
     const ground = wet ? waterIso(index, flows, narrow, shade) + (cloudy ? cloudyWater(true) : '') : mountain ? mountainIso(index, builtBehind || hill) : kind ? landIso(kind) : tile ? '' : plant ? plantsIso(plant, index, quiet) : meadowIso(index, quiet);
     const art = !tile ? { ground: '', sprite: '' } : big ? { ground: '', sprite: anchor ? bigPicture(shown, true) : '' }
-      : cached('iso', isoPicture, shown, isoLinks, size, isoFace, isoWater, coatOf(shown, index), lanes || extraOf(shown, state.upgrades[tile.owner]));
+      : cached('iso', isoPicture, shown, isoLinks, size, isoFace, isoWater, coatOf(shown, index), lanes || overWater || extraOf(shown, state.upgrades[tile.owner]));
     const bridge = wet && tile?.type === 'road' && !waiting ? BRIDGE_ISO[(turn + deckTurn) % 2] : null;
     const lamp = tile?.type === 'road' && !waiting && !wet && (row + col) % 4 === 0 ? lampIso(isoLinks) : '';
     const body = waiting ? site(art.ground + art.sprite, art.sprite) : (bridge ? bridge.under : '') + art.ground + art.sprite + (bridge ? bridge.over : '') + lamp + works;
     const ghostArt = showGhost ? cached('iso', isoPicture, offered, isoLinks, 4, isoFace, isoWater, coatOf(offered, index), ghostExtra()) : null;
     const ghost = showGhost
-      ? `<span class="ghost${offered === 'road' ? ' ghost-ground' : ''}" data-player="${state.current}" aria-hidden="true">${ghostArt.ground}${ghostArt.sprite}</span>`
+      ? `<span class="ghost${['road', 'rail', 'highway'].includes(offered) ? ' ghost-ground' : ''}" data-player="${state.current}" aria-hidden="true">${ghostArt.ground}${ghostArt.sprite}</span>`
       : '';
     sprites[index] = tile && !waiting ? art.sprite : '';
     nextHtml = `<span class="hit" aria-hidden="true"></span>${ground}${body}${edged ? parkEdgeIso() : ''}${wired ? wiresIso(rotateLinks(wireLinks, turn)) : ''}${count}${feeling}${plug}${pile}${tile ? '' : resourceBadge(kind)}${ghost}`;
@@ -2649,7 +2713,7 @@ function renderTile(element, index) {
     if (wet) classes.push('water');
     sprites[index] = '';
     const ground = wet ? waterPicture(index, flows, narrow, shade) + (cloudy ? cloudyWater(false) : '') : mountain ? mountainPicture(index) : kind ? land(kind) : tile ? '' : plant ? plants(plant, index, quiet) : meadow(index, quiet);
-    const art = big ? (anchor ? bigPicture(shown, false) : '') : tile ? (wet && tile.type === 'road' ? bridgeDeck(links) : cached('flat', tilePicture, shown, links, size, face, '', coatOf(shown, index), lanes || extraOf(shown, state.upgrades[tile.owner]))) : '';
+    const art = big ? (anchor ? bigPicture(shown, false) : '') : tile ? (wet && tile.type === 'road' ? bridgeDeck(links) : cached('flat', tilePicture, shown, links, size, face, '', coatOf(shown, index), lanes || overWater || extraOf(shown, state.upgrades[tile.owner]))) : '';
     const picked = waiting ? site(art, art) : art + works;
     const ghost = showGhost
       ? `<span class="ghost" data-player="${state.current}" aria-hidden="true">${wet && tool === 'road' ? bridgeDeck(links) : cached('ghost', ghostPicture, offered, links, 4, face, '', 0, ghostExtra())}</span>`
@@ -2668,7 +2732,7 @@ function renderTile(element, index) {
   }
 
   const labelTile = tile
-    ? (wet && tile.type === 'road' ? 'Bridge' : lanes ? AVENUE.name : BUILDINGS[shown].name)
+    ? (tile.rail ? 'Level crossing' : wet && tile.type === 'road' ? 'Bridge' : wet && tile.type === 'rail' ? 'Rail bridge' : lanes ? AVENUE.name : BUILDINGS[shown].name)
     : (wet ? (state.terrain?.[index] ? 'Pond water' : 'River water') : hill ? 'Hill' : mountain ? 'Mountain' : kind ? LAND[kind].name : plant ? (classes.includes('young') ? 'Young trees' : PLANTS[plant].name) : 'Empty land');
   let label = parts.length > 1 ? `${labelTile}, part ${parts.indexOf(index) + 1} of ${parts.length}` : labelTile;
   if (tile && kind) label += ` on ${LAND[kind].name.toLowerCase()}`;
@@ -2786,7 +2850,8 @@ function renderMinimap() {
       let color = colors.grass;
       if (isWaterIn(state, i)) color = tile?.type === 'road' ? colors.road : colors.water;
       else if (tile) {
-        if (tile.type === 'road') color = colors.road;
+        if (tile.type === 'road' || tile.type === 'highway') color = colors.road;
+        else if (tile.type === 'rail') color = '#7a5b45';
         else if (isPark(tile)) color = colors.park;
         else {
           color = tile.owner === 1 ? '#b84a2f' : '#3b638f';
@@ -3106,7 +3171,7 @@ $('map').addEventListener('click', (event) => {
 });
 
 // The card about a building: shown by resting the mouse on it, or by tapping or clicking it.
-const hasCard = (index) => Boolean(state.tiles[index]) && state.tiles[index].type !== 'road';
+const hasCard = (index) => Boolean(state.tiles[index]) && !['road', 'rail', 'highway'].includes(state.tiles[index].type);
 
 function hideTileCard() {
   clearTimeout(tileCardTimer);
