@@ -3,7 +3,7 @@
 
 import { firstRoads, layoutOf } from './maps.js';
 import {
-  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COSTS, levelOf, levelUpCost, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
+  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COSTS, kindOf, levelOf, levelUpCost, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
   act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, groupLevelUp, groupProblem, groupStep, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
   tallyKey, hasExtra,
@@ -117,6 +117,8 @@ let turnTimer = null;
 let selectedMap = MAP_SEEDS[0];
 let night = false;
 let selectedHouse = null;
+let cardTile = null; // The tile the info card is about.
+let tileCardTimer = 0;
 let boatsKey = '';
 let weatherSeason = '';
 let lastEventYear = null;
@@ -639,6 +641,7 @@ function open(game, saved = false) {
   cityName = game.name ?? '';
   $('town-name').value = '';
   $('person-card').hidden = true;
+  hideTileCard();
   monthMs = Math.min(game.monthMs, MONTH_MS - 1);
   // A saved city waits for Resume, so nothing happens before the player has had a look.
   paused = saved && !state.over;
@@ -839,6 +842,7 @@ function setLength(noEnd, remember = true) {
 }
 
 function showMenu() {
+  hideTileCard();
   $('budget-card').hidden = true;
   $('game').hidden = true;
   $('menu').hidden = false;
@@ -1068,6 +1072,7 @@ function build(index) {
     if (tool === 'factory' && harmsGreenery(earlier, index)) message += ' Parks, trees and flowers next to it will slowly wither.';
     if (isPark(tile) && tile.withers !== undefined && tool !== 'clear') message += ' The factory next to it will make it wither.';
     playBuild(tool === 'avenue' ? 'road' : tool);
+    hideTileCard();
   } else {
     fresh = [];
     bounced = [];
@@ -1077,6 +1082,10 @@ function build(index) {
     if (state.mountains[index] && tool !== 'clear') message += ' It is under Land.';
   }
   render();
+  if (!move.ok) {
+    if (hasCard(index) && !['clear', 'levelup', 'avenue'].includes(tool)) showTileCard(index, 8000);
+    else hideTileCard();
+  }
 }
 
 function buy(id) {
@@ -1115,7 +1124,7 @@ function aboutTile(index) {
   }
   if (kindOf(tile.type) === 'factory') {
     const extra = supply(state, tile.owner).supplied > 0 ? ` Coal & iron bonus +$${supplyBonus(state, tile.owner)}/yr!` : '';
-    const upgrade = tile.type === 'factory' && tile.owner === state.current && !state.over ? ` Level it up to a Clean Factory for ${levelUpCost(tile.type)}.` : '';
+    const upgrade = tile.type === 'factory' && tile.owner === state.current && !state.over ? ` Level it up to a Clean Factory for $${levelUpCost(tile.type)}.` : '';
     const clean = tile.type === 'cleanfactory' ? ' It makes less smoke.' : '';
     return `${b.name}: ${jobsOf(state, kindOf(tile.type), tile.owner)} jobs at $${b.pay}/yr.${clean}${extra}${upgrade}`;
   }
@@ -1748,6 +1757,7 @@ function render() {
   renderBars();
   renderProgress();
   renderCars();
+  if (!$('tile-card').hidden) fillTileCard();
   syncPeopleSoon();
   renderBoats();
   renderWeather();
@@ -2916,6 +2926,7 @@ let cardTimer = 0;
 let lookAt = 0;
 function showPerson(person, x, y) {
   const card = $('person-card');
+  if (person) hideTileCard();
   clearTimeout(cardTimer);
   card.hidden = !person;
   if (!person) return;
@@ -2936,6 +2947,62 @@ $('map').addEventListener('click', (event) => {
   const person = people.personAt(event.clientX, event.clientY, 8);
   if (person) showPerson(person, event.clientX, event.clientY);
 });
+
+// The card about a building: shown by resting the mouse on it, or by tapping or clicking it.
+const hasCard = (index) => Boolean(state.tiles[index]) && state.tiles[index].type !== 'road';
+
+function hideTileCard() {
+  clearTimeout(tileCardTimer);
+  cardTile = null;
+  $('tile-card').hidden = true;
+}
+
+function fillTileCard() {
+  if (cardTile === null || !hasCard(cardTile)) return hideTileCard();
+  const card = $('tile-card');
+  const text = inspectTile(cardTile);
+  const cut = text.indexOf(': ');
+  const title = document.createElement('b');
+  const body = document.createElement('span');
+  title.textContent = cut < 0 ? '' : text.slice(0, cut);
+  body.textContent = cut < 0 ? text : text.slice(cut + 2);
+  card.replaceChildren(title, body);
+  card.hidden = false;
+  // Above the building, or under it when there is no room above. Never off the screen.
+  const box = tiles[cardTile].getBoundingClientRect();
+  const half = card.offsetWidth / 2 + 8;
+  const above = box.top - card.offsetHeight - 8;
+  card.style.left = `${Math.min(Math.max(box.left + box.width / 2, half), window.innerWidth - half) - card.offsetWidth / 2}px`;
+  card.style.top = `${above >= 8 ? above : Math.min(box.bottom + 8, window.innerHeight - card.offsetHeight - 8)}px`;
+}
+
+// `stay` is how long it stays, in milliseconds. Without it the card stays until something hides it.
+function showTileCard(index, stay) {
+  clearTimeout(tileCardTimer);
+  cardTile = index;
+  fillTileCard();
+  if (stay) tileCardTimer = setTimeout(hideTileCard, stay);
+}
+
+let restTile = null;
+$('map').addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'mouse') return;
+  const element = event.target.closest('.tile');
+  const index = element ? tiles.indexOf(element) : null;
+  if (index === restTile) return;
+  restTile = index;
+  hideTileCard();
+  if (index === null || !state || picking || tool === 'clear' || !hasCard(index)) return;
+  tileCardTimer = setTimeout(() => showTileCard(index), 300);
+});
+$('map').addEventListener('pointerleave', (event) => {
+  if (event.pointerType !== 'mouse') return;
+  restTile = null;
+  hideTileCard();
+});
+$('map-frame').addEventListener('scroll', () => { if (!$('tile-card').hidden) fillTileCard(); }, { passive: true });
+window.addEventListener('pointerdown', (event) => { if (!$('map').contains(event.target)) hideTileCard(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hideTileCard(); });
 
 $('bar-more').addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
