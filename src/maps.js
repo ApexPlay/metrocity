@@ -42,6 +42,8 @@ export const CROSS_COL = RIVER_COL - 3;
 const ROOM = 9;
 const nearCrossing = (col, row) => Math.max(Math.abs(col - CROSS_COL), Math.abs(row - MAIN_ROAD)) <= ROOM;
 
+// Where the scenario towns start.
+const nearTown = (col, row) => col >= 21 && col <= 44 && Math.abs(row - MAIN_ROAD) <= 4;
 const offRoad = (row, gap) => Math.abs(row - MAIN_ROAD) >= gap;
 
 // What each named map does differently. Everything left out is as on a random map.
@@ -71,6 +73,32 @@ export const LAYOUTS = {
     patchFits: (col, row) => Math.abs(col - CROSS_COL) >= 3 && !nearCrossing(col, row),
     mountainFits: (col, row) => !nearCrossing(col, row),
     plantFits: (kind, col, row) => kind === 'flowers' || !nearCrossing(col, row),
+  },
+  // The scenario towns (see scenarios.js) have the usual river. Nothing wild grows where the town starts.
+  hollow: {
+    mountains: 26,
+    plants: { trees: 120, pines: 160, flowers: 80 },
+    mountainFits: (col, row) => !nearTown(col, row),
+    patchFits: (col, row) => !nearTown(col, row),
+  },
+  shores: {
+    mountains: 14,
+    plants: { trees: 220, pines: 60, flowers: 220 },
+    mountainFits: (col, row) => !nearTown(col, row),
+    patchFits: (col, row) => !nearTown(col, row),
+  },
+  quiet: {
+    mountains: 18,
+    plants: { trees: 300, pines: 120, flowers: 180 },
+    mountainFits: (col, row) => !nearTown(col, row),
+    patchFits: (col, row) => !nearTown(col, row),
+  },
+  rail: {
+    mountains: 20,
+    plants: { trees: 160, pines: 120, flowers: 200 },
+    // The way to the station stays open.
+    mountainFits: (col, row) => !nearTown(col, row) && !(col >= 18 && col <= 26 && row >= 14 && row <= 32),
+    patchFits: (col, row) => !nearTown(col, row) && !(col >= 20 && col <= 24 && row >= 14 && row <= 32),
   },
 };
 export const layoutOf = (map) => (map && Object.hasOwn(LAYOUTS, map) ? LAYOUTS[map] : {});

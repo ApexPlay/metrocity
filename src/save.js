@@ -3,6 +3,7 @@
 import { BUILDINGS, COLS, LAND, MODES, ORES, PLANTS, ROWS, UPGRADES } from './game.js';
 import { newScoreLog } from './chart.js';
 import { LAYOUTS } from './maps.js';
+import { SCENARIOS } from './scenarios.js';
 
 export const SAVE_VERSION = 1;
 const SIZE = COLS * ROWS;
@@ -10,6 +11,19 @@ export const NAME_MAX = 24;
 // A town name as it is kept and shown: one tidy line, or '' for no name. It is only ever put on the page as text.
 export const cleanName = (name) => (typeof name === 'string' ? [...name.replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim() : '');
 const MAPS = ['tiles', 'land', 'mountains', 'plants'];
+// The best stars of each scenario are kept apart from the saved city, so a new game does not forget them.
+export const STARS_KEY = 'metrocity-scenario-stars';
+
+export function readStars(text) {
+  try {
+    const kept = Object.entries(JSON.parse(text) ?? {});
+    return Object.fromEntries(kept.filter(([id, stars]) => Object.hasOwn(SCENARIOS, id) && [0, 1, 2, 3].includes(stars)));
+  } catch {
+    return {};
+  }
+}
+
+export const bestStars = (best, id, stars) => ({ ...best, [id]: Math.max(best[id] ?? 0, stars) });
 
 // Most of the map is empty, so only the spots with something on them are written down.
 const shrink = (list) => list.flatMap((value, index) => (value ? [[index, value]] : []));
@@ -51,6 +65,8 @@ export function unpack(text) {
     const { extras, salt } = state;
     state.extras = extras && typeof extras === 'object' && !Array.isArray(extras) ? extras : {};
     state.salt = Number.isInteger(salt) ? salt : 0;
+    // A scenario from a later version, or one that does not fit, opens as a normal game on the same map.
+    if (!has(SCENARIOS, state.scenario) || state.mode !== 'solo') delete state.scenario;
     const whole = (n, below = Infinity) => Number.isInteger(n) && n >= 0 && n < below;
     const perCity = (list, fits) => Array.isArray(list) && list.length === players && list.every(fits);
     const good = (state.map === null || has(LAYOUTS, state.map)) && whole(state.year) && whole(state.month, 12) && whole(state.current, players) && whole(state.buildsLeft)

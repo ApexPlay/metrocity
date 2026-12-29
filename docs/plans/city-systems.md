@@ -168,10 +168,11 @@ The layer redraws only when tiles, month or view change.
 | --- | --- | --- |
 | Smoky Hollow | 4 factories beside 6 houses, $150, 12 years | 40 people; no home beside a factory; 4 parks |
 | Two Shores | Homes one side, jobs the other, one bridge, $250, 12 years | 3 bridges; 60 people; everyone has a job |
-| Quiet Village | 8 homes, no jobs, $80, 10 years | 30 jobs; $500 saved; a school and a clinic |
-| Rail Town | A station far from town, $300, 15 years | Road to the station; 80 people; score 500 |
+| Quiet Village | 8 homes, no jobs, $80, 10 years | 30 jobs; $1000 saved; a school and a clinic |
+| Rail Town | A station far from town, $300, 15 years | Road to the station; 80 people; score 1000 |
 
 These are first values: the coding agent plays each one by script and adjusts them until a plain good plan gets two stars and a careful one gets three.
+(Built: the savings goal went from $500 to $1000 and the score goal from 500 to 1000, which were too easy.)
 
 **Code**
 - New `src/scenarios.js`, pure data plus `goalsOf(state)` returning `{ text, done, now, target }`. New layouts for them in `src/maps.js` (new ids only).
