@@ -8,13 +8,16 @@ import { AVENUE, lateCost } from './traffic.js';
 import { LAND_TOOLS, hillBetween, isWaterIn, landChange, landProblem } from './terrain.js';
 import { moveMonth } from './mood.js';
 import { SCENARIOS, goalsOf, scenarioOf } from './scenarios.js';
-import { STOP_GAP, stopTooClose } from './transport.js';
+import { hasTrack, joined, roadRunsDown, STOP_GAP, stopTooClose } from './transport.js';
 import { TAX, PUBLIC, taxOf, fundingOf, payLoan, settleLoans } from './budget.js';
 
 export { COLS, RIVER_COL, ROWS, isWater };
 export const BUILDS_PER_TURN = 3;
 // Roads cost money but don't count: they can be laid even when no builds are left.
-export const usesBuild = (tool) => tool !== 'road' && tool !== 'clear' && tool !== 'avenue' && tool !== 'powerline' && tool !== 'busstop' && !LAND_TOOLS[tool];
+export const isRoad = (tile) => tile?.type === 'road' || tile?.type === 'highway'; // Cars can drive here.
+const SHARED = ['road', 'rail', 'highway']; // These belong to no city and are laid at once.
+export const RAIL_WATER_COST = 20;
+export const usesBuild = (tool) => !SHARED.includes(tool) && tool !== 'clear' && tool !== 'avenue' && tool !== 'powerline' && tool !== 'busstop' && !LAND_TOOLS[tool];
 export const EFFECT_RANGE = 2;
 export const START_YEAR = 1900;
 export const MONTHS = [
@@ -69,6 +72,9 @@ export const BUILDINGS = {
   watertower: { name: 'Water Tower', cost: 60, months: 3, boost: 1, help: 'Fresh water: homes up to 3 tiles away gain 1 person. One is enough for each area.' },
   cinema: { name: 'Movie Theater', cost: 150, months: 5, jobs: 4, pay: 6, boost: 1, help: '4 jobs ($6/yr). Movie night: homes up to 3 tiles away gain 1 person.' },
   dock: { name: 'River Dock', cost: 100, months: 4, jobs: 4, pay: 6, riverside: true, riversideHint: 'River docks go on land right beside the river.', help: 'Goes beside the river. 4 jobs ($6/yr) with the river boats.' },
+  rail: { name: 'Track', cost: 10, help: 'Track for trains, $20 over water. It can cross a straight road. Two stations joined by track make a train line.' },
+  highway: { name: 'Highway', cost: 25, help: 'Carries 4 times a road. Buildings need a road, not a highway. It joins roads at its ends only, and homes beside it feel less happy.' },
+  halt: { name: 'Small Station', cost: 80, months: 3, help: 'Beside a road and a track. Homes and jobs within 3 steps of two joined stations take the train.' },
   busstop: { name: 'Bus Stop', cost: 30, months: 1, jobs: 1, pay: 2, help: '1 job ($2/yr). Two stops on the same road make a bus line: half the trips near them leave the road. Stops stand 3 steps apart. Does not use up a build.' },
   station: { name: 'Train Station', cost: 240, months: 8, jobs: 6, pay: 7, once: true, help: '6 jobs ($7/yr). All aboard! One for each city.' },
   megaturbine: { name: 'Mega Turbine', from: 'windmill', cost: LEVEL_UP_COST, months: 4, jobs: 2, pay: 8, boost: 2, help: '2 jobs that pay $8 a year each. Homes nearby gain 2 people. Grinds wheat: $5 a year extra for each farm.' },
@@ -456,7 +462,7 @@ export function working(state, tile) {
 export function whenFinished(state) {
   return { ...state, tiles: state.tiles.map((tile) => tile && {
     type: tile.type, owner: tile.owner, ...(tile.block !== undefined && { block: tile.block }), ...(tile.withers === undefined ? {} : { withers: -Infinity }),
-    ...(tile.lanes && { lanes: tile.lanes }), ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
+    ...(tile.lanes && { lanes: tile.lanes }), ...(tile.rail && { rail: true }), ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
   }) };
 }
 
@@ -751,7 +757,7 @@ export function costOf(tool, owned = []) {
   if (tool === 'powerline') return LINE.cost;
   const upgrade = owned.find((id) => UPGRADES[id].costs?.[tool] !== undefined);
   const cost = upgrade ? UPGRADES[upgrade].costs[tool] : BUILDINGS[tool].cost;
-  if (tool === 'road') return cost;
+  if (SHARED.includes(tool)) return cost;
   const off = owned.reduce((sum, id) => sum + (UPGRADES[id].off ?? 0) + (UPGRADES[id].offKind?.[tool] ?? 0), 0);
   return off ? Math.max(10, cost - off) : cost;
 }
@@ -766,7 +772,7 @@ export const lineOnTop = (state, index) => Boolean(state.lines?.[index]) && (!st
 function clearCost(state, index) {
   if (state.mountains[index]) return MOUNTAINS.cost;
   if (lineOnTop(state, index)) return LINE.cost;
-  if (state.tiles[index]?.type !== 'road') return CLEAR_COST * blockOf(state, index).length;
+  if (!SHARED.includes(state.tiles[index]?.type)) return CLEAR_COST * blockOf(state, index).length;
   return isWaterIn(state, index) ? BRIDGE_CLEAR_COST : ROAD_CLEAR_COST;
 }
 
@@ -774,6 +780,7 @@ function clearCost(state, index) {
 export function priceOf(state, tool, index) {
   if (LAND_TOOLS[tool]) return LAND_TOOLS[tool].cost;
   if (tool === 'clear' && index !== undefined) return clearCost(state, index);
+  if (tool === 'rail' && index !== undefined && isWaterIn(state, index)) return RAIL_WATER_COST;
   const cost = tool === 'levelup' && index !== undefined
     ? levelUpCost(state.tiles[index]?.type)
     : costOf(tool, state.upgrades[state.current]);
@@ -922,13 +929,34 @@ export function problemWith(state, tool, index) {
     return state.money[state.current] < cost ? `This costs $${cost}.` : null;
   }
 
+  // A road or highway beside a level crossing, on the track's side, would make a junction of it.
+  if ((tool === 'road' || tool === 'highway') && !tile && neighbors(index).some((n) => state.tiles[n]?.rail
+    && roadRunsDown(state.tiles, n) === (Math.abs(n - index) !== COLS))) return 'A level crossing needs a straight road. Try another spot.';
+  if (tool === 'rail' || tool === 'highway') {
+    if (tool === 'rail' && tile?.type === 'road' && !tile.rail) {
+      if (isWaterIn(state, index)) return 'A bridge is too narrow for a level crossing. Cross on land.';
+      const col = index % COLS;
+      const down = isRoad(state.tiles[index - COLS]) || isRoad(state.tiles[index + COLS]);
+      const across = (col > 0 && isRoad(state.tiles[index - 1])) || (col < COLS - 1 && isRoad(state.tiles[index + 1]));
+      if (down === across) return 'Track can only cross a straight road.';
+    } else {
+      if (tool === 'rail' && hasTrack(tile)) return 'There is track here already.';
+      if (tile) return 'That spot is taken.';
+      if (tool === 'highway' && isWaterIn(state, index)) return 'A highway needs dry land.';
+      if (state.land[index]) return LAND[state.land[index]].hint;
+    }
+    return canAfford(state, tool, index) ? null : `You need $${priceOf(state, tool, index)} for that.`;
+  }
+
   if (tool === 'clear') {
     if (!tile) return 'There is nothing to clear here.';
-    if (tile.type === 'road') {
+    if (tile.rail) {
+      // Only the track comes off a level crossing.
+    } else if (tile.type === 'road') {
       const needs = roadIsNeeded(state, index);
       if (needs) return `The ${BUILDINGS[needs].name.toLowerCase()} needs this road. Build another road beside it first.`;
       if (state.tiles.filter((other) => other?.type === 'road').length === 1) return 'This is the last road on the map, so it stays.';
-    } else if (tile.owner !== state.current) return 'That belongs to the other player.';
+    } else if (!SHARED.includes(tile.type) && tile.owner !== state.current) return 'That belongs to the other player.';
     if (!canAfford(state, tool, index)) return `Clearing this costs $${priceOf(state, tool, index)}.`;
     return null;
   }
@@ -960,9 +988,12 @@ export function problemWith(state, tool, index) {
     return tool === 'farm' ? 'Farms go on crops.' : 'Mines go on coal or iron.';
   }
   if (kind && !building.on) return LAND[kind].hint;
-  if (!neighbors(index).some((n) => state.tiles[n]?.type === 'road')) {
+  // A new road may also lead on from the end of a highway.
+  const leadsOn = (n) => state.tiles[n]?.type === 'road' || (tool === 'road' && state.tiles[n]?.type === 'highway' && joined(state.tiles.with(index, { type: 'road' }), index, n));
+  if (!neighbors(index).some(leadsOn)) {
     return building.on ? 'Build a road to this patch first.' : 'Build next to a road.';
   }
+  if (tool === 'halt' && !neighbors(index).some((n) => hasTrack(state.tiles[n]))) return 'Build next to a track too.';
   if (tool === 'busstop' && stopTooClose(state, index)) return `Bus stops stand at least ${STOP_GAP} steps apart. Try a little farther along.`;
   if (building.trees && treesNear(state, index) < building.trees) return `A ${building.name} needs ${building.trees} trees within ${EFFECT_RANGE} tiles. Here: ${treesNear(state, index)}.`;
   if (!canAfford(state, tool)) return `You need $${priceOf(state, tool)} for that.`;
@@ -1076,11 +1107,19 @@ export function act(state, tool, index, monthPart = 0) {
     money[state.current] -= priceOf(state, tool);
     return { ok: true, state: { ...state, tiles, money } };
   }
+  // Track over a road makes a level crossing, and the Bulldozer takes the track off again.
+  if ((tool === 'rail' && tiles[index]) || (clearing && tiles[index]?.rail)) {
+    const { rail, ...road } = tiles[index];
+    tiles[index] = clearing ? road : { ...road, rail: true };
+    const money = state.money.slice();
+    money[state.current] -= priceOf(state, tool, index);
+    return { ok: true, state: { ...state, tiles, money } };
+  }
   // A joined building goes all at once.
   if (clearing) for (const part of blockOf(state, index)) tiles[part] = null;
   const from = tool === 'levelup' ? state.tiles[index].type : null;
   const type = from ? NEXT_LEVEL[from] : tool;
-  if (!clearing) tiles[index] = { type, owner: tool === 'road' ? null : state.current };
+  if (!clearing) tiles[index] = { type, owner: SHARED.includes(tool) ? null : state.current };
   if (from) tiles[index].from = from;
   const months = BUILDINGS[type] && monthsOf(state, type);
   if (months) {

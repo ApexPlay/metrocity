@@ -61,6 +61,7 @@ export function moodReasons(state, index) {
   add('shop', 5 * Math.min(2, count(state, index, SHOPS)), 'The shops are handy.');
   add('green', greenBeside(state, index) ? 4 : 0, 'The trees and flowers next door look lovely.');
   add('bus', nearStop(state, index) ? 4 : 0, 'The bus stop is close by.');
+  add('highway', neighbors(index).some((n) => state.tiles[n]?.type === 'highway') ? -10 : 0, 'The highway next door is noisy.');
   add('rush', hasExtra(state, 'rushhour') && jamsOnWay(state, index) >= JAM_TILES ? -10 : 0, 'The way to work is jammed.');
   const tax = isHome(state.tiles[index]) ? taxMood(state, state.tiles[index].owner) : 0;
   add('power', unpowered(state, index) ? -15 : 0, 'The lights are off: there is not enough power.');
@@ -85,6 +86,7 @@ export function moodTip(state, index) {
   if (face !== 'happy') {
     const worst = reasons[0]?.points < 0 ? reasons[0].key : null;
     if (worst === 'jobs') help = 'More jobs would help.';
+    else if (worst === 'highway') help = 'Homes a tile away from the highway are quieter.';
     else if (worst === 'rush') help = 'An avenue or a second road would help.';
     else if (worst === 'power') help = 'A windmill, solar field or power line would help.';
     else if (worst === 'water') help = 'A pump or water tower on this road would help.';

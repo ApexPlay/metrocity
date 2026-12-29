@@ -717,6 +717,13 @@ function station() {
     ${rc(2, 32, 36, 1.6, '#ded2b4', 0.8)}<path stroke="#7a5536" stroke-width="1.2" d="M5 34.6v3.2M10 34.6v3.2M15 34.6v3.2M20 34.6v3.2M25 34.6v3.2M30 34.6v3.2M35 34.6v3.2"/><path stroke="#4a4743" stroke-width=".9" d="M2 35.4h36M2 37h36"/>`;
 }
 
+// A small waiting hut with a canopy over its platform.
+function halt() {
+  return `${blk({ x: 9, w: 19, top: 21, bot: 31, look: LOOKS.halt, roof: 'pitch', h: 6 })}
+    ${door(15.5, 25, 4.4, 6)}<path stroke="${INK}" stroke-width="1.4" d="M8 24v9M30 24v9"/>${awn(6, 32, 22.6, 2.2, 6, TEAM)}
+    ${rc(4, 32, 32, 1.6, '#ded2b4', 0.8)}<path stroke="#7a5536" stroke-width="1.2" d="M7 34.6v3.2M12 34.6v3.2M17 34.6v3.2M22 34.6v3.2M27 34.6v3.2M32 34.6v3.2"/><path stroke="#4a4743" stroke-width=".9" d="M4 35.4h32M4 37h32"/>`;
+}
+
 // A shelter with a bench, and a round sign with a little bus on it.
 const BUS_SIGN = `<circle r="4.6" fill="#2f6fb0" stroke="${INK}" stroke-width="1.3"/><rect x="-2.8" y="-2.4" width="5.6" height="4.2" rx="1" fill="#fffdf4"/><path stroke="#2f6fb0" stroke-width="1.3" d="M-2-.9h4"/><path stroke="#fffdf4" stroke-width="1.4" stroke-linecap="round" d="M-1.6 2.6h.01M1.6 2.6h.01"/>`;
 
@@ -1043,6 +1050,7 @@ const PICTURES = {
   cinema: () => cinema(),
   dock: () => dock(),
   station: () => station(),
+  halt: () => halt(),
   busstop: () => busStop(),
   duplex: () => duplex(),
   cafe: () => cafe(),
@@ -1225,7 +1233,54 @@ const footprints = (links) => {
   return `<path class="snow-cap" fill="none" stroke="#54687a" stroke-opacity=".5" stroke-width="2.3" stroke-linecap="round"${along ? '' : ' transform="matrix(0 1 1 0 0 0)"'} d="${PRINTS}"/>`;
 };
 
-const road = (links, avenue) => `<g transform="scale(.4)">${roadShapes(links, avenue)}</g>`;
+// A highway: dark and wide, with steel barriers instead of pavements and a double yellow line.
+function highwayShapes(links) {
+  const sides = [0, 1, 2, 3].filter((side) => links[side]);
+  const middle = sides.map((side) => `${EDGE[side]}50`).join('');
+  return `<path fill="${INK}" opacity=".35" d="${roadShape(links, PAVE + 1.8, 17, 5)}"/>
+    <path fill="#c7cdd4" d="${roadShape(links, PAVE, 16, 6, 1.5)}"/>
+    <path fill="#565b64" d="${roadShape(links, PAVE - 5, 12, 9, 2)}"/>
+    ${middle ? `<path fill="none" stroke="#f2c230" stroke-width="6" stroke-linejoin="round" d="${middle}"/><path fill="none" stroke="#565b64" stroke-width="2.4" stroke-linejoin="round" d="${middle}"/>` : ''}`;
+}
+
+// The line of the track across a tile: straight, curved, or both at a junction. A lone end runs to a buffer.
+function railPath(links) {
+  const ENDS = [[50, 0], [100, 50], [50, 100], [0, 50]];
+  const sides = [0, 1, 2, 3].filter((side) => links[side]);
+  const go = (a, b) => `M${ENDS[a]}${Math.abs(a - b) === 2 ? 'L' : 'Q50 50 '}${ENDS[b]}`;
+  if (!sides.length) return go(3, 1);
+  if (sides.length === 1) return `M${ENDS[sides[0]]}L50 50`;
+  if (sides.length === 2) return go(...sides);
+  return sides.flatMap((a, i) => sides.slice(i + 1).filter((b) => sides.length < 4 || Math.abs(a - b) === 2).map((b) => go(a, b))).join('');
+}
+
+// Track on a bed of stones; over water, on a timber deck.
+function railShapes(links, water) {
+  const d = railPath(links);
+  const line = (colour, width, dash = '') => `<path fill="none" stroke="${colour}" stroke-width="${width}"${dash && ` stroke-dasharray="${dash}"`} d="${d}"/>`;
+  const end = [0, 1, 2, 3].filter((side) => links[side]).length === 1;
+  return `${water ? line(INK, 40) + line('#8a6a48', 36) : ''}${line('#b3a58c', 30)}${line('#6d4c33', 24, '5 5')}
+    ${line('#3f3c39', 15)}${line('#b3a58c', 9)}${line('#6d4c33', 9, '5 5')}${end ? `<rect x="40" y="40" width="20" height="20" rx="4" fill="#c0392b" stroke="${INK}" stroke-width="2.5"/>` : ''}`;
+}
+
+// A level crossing: the road, the rails set in planks across it, and two warning posts.
+function crossingShapes(links, avenue) {
+  const down = links[0] || links[2];
+  const d = down ? 'M0 50H100' : 'M50 0V100';
+  const line = (colour, width) => `<path fill="none" stroke="${colour}" stroke-width="${width}" d="${d}"/>`;
+  const post = (x, y) => `<circle cx="${x}" cy="${y}" r="9" fill="#fffaf0" stroke="${INK}" stroke-width="2"/><path stroke="#c0392b" stroke-width="3.4" stroke-linecap="round" d="M${x - 5} ${y - 5}l10 10M${x + 5} ${y - 5}l-10 10"/>`;
+  return `${roadShapes(links, avenue)}${line('#b99c72', 24)}${line('#3f3c39', 15)}${line('#b99c72', 9)}${post(13, 13)}${post(87, 87)}`;
+}
+
+// What lies on the ground for a road, highway or track, on a 100 by 100 tile.
+function wayShapes(type, links, extra = '') {
+  if (type === 'highway') return highwayShapes(links);
+  if (type === 'rail') return railShapes(links, extra === 'water');
+  const avenue = extra.includes('avenue');
+  return extra.includes('rail') ? crossingShapes(links, avenue) : roadShapes(links, avenue);
+}
+const WAYS = ['road', 'highway', 'rail'];
+const road = (type, links, extra) => `<g transform="scale(.4)">${wayShapes(type, links, extra)}</g>`;
 
 // A bridge from bank to bank: its stone side stands in the water, and low walls with four posts line the road.
 const WALL = '#efe4cb';
@@ -1265,7 +1320,7 @@ function cached(key, make) {
 
 // Buildings in the city are stretched up from their base, so roofs and chimneys rise above the
 // top of their cell (the road, park and bridge stay flat).
-const TALL = new Set(['house', 'apartment', 'shop', 'factory', 'cleanfactory', 'school', 'library', 'clinic', 'townhall', 'bank', 'windmill', 'market', 'duplex', 'cafe', 'lumbermill', 'bakery', 'fire', 'police', 'post', 'cinema', 'station', 'arcade', 'bazaar', 'terrace', 'twintower', 'markethall']);
+const TALL = new Set(['house', 'apartment', 'shop', 'factory', 'cleanfactory', 'school', 'library', 'clinic', 'townhall', 'bank', 'windmill', 'market', 'duplex', 'cafe', 'lumbermill', 'bakery', 'fire', 'police', 'post', 'cinema', 'station', 'halt', 'arcade', 'bazaar', 'terrace', 'twintower', 'markethall']);
 const tall = (shapes) => `<g transform="translate(0 -10.8) scale(1 1.3)">${shapes}</g>`;
 
 export function housePicture(people = 4, coat = 0, extra = '') {
@@ -1297,7 +1352,7 @@ const turned = (type, shapes, face) => (face === 'side' && turns(type) ? `<g tra
 
 export function picture(type, links = [false, true, false, true], people = 4, face = 'front', extra = '') {
   let shapes;
-  if (type === 'road') shapes = road(links, extra === 'avenue');
+  if (WAYS.includes(type)) shapes = road(type, links, extra);
   else if (type === 'house') shapes = turned(type, housePicture(people, 0, extra), face);
   else shapes = turned(type, buildingArt(type, extra), face);
   return `<svg viewBox="0 0 40 40" aria-hidden="true">${shapes}</svg>`;
@@ -1735,8 +1790,8 @@ export function isoSlab(cols, rows) {
 }
 
 // A road tile, laid on the diamond.
-function roadIso(links, avenue) {
-  return `<svg class="iso-ground-svg" viewBox="0 0 100 50" aria-hidden="true">${laid(roadShapes(links, avenue) + footprints(links))}</svg>`;
+function roadIso(type, links, extra) {
+  return `<svg class="iso-ground-svg" viewBox="0 0 100 50" aria-hidden="true">${laid(wayShapes(type, links, extra) + (type === 'road' ? footprints(links) : ''))}</svg>`;
 }
 
 // A street lamp on the far pavement of a straight road. At night its light falls on the ground (.lamp-glow).
@@ -1940,6 +1995,7 @@ const LOOKS = {
   cinema: { wall: '#a5688f', roof: '#5d4a63', trim: '#f7cf55' },
   dock: { wall: '#8fb3ad', roof: '#a8623f', wood: '#a9794c' },
   station: { wall: '#e2b36c', roof: '#4d7180', trim: '#fff3dc' },
+  halt: { wall: '#e2b36c', roof: '#4d7180', trim: '#fff3dc' },
 };
 
 // ---- Storybook buildings: the town's houses, shops and public buildings ----
@@ -3035,6 +3091,28 @@ function isoStation(face) {
   return castIso(...footprint(at, ...box), 8) + (hidden ? rails + platform + house : house + platform + rails);
 }
 
+// The small station: a hut with a canopy, its platform and a short piece of rail.
+function isoHalt(face) {
+  const look = LOOKS.halt;
+  const lay = layout(face);
+  const side = turnedLayout(lay);
+  const { hidden, at, front } = lay;
+  const box = [-5.6, -7, 5.6, -0.8];
+  const [x0, y0, x1, y1] = box;
+  const H = 7;
+  const walls = wallsIso(lay, box, 0, H, look.wall);
+  const roof = pitchIso(side, [y0, x0, y1, x1], H, 3.8, look.wall, look.roof);
+  let house = footIso(...footprint(at, ...box)) + hull(walls.d + roof.d) + walls.art + windowsIso(lay, y1, [[-3.4, 2.2, 2.4, 2.8, true]]);
+  if (!hidden) house += doorIso(lay, y1, 1.6, 1.8, 5);
+  house += roof.art;
+  const c = canopyIso(lay, y1, x0, x1, 6.6, 5.2, 4, 6, TEAM);
+  const slab = skin(rectOn(lay, 5.8, x0 - 2, x1 + 2, 0, 1) + loop3([at(x0 - 2, y1, 1), at(x1 + 2, y1, 1), at(x1 + 2, 5.8, 1), at(x0 - 2, 5.8, 1)]), front('#e4dccb'), 0.5);
+  const poles = [x0 + 0.6, x1 - 0.6].map((u) => [at(u, 3.6, 1), at(u, 3.6, 5.4)]);
+  const platform = slab + lines3(poles, INK, 1.4) + hull(c.d, 1.2) + flat3(c.cream, front('#fffaf0')) + c.art;
+  const rails = railsIso(side, 9, -ISO_EDGE, ISO_EDGE);
+  return castIso(...footprint(at, ...box), 7) + (hidden ? rails + platform + house : house + platform + rails);
+}
+
 // The bus stop: a glass shelter with its back to the town and a bench, and the sign by the road.
 function isoBusStop(face) {
   const lay = layout(face);
@@ -3099,6 +3177,7 @@ const ISO_CUSTOM = {
   pump: isoPump,
   waterworks: isoWaterworks,
   station: isoStation,
+  halt: isoHalt,
   busstop: isoBusStop,
   dock: (face, river) => isoDock(face, river),
   bandstand: isoBandstand, lumbermill: isoLumberMill,
@@ -3130,7 +3209,7 @@ export const extraOf = (type, owned = []) => EXTRAS[type]?.find((id) => owned.in
 // Returns { ground, sprite } for isometric tiles so ground lies flush on the diamond
 // and buildings/trees stand upright above the footprint.
 export function isoPicture(type, links = [false, true, false, true], people = 4, face = 'front', river = 'side', coat = 0, extra = '') {
-  if (type === 'road') return { ground: roadIso(links, extra === 'avenue'), sprite: '' };
+  if (WAYS.includes(type)) return { ground: roadIso(type, links, extra), sprite: '' };
   if (type === 'park') return { ground: parkGroundIso(), sprite: parkTreesIso() };
   if (type === 'grandpark') { const park = grandParkIso(); return { ...park, sprite: park.sprite.replace('</svg>', `${notches(type, 2, 34)}</svg>`) }; }
   if (type === 'fountainpark') return fountainParkIso();

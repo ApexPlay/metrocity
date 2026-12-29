@@ -101,7 +101,7 @@ There is nothing to install. Node 22 or newer is enough.
 - `src/streets.js` works out who works where and how they walk there, as pure functions.
 - `src/traffic.js` plans the loops the cars drive (corners, U-turns, slower on short roads) and who waits at a junction, as pure functions. Cars are only for show.
   The end of the file holds the rules about how busy each road is (road loads, avenues, Rush hour).
-- `src/transport.js` holds bus lines and who rides them, as pure functions; `src/traffic.js` takes riders off the roads.
+- `src/transport.js` holds highways, level crossings, bus and train lines and who rides them, as pure functions; `src/traffic.js` takes riders off the roads.
 - `src/people.js` moves and draws the people on the sidewalks. They never change the rules.
 - `src/art.js` holds the tile pictures, as inline SVG: buildings, terrain, trees, mountains and small props.
 - `tests/` covers the rules; `tests/balance.test.js` checks that scripted towns still score the same, and `tests/fixtures/` holds old saves that must keep opening. `scripts/` holds the local server and the file checks.
