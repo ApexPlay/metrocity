@@ -9,7 +9,7 @@ const SIZE = COLS * ROWS;
 export const NAME_MAX = 24;
 // A town name as it is kept and shown: one tidy line, or '' for no name. It is only ever put on the page as text.
 export const cleanName = (name) => (typeof name === 'string' ? [...name.replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim() : '');
-const MAPS = ['tiles', 'land', 'mountains', 'plants'];
+const MAPS = ['tiles', 'land', 'mountains', 'plants', 'terrain'];
 
 // Most of the map is empty, so only the spots with something on them are written down.
 const shrink = (list) => list.flatMap((value, index) => (value ? [[index, value]] : []));
@@ -29,12 +29,13 @@ const FITS = {
   land: (kind) => has(LAND, kind),
   mountains: (mountain) => mountain?.ore === null || has(ORES, mountain?.ore),
   plants: (plant) => has(PLANTS, plant?.kind),
+  terrain: (spot) => typeof spot?.water === 'boolean',
 };
 
 // game: { state, monthMs, scores, seen, eventYear, yearBook, name }. scores is the score log, seen the news already told.
 export function pack({ state, ...rest }) {
   const small = { ...state };
-  for (const name of MAPS) small[name] = shrink(state[name]);
+  for (const name of MAPS) small[name] = shrink(state[name] ?? []);
   return JSON.stringify({ version: SAVE_VERSION, ...rest, state: small });
 }
 
@@ -46,7 +47,7 @@ export function unpack(text) {
     const { players } = MODES[small.mode];
     // Games saved before the named maps had their own shape don't say which map they are on: all had the straight river.
     const state = { ...small, map: small.map ?? null };
-    for (const name of MAPS) state[name] = grow(small[name], FITS[name]);
+    for (const name of MAPS) state[name] = grow(small[name] ?? [], FITS[name]); // Older saves have no terrain.
     // Cities saved before the extra challenges existed have neither.
     const { extras, salt } = state;
     state.extras = extras && typeof extras === 'object' && !Array.isArray(extras) ? extras : {};

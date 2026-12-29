@@ -71,6 +71,7 @@ There is nothing to install. Node 22 or newer is enough.
 ## Where things go
 
 - `src/game.js` holds all rules and numbers, as pure functions. No DOM, timers, or randomness.
+- `src/terrain.js` holds the Land tools and the changes they make to the ground, as pure functions. Ask `isWaterIn(state, index)`, not `isWater`, when a state is at hand.
 - `src/maps.js` holds the size of the land, the water, the first roads, and what differs on each named map, as pure data.
   Never change the water, ridges or seed of a released map: saved cities keep only its id. Add a new id instead.
 - `src/main.js` draws the state and turns input into moves. It holds no rules.

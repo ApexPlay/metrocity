@@ -150,7 +150,7 @@ test('water is drawn for each way it can run', () => {
 test('the drawing and the walkers always say which map they mean', () => {
   for (const file of ['main.js', 'streets.js']) {
     const code = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
-    const calls = code.match(/isWater\([^)]*\)/g);
-    assert.ok(calls.length && calls.every((call) => call.endsWith(', state.map)')), `${file}: ${calls}`);
+    const calls = code.match(/isWater(In)?\([^)]*\)/g);
+    assert.ok(calls.length && calls.every((call) => call.startsWith('isWaterIn(state, ') || call.endsWith(', state.map)')), `${file}: ${calls}`);
   }
 });

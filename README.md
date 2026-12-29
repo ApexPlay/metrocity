@@ -85,6 +85,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   building for $10, a road for $5 or a bridge for $10. It won't clear a road that some building needs (the other
   city's too), or the last road on the map. Hold and drag to clear a line of roads. A building that took 4 months or more asks
   first. On a phone, the first tap marks and the second tap clears.
+- The **Land** tab also shapes the ground, without using a build. **Plant Trees** costs $5 a tile (10 a year for each city); they grow in 6 months, help a Lumber Mill once grown, and wither near factories. **Dig a Pond** costs $30 (3 a year) and counts as water. **Fill Water** costs $40 and only fills a shallow edge (land on 2 or more sides), never the river boats use, and never beside a Water Wheel or River Dock. **Raise a Hill** costs $30; a hill stops factory smoke from spreading past it, and the Bulldozer levels it for $40.
 - A demand meter shows whether your town wants more homes, shops, or factories. It counts what is still being built.
 - The view starts close up on your town. With a building picked, the spots it fits are bright. Point at one (on a phone, press and hold it) to see what it costs and gives. The demand meter also says in words what your town wants.
 - Build cards show a picture, a short name, and a price or a lock and a level. Point at a card, a number or a demand bar (on a phone, press and hold it) to read its name and what it does.
