@@ -1012,3 +1012,14 @@ test('chance is repeatable, and extras are off unless chosen', () => {
   assert.equal(hasExtra(state, 'anything'), false);
   assert.equal(hasExtra(newGame('solo', 7, { extras: { anything: true } }), 'anything'), true);
 });
+
+test('Moving homes: an unhappy home loses a family after half a year of months', () => {
+  const base = newGame('duo', null, { extras: { moving: true } });
+  const home = (ROWS / 2 - 1) * COLS + 8;
+  const tiles = [...base.tiles];
+  tiles[home] = { type: 'house', owner: 0 };
+  tiles[home + 1] = { type: 'factory', owner: 1 };
+  const start = { ...base, tiles };
+  const later = Array.from({ length: 6 }).reduce((state) => advanceMonth(state), start);
+  assert.equal(homeSize(later, home), homeSize(start, home) - 1);
+});

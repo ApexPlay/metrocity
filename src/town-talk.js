@@ -4,6 +4,7 @@ import {
   BUILDINGS, CITY_LEVELS, CIVIC, COLS, ENDLESS_GOALS, SERVICES, STAR_GOALS, cityLevel, demand, isHome, isPark, kindOf, countNearby, reachOf,
   residents, stats, whenFinished, wither, working,
 } from './game.js';
+import { cityMood } from './mood.js';
 import { MAX_WALKS, commutesCached, route } from './streets.js';
 
 const FIRST = ['Ada', 'Bram', 'Cleo', 'Dov', 'Edda', 'Finn', 'Greta', 'Hugo', 'Ines', 'Jory', 'Kaya', 'Leif', 'Mina', 'Nico', 'Oona', 'Pim', 'Rosa', 'Sven', 'Tilda', 'Wim'];
@@ -23,11 +24,14 @@ export function townName(key) {
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const the = (type) => `the ${BUILDINGS[type].name}`;
 
-// How the Mayor looks: 'worried' when more than 4 people have no job (the same line as the "people have no job" tip),
+// How the Mayor looks: 'worried' when more than 4 people have no job (the same line as the "people have no job" tip)
+// or when half the homes or more are unhappy,
 // 'happy' when nobody waits for work and the city has moved up from level 1, else 'calm'.
 export function mayorMood(state, player) {
   const { people, jobs } = stats(state, player);
   if (people > jobs + 4) return 'worried';
+  const { homes, unhappy } = cityMood(state, player);
+  if (unhappy && unhappy * 2 >= homes) return 'worried';
   return people > 0 && people <= jobs && cityLevel(state, player) > 1 ? 'happy' : 'calm';
 }
 
@@ -64,6 +68,13 @@ export function nextGoal(state, player) {
   return jobs > people ? `Build homes: ${plural(jobs - people, 'job')} still free.` : 'Add homes and jobs together to keep growing.';
 }
 
+// What a townsperson says about the thing that bothers unhappy homes most.
+const BOTHERS = {
+  factory: 'The smoke keeps our windows shut.',
+  mine: 'The mine is noisy at breakfast.',
+  jobs: 'My cousin is still looking for a job.',
+};
+
 const mine = (state, player) => state.tiles.flatMap((tile, index) => (tile?.owner === player && working(state, tile) ? [index] : []));
 // What a townsperson says in the yearly report. `pick` is any number, such as the year: the same one gives the same quote.
 export function quoteFor(state, player, pick = state.year) {
@@ -92,8 +103,9 @@ export function quoteFor(state, player, pick = state.year) {
   if (has('station')) lines.push('I love waving at the trains.');
   if (!has('park')) lines.push('A park would be lovely.');
   if (!lines.length) lines.push('I like it here.');
+  const { top } = cityMood(state, player);
   const h = hash(`${pick}:${player}`);
-  return { text: lines[h % lines.length], name: townName(`quote${h}`) };
+  return { text: BOTHERS[top] ?? lines[h % lines.length], name: townName(`quote${h}`) };
 }
 
 const LONG = 12; // Tiles of pavement.

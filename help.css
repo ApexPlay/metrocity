@@ -79,3 +79,16 @@
   outline-offset: -2px;
 }
 .game[data-view="iso"] .map .tile.doomed::before { clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }
+
+/* Happy homes: a face on each home, and a sign on an empty one. Zoomed far out only unhappy homes keep theirs,
+   except in the Happiness view. */
+.tile .mood, .tile .for-rent { position: absolute; z-index: 3; display: block; pointer-events: none; }
+.tile .mood svg, .tile .for-rent svg { display: block; width: 100%; height: auto; }
+.tile .mood { left: 3px; bottom: 7px; width: calc(var(--tile-px) * .26); min-width: 11px; }
+.tile .for-rent { left: 25%; bottom: 34%; width: 50%; }
+[data-view="iso"] .tile .mood { left: 14%; bottom: 30%; width: calc(var(--tile-px) * .22); }
+[data-view="iso"] .tile .for-rent { bottom: 65%; }
+.game[data-far="true"]:not([data-layer="happy"]) .tile .mood:not(.mood-unhappy),
+.game[data-far="true"] .tile .for-rent { display: none; }
+.extra { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; }
+.extra input { flex: none; width: 1.2rem; height: 1.2rem; }

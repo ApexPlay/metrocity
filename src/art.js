@@ -2707,6 +2707,16 @@ const SIGNS = {
   factories: '<path d="M11.300 1H14l.8 14H1V8l4-2.500V8l4-2.500V8l2-1.200z"/>',
 };
 
+// Faces on homes. The mouth tells them apart as well as the color: a smile, a straight line, a frown.
+const face = (fill, mouth) => `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="${fill}" stroke="${INK}" stroke-width="1.6"/><g fill="${INK}"><circle cx="7" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></g><path fill="none" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" d="${mouth}"/></svg>`;
+export const FACES = {
+  happy: face('#9fd07a', 'M6 12q4 4.4 8 0'),
+  fine: face('#f7cf55', 'M6.4 13.4h7.2'),
+  unhappy: face('#f0a27c', 'M6 14.8q4-4.4 8 0'),
+};
+// The sign on an empty home.
+export const FOR_RENT = `<svg viewBox="0 0 40 24" aria-hidden="true"><path d="M20 15v8" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/><rect x="1.5" y="1.5" width="37" height="15" rx="2.5" fill="#fffaf0" stroke="${INK}" stroke-width="1.6"/><text x="20" y="12.4" font-size="9" font-weight="800" text-anchor="middle" fill="${INK}">For rent</text></svg>`;
+
 export function sign(name) {
   return `<svg class="sign sign-${name}" viewBox="0 0 16 16" aria-hidden="true">${SIGNS[name]}</svg>`;
 }
