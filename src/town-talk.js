@@ -4,6 +4,7 @@ import {
   BUILDINGS, CITY_LEVELS, CIVIC, COLS, ENDLESS_GOALS, SERVICES, STAR_GOALS, cityLevel, demand, isHome, isPark, kindOf, countNearby, reachOf,
   residents, stats, whenFinished, wither, working,
 } from './game.js';
+import { goalsOf, progressOf } from './scenarios.js';
 import { MAX_WALKS, commutesCached, route } from './streets.js';
 
 const FIRST = ['Ada', 'Bram', 'Cleo', 'Dov', 'Edda', 'Finn', 'Greta', 'Hugo', 'Ines', 'Jory', 'Kaya', 'Leif', 'Mina', 'Nico', 'Oona', 'Pim', 'Rosa', 'Sven', 'Tilda', 'Wim'];
@@ -51,6 +52,9 @@ export function demandFact(state, player, kind) {
 export function nextGoal(state, player) {
   const { people, jobs, score } = stats(state, player);
   const level = cityLevel(state, player);
+  // A scenario's own goals come before anything else.
+  const todo = !state.endless && goalsOf(state).find(({ done }) => !done);
+  if (todo) return `Scenario goal: ${todo.text} (${progressOf(todo)}).`;
   if (people > jobs + 4) return `Add ${people - jobs} jobs so everybody has work.`;
   if (level < CITY_LEVELS.length) return `Welcome ${plural(CITY_LEVELS[level] - people, 'more person', 'more people')} to reach Level ${level + 1}.`;
   if (state.mode === 'solo' && !state.endless) {

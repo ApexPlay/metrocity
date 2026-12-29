@@ -3,7 +3,7 @@
 
 import { firstRoads, layoutOf } from './maps.js';
 import {
-  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
+  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
   act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, isWater, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
   tallyKey,
@@ -16,7 +16,9 @@ import { buildPreview, buildingCounts, demandAdvice, homeSpot, spotFade, urgentT
 import { createHints } from './hint.js';
 import { createHold } from './hold.js';
 import { addScore, chartSeries, growthChart, newScoreLog } from './chart.js';
-import { NAME_MAX, cleanName, pack, unpack } from './save.js';
+import { NAME_MAX, STARS_KEY, bestStars, cleanName, pack, readStars, unpack } from './save.js';
+import { SCENARIOS, goalsOf } from './scenarios.js';
+import { goalList, scenarioCards, starRow } from './scenario-menu.js';
 import { createPeople } from './people.js';
 import { bubbleFor, demandFact, mayorMood, mayorPicture, neighbourLine, nextGoal, personCard, quoteFor } from './town-talk.js';
 import { createSmoke } from './motion.js';
@@ -491,6 +493,23 @@ function start(mode, noEnd = endless, name = $('town-name').value) {
   open({ state: game, monthMs: 0, scores: newScoreLog(game.money.length), seen: [], eventYear: null, name: cleanName(name) });
 }
 
+function startScenario(id) {
+  const game = newGame('solo', 1, { scenario: id, salt: Math.floor(Math.random() * 2 ** 32) });
+  const { name, story } = SCENARIOS[id];
+  open({ state: game, monthMs: 0, scores: newScoreLog(1), seen: [], eventYear: null, name });
+  message = story;
+  render();
+}
+
+function readBest() {
+  try { return readStars(localStorage.getItem(STARS_KEY)); } catch { return {}; }
+}
+
+function openScenarios() {
+  $('scenario-cards').innerHTML = scenarioCards(readBest());
+  $('scenario-list').showModal();
+}
+
 // Puts a new or a saved game on the screen.
 function open(game, saved = false) {
   state = game.state;
@@ -612,8 +631,12 @@ function renderTownName() {
 
 // Play from the start screen: asks first if a saved city would be replaced.
 function newFromMenu(mode) {
+  replaceSave(() => start(mode));
+}
+
+function replaceSave(begin) {
   if (!unpack(readSave())) {
-    start(mode);
+    begin();
     return;
   }
   ask({
@@ -623,7 +646,7 @@ function newFromMenu(mode) {
     cancel: 'Keep my city',
     onOk: () => {
       try { localStorage.removeItem(SAVE_KEY); } catch { /* storage may be blocked */ }
-      start(mode);
+      begin();
     },
   });
 }
@@ -653,7 +676,7 @@ function showMenu() {
   if (game) {
     const year = game.state.year - START_YEAR + 1;
     const when = game.state.over ? 'Your finished city'
-      : game.state.endless ? `Year ${year}, keep going` : `Year ${year} of ${MODES[game.state.mode].years}`;
+      : game.state.endless ? `Year ${year}, keep going` : `Year ${year} of ${yearsOf(game.state)}`;
     $('continue-note').textContent = game.state.mode === 'solo' && game.name ? `${game.name} · ${when}` : when;
   }
   $(game ? 'continue' : 'play').focus({ preventScroll: true });
@@ -1290,7 +1313,11 @@ function showResult() {
   const chart = growthChart(chartSeries(scoreLog, scores), CITY_NAMES, state.mode);
   let title;
   let body;
-  if (state.mode === 'solo') {
+  if (state.scenario) {
+    try { localStorage.setItem(STARS_KEY, JSON.stringify(bestStars(readBest(), state.scenario, stars))); } catch { /* storage may be blocked */ }
+    title = ['A good first try!', 'One goal done!', 'Two goals done!', 'Every goal done!'][stars];
+    body = `<p class="stars">${starRow(stars)}</p>${goalList(state)}<p>You scored ${scores[0]} points.</p>${chart}`;
+  } else if (state.mode === 'solo') {
     title = ['A good first try!', 'A lovely town!', 'A busy city!', 'A superstar city!'][stars];
     const next = STAR_GOALS[stars];
     body = `
@@ -1302,7 +1329,7 @@ function showResult() {
     body = `<p>${CITY_NAMES.map((name, i) => `${name}: ${scores[i]} points`).join('<br>')}</p>${chart}`;
   }
   ask({
-    title, body, ok: 'Play again', cancel: 'Look at the map', onOk: () => start(state.mode, state.endless, cityName),
+    title, body, ok: 'Play again', cancel: 'Look at the map', onOk: () => (state.scenario ? startScenario(state.scenario) : start(state.mode, state.endless, cityName)),
     extra: 'Keep playing', onExtra: carryOn,
   });
 }
@@ -1875,7 +1902,7 @@ function renderClock() {
   $('season').textContent = season.label;
   $('date').textContent = `${MONTHS[state.month]} ${state.year}`;
   const year = state.year - START_YEAR + 1;
-  $('year').textContent = state.endless ? `Year ${year}` : `Year ${year} of ${MODES[state.mode].years}`;
+  $('year').textContent = state.endless ? `Year ${year}` : `Year ${year} of ${yearsOf(state)}`;
 
   const seconds = Math.ceil((monthsLeft(state) * MONTH_MS - monthMs) / 1000 / speed);
   const next = state.mode === 'duo' && state.current === 0 ? `${CITY_NAMES[1]}'s turn` : 'New year';
@@ -1981,7 +2008,12 @@ function renderPlayers() {
     const active = player === state.current && !state.over;
     const name = state.mode === 'duo' ? CITY_NAMES[player] : DEFAULT_NAME;
     // Stars won by the last year of a timed game are never lost.
-    const starsEarned = Math.max(state.record?.stars ?? 0, STAR_GOALS.filter((g) => score >= g).length);
+    const goals = goalsOf(state);
+    const done = goals.filter((goal) => goal.done).length;
+    const starsEarned = Math.max(state.record?.stars ?? 0, state.scenario ? done : STAR_GOALS.filter((g) => score >= g).length);
+    const goalsCard = goals.length
+      ? `<button type="button" class="goals-btn" data-tip="goals">Goals: ${done} of ${goals.length}</button>${goalList(state)}`
+      : '';
     const crown = starsEarned ? `<span class="crown" aria-label="${starsEarned} stars">${'★'.repeat(starsEarned)}</span>` : '';
     const tag = active ? (state.mode === 'duo' ? 'Your turn' : 'Building') : state.over ? 'Finished' : 'Waiting';
     const pips = active
@@ -2005,6 +2037,7 @@ function renderPlayers() {
       <section aria-label="${name}" class="player${cardsOpen ? ' more-open' : ''}" data-player="${player}" ${active ? 'data-active' : ''}>
         ${head}${more}
         ${levelButton(player, people)}
+        ${goalsCard}
         <p class="builds-row"${active ? ` data-hint-key="builds-${player}" data-hint="Builds\n${buildsLabel()}."` : ''}>${pips}<span>${builds}</span></p>
         <dl>
           ${stat('money', player, 'Money', `$${money}`, `${sign('money')}$${money} <small>+$${income}</small>`, `Money: $${money}, and $${income} more each year`,
@@ -2023,6 +2056,10 @@ function renderPlayers() {
 $('players').addEventListener('click', (event) => {
   const levelBtn = event.target.closest('.level-btn');
   if (levelBtn) { showLevels(Number(levelBtn.closest('.player').dataset.player)); return; }
+  if (event.target.closest('.goals-btn')) {
+    ask({ title: `Goals of ${SCENARIOS[state.scenario].name}`, body: goalList(state), ok: 'Got it', onOk: () => {} });
+    return;
+  }
   const button = event.target.closest('.tip-btn');
   openTip = button && openTip !== button.dataset.tip ? button.dataset.tip : null;
   if (!button && state.mode === 'duo' && event.target.closest('.player') && !event.target.closest('.tip')) cardsOpen = !cardsOpen;
@@ -2593,12 +2630,20 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) save(
 window.addEventListener('pagehide', save);
 // Enter starts a game from anywhere on the home screen, unless a button or summary has focus and uses Enter itself.
 document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || $('menu').hidden || $('dialog').open || event.target.closest?.('button, summary, a')) return;
+  if (event.key !== 'Enter' || $('menu').hidden || $('dialog').open || $('scenario-list').open || event.target.closest?.('button, summary, a')) return;
   event.preventDefault(); // Or the same key press would answer the question it opens.
   newFromMenu('solo');
 });
 document.querySelectorAll('[data-mode]').forEach((button) => {
   button.addEventListener('click', () => newFromMenu(button.dataset.mode));
+});
+$('scenarios').addEventListener('click', openScenarios);
+$('scenario-close').addEventListener('click', () => $('scenario-list').close());
+$('scenario-cards').addEventListener('click', (event) => {
+  const card = event.target.closest('[data-scenario]');
+  if (!card) return;
+  $('scenario-list').close();
+  replaceSave(() => startScenario(card.dataset.scenario));
 });
 $('map').addEventListener('keydown', onMapKey);
 $('cars').addEventListener('animationiteration', onTripEnd);

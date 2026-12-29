@@ -1,0 +1,32 @@
+/* Scenario towns: the list on the start screen and the goals in the city card. */
+.mode.scenario-open { min-height: 3.5rem; padding-block: .6rem; text-align: center; }
+
+#scenario-list { width: min(46rem, calc(100vw - 1.2rem)); max-width: none; max-height: calc(100dvh - 1.2rem); overflow: auto; }
+.scenario-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .75rem; }
+.scenario-head h2 { font-size: 1.5rem; }
+.scenario-head button { min-height: 44px; }
+.scenario-cards { display: grid; grid-template-columns: 1fr; gap: .7rem; }
+.scenario-card {
+  display: flex; align-items: flex-start; gap: .7rem; text-align: left; line-height: 1.3;
+  padding: .65rem; border: 2px solid var(--line); border-radius: 14px; background: var(--card-warm); color: var(--soft);
+}
+.scenario-card:hover { border-color: var(--blue); }
+.scenario-map { flex: none; width: 6rem; border-radius: 8px; background: #a9cf7f; }
+.scenario-words { display: grid; gap: .2rem; font-size: .9rem; }
+.scenario-words strong { font-size: 1.15rem; color: var(--ink); }
+.scenario-words small { font-weight: 800; }
+.scenario-stars { font-size: 1.2rem; color: var(--soft); letter-spacing: .1em; }
+.scenario-stars .won { color: var(--gold); }
+@media (min-width: 40rem) { .scenario-cards { grid-template-columns: 1fr 1fr; } }
+
+.goals-btn {
+  display: block; width: 100%; min-height: 44px; margin: .25rem 0; padding: .2rem .6rem;
+  border: 1.5px solid var(--line); border-radius: 10px; background: var(--card-warm); color: var(--ink); font-weight: 800;
+}
+.goal-list { list-style: none; margin: 0; padding: 0; line-height: 1.35; }
+.goal-list li { padding: .1rem 0; }
+.goal-list li.done { color: var(--ink); font-weight: 800; }
+.goal-list small { opacity: .85; }
+.players .goal-list { font-size: .76rem; margin-bottom: .2rem; }
+/* A phone has little room: there the goals open from the button. */
+@media (max-width: 859px), (max-height: 500px) { .players .goal-list { display: none; } }
