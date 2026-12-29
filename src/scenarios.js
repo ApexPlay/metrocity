@@ -1,7 +1,7 @@
 // The scenario towns: each has its own land, starting town, money, time and three goals, one star each.
 // Pure data, plus goalsOf to say how far a game has got. Never change the seed or map of a released scenario.
 import { COLS, RIVER_COL, ROWS, firstRoads, isWater } from './maps.js';
-import { isHome, reach, stats, working } from './game.js';
+import { isHome, kindOf, reach, stats, working } from './game.js';
 
 // A row of the same building: run('house', 24, 31, 6) is six houses from column 24 going right.
 const run = (type, col, row, count) => Array.from({ length: count }, (_, i) => [type, col + i, row]);
@@ -70,7 +70,7 @@ const GOALS = {
     const now = smokyHomes(state);
     return { text: 'No home beside a factory', target: 0, now, done: now === 0 && count(state, isHome) > 0 };
   },
-  parks4: (state) => atLeast('4 parks', 4, count(state, (tile) => ['park', 'grandpark'].includes(working(state, tile)))),
+  parks4: (state) => atLeast('4 parks', 4, count(state, (tile) => kindOf(working(state, tile)) === 'park')),
   bridges3: (state) => atLeast('3 bridges over the river', 3, bridges(state)),
   allWork: (state) => {
     const { people, jobs } = stats(state, 0);
