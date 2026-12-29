@@ -84,13 +84,25 @@ export const BUILDINGS = {
   powerhouse: { name: 'River Power House', from: 'twinhydro', cost: LEVEL_UP_COSTS[2], months: 9, jobs: 10, pay: 9, boost: 4, help: '10 jobs that pay $9 a year each. Homes right next to it gain 4 people. Grinds wheat: $5 a year extra for each farm.' },
   fountainpark: { name: 'Fountain Park', from: 'grandpark', cost: LEVEL_UP_COSTS[1], months: 5, boost: 4, help: 'Homes nearby gain 4 people. Withers next to a factory.' },
   botanic: { name: 'Botanic Garden', from: 'fountainpark', cost: LEVEL_UP_COSTS[2], months: 7, boost: 5, help: 'Homes nearby gain 5 people. Withers next to a factory.' },
+  // joins: made of 'tiles' of that building side by side. Each tile keeps its own share of the people or jobs.
+  terrace: { name: 'Terrace', joins: 'house', tiles: 2, cost: 100, months: 3, people: 6, help: 'Two houses joined: a home for 12.' },
+  twintower: { name: 'Twin Tower', joins: 'apartment', tiles: 2, cost: 150, months: 4, people: 10, help: 'Two apartments joined: a home for 20.' },
+  markethall: { name: 'Market Hall', joins: 'market', tiles: 2, cost: 150, months: 3, jobs: 9, pay: 7, help: 'Two markets joined: 18 jobs that pay $7 a year each.' },
+  courtyard: { name: 'Courtyard', joins: 'house', tiles: 4, cost: 200, months: 6, people: 6, help: 'Four houses joined around a garden: a home for 24.' },
+  tower: { name: 'Tower', joins: 'apartment', tiles: 4, cost: 300, months: 8, people: 10, help: 'Four apartments joined: a home for 40.' },
+  mall: { name: 'Mall', joins: 'market', tiles: 4, cost: 300, months: 6, jobs: 9, pay: 7, help: 'Four markets joined: 36 jobs that pay $7 a year each.' },
 };
 // What each building turns into when it levels up. The skill tree is a separate thing.
 export const NEXT_LEVEL = Object.fromEntries(
   Object.entries(BUILDINGS).filter(([, { from }]) => from).map(([type, { from }]) => [from, type]),
 );
 // The building each leveled one started as, and which of its 1 to 4 levels it is.
-const firstOf = (type, steps = 1) => (BUILDINGS[type]?.from ? firstOf(BUILDINGS[type].from, steps + 1) : [type, steps]);
+const firstOf = (type, steps = 1) => {
+  // A joined building is the kind its parts were, and has no level of its own.
+  const { from, joins } = BUILDINGS[type] ?? {};
+  if (joins) return [firstOf(joins)[0], 1];
+  return from ? firstOf(from, steps + 1) : [type, steps];
+};
 const LINEAGE = Object.fromEntries(Object.keys(BUILDINGS).map((type) => [type, firstOf(type)]));
 // An upgraded building still counts as the kind it was.
 export const kindOf = (type) => LINEAGE[type]?.[0] ?? type;
@@ -436,7 +448,7 @@ export function working(state, tile) {
 // The same city with everything finished and every park next to a factory withered, to preview what a build will do.
 export function whenFinished(state) {
   return { ...state, tiles: state.tiles.map((tile) => tile && {
-    type: tile.type, owner: tile.owner, ...(tile.withers === undefined ? {} : { withers: -Infinity }),
+    type: tile.type, owner: tile.owner, ...(tile.block !== undefined && { block: tile.block }), ...(tile.withers === undefined ? {} : { withers: -Infinity }),
     ...(tile.lanes && { lanes: tile.lanes }), ...(tile.moved && { moved: tile.moved }), ...(tile.sad && { sad: tile.sad }), ...(tile.glad && { glad: tile.glad }),
   }) };
 }
@@ -573,12 +585,14 @@ export const isHome = (tile) => Boolean(tile && BUILDINGS[tile.type].people);
 export function homeSize(state, index) {
   const tile = state.tiles[index];
   if (!isHome(tile)) return 0;
+  // Buildings being joined are still the old ones.
+  const type = tile.block !== undefined && !isBuilt(state, tile) ? tile.from : tile.type;
   const civic = CIVIC.reduce((sum, kind) => sum + Math.min(MAX_EFFECTS, countNearby(state, index, kind)), 0);
   // Each kind of service counts once, for the most it adds, and only SERVICE_MAX kinds count.
   const services = SERVICES.map((kind) => Math.max(0, ...nearby(state, index, kind)
     .map((n) => 1 + bonus(state, state.tiles[n].owner, 'boost', kind))))
     .sort((x, y) => y - x).slice(0, SERVICE_MAX).reduce((sum, amount) => sum + amount, 0);
-  const size = Math.max(0, BUILDINGS[tile.type].people + bonus(state, tile.owner, 'people', tile.type)
+  const size = Math.max(0, BUILDINGS[type].people + bonus(state, tile.owner, 'people', kindOf(type))
     + millBoost(state, index, 'park') - factoryHarm(state, index)
     + civic * CIVIC_BOOST + millBoost(state, index, 'windmill') + millBoost(state, index, 'waterwheel')
     + millBoost(state, index, 'cafe', 'bakery') + millBoost(state, index, 'bandstand', 'cinema') + services);
@@ -590,7 +604,7 @@ export function homeSize(state, index) {
 
 export function residents(state, index) {
   const tile = state.tiles[index];
-  return isHome(tile) && isBuilt(state, tile) ? homeSize(state, index) : 0;
+  return isHome(tile) && (tile.block !== undefined || isBuilt(state, tile)) ? homeSize(state, index) : 0;
 }
 
 // Adds up the working buildings of this kind. Some upgraded ones count as more than one.
@@ -724,7 +738,7 @@ const atNight = (state) => state.buildsLeft === 1 && owns(state, state.current, 
 // What the Bulldozer charges on this tile.
 function clearCost(state, index) {
   if (state.mountains[index]) return MOUNTAINS.cost;
-  if (state.tiles[index]?.type !== 'road') return CLEAR_COST;
+  if (state.tiles[index]?.type !== 'road') return CLEAR_COST * blockOf(state, index).length;
   return isWaterIn(state, index) ? BRIDGE_CLEAR_COST : ROAD_CLEAR_COST;
 }
 
@@ -751,7 +765,8 @@ export function moneyShort(state, tool) {
 // that has no other road than this one, or null when the road can go.
 export function roadIsNeeded(state, index) {
   const isRoad = (n) => state.tiles[n]?.type === 'road';
-  const stuck = neighbors(index).find((n) => state.tiles[n] && !isRoad(n) && !neighbors(n).some((m) => m !== index && isRoad(m)));
+  const stuck = neighbors(index).find((n) => state.tiles[n] && !isRoad(n)
+    && !blockOf(state, n).some((part) => neighbors(part).some((m) => m !== index && isRoad(m))));
   return stuck === undefined ? null : state.tiles[stuck].type;
 }
 
@@ -882,6 +897,7 @@ export function problemWith(state, tool, index) {
   if (tool === 'levelup') {
     const locked = lockedReason(state, tool);
     if (locked) return locked;
+    if (BUILDINGS[tile?.type]?.joins) return 'This is as big as it gets.';
     if (!NEXT_LEVEL[kindOf(tile?.type)]) return 'Only a windmill, water wheel, mine, farm, shop, park or factory can level up.';
     if (tile.owner !== state.current) return 'That belongs to the other player.';
     if (!isBuilt(state, tile)) return 'Wait until this is finished.';
@@ -893,7 +909,7 @@ export function problemWith(state, tool, index) {
   }
 
   const building = BUILDINGS[tool];
-  if (!building || building.from) return 'Pick something to build first.';
+  if (!building || building.from || building.joins) return 'Pick something to build first.';
   const locked = lockedReason(state, tool);
   if (locked) return locked;
   if (building.once && state.tiles.some((other) => other?.type === tool && other.owner === state.current)) return `Your city has its ${building.name} already.`;
@@ -1013,9 +1029,11 @@ export function act(state, tool, index, monthPart = 0) {
     money[state.current] -= priceOf(state, tool);
     return { ok: true, state: { ...state, tiles, money } };
   }
+  // A joined building goes all at once.
+  if (clearing) for (const part of blockOf(state, index)) tiles[part] = null;
   const from = tool === 'levelup' ? state.tiles[index].type : null;
   const type = from ? NEXT_LEVEL[from] : tool;
-  tiles[index] = clearing ? null : { type, owner: tool === 'road' ? null : state.current };
+  if (!clearing) tiles[index] = { type, owner: tool === 'road' ? null : state.current };
   if (from) tiles[index].from = from;
   const months = BUILDINGS[type] && monthsOf(state, type);
   if (months) {
@@ -1207,4 +1225,85 @@ export function groupProblem(state, indexes, index) {
   }
   const result = groupLevelUp(state, all);
   return result.ok ? null : result.reason;
+}
+
+// Joining: two buildings side by side, or four in a square, become one. Each tile stays a tile and keeps
+// its share; 'block' holds the top left tile. A join uses one build and cannot be split again.
+
+// The tiles of the building here: one, or all of a joined one.
+export function blockOf(state, index) {
+  const block = state.tiles[index]?.block;
+  if (block === undefined) return [index];
+  return [block, block + 1, block + COLS, block + COLS + 1].filter((n) => state.tiles[n]?.block === block);
+}
+
+export const joinType = (type, count) =>
+  Object.keys(BUILDINGS).find((id) => BUILDINGS[id].joins === type && BUILDINGS[id].tiles === count) ?? null;
+
+export const joinPrice = (state, type) => BUILDINGS[type].cost * (atNight(state) ? 2 : 1);
+
+// The joined building these tiles would make, or null: they must be side by side or a square, all the same
+// finished building of the current player, and not joined already.
+export function joinOf(state, indexes) {
+  const [a, b, c, d] = [...indexes].sort((x, y) => x - y);
+  const right = (n) => (n % COLS < COLS - 1 ? n + 1 : -1);
+  const square = indexes.length === 4 && b === right(a) && c === a + COLS && d === c + 1;
+  const pair = indexes.length === 2 && (b === right(a) || b === a + COLS);
+  if (!square && !pair) return null;
+  const type = state.tiles[a]?.type;
+  if (!type) return null;
+  const fits = indexes.every((n) => {
+    const tile = state.tiles[n];
+    return tile?.type === type && tile.owner === state.current && tile.block === undefined && isBuilt(state, tile);
+  });
+  return fits ? joinType(type, indexes.length) : null;
+}
+
+// Every way the building here can be joined now, squares first, then pairs, top left first.
+export function joinSpots(state, index) {
+  const row = Math.floor(index / COLS);
+  const col = index % COLS;
+  const spots = [];
+  for (const [wide, high] of [[2, 2], [2, 1], [1, 2]]) {
+    for (let top = row - high + 1; top <= row; top++) {
+      for (let left = col - wide + 1; left <= col; left++) {
+        if (top < 0 || left < 0 || top + high > ROWS || left + wide > COLS) continue;
+        const spot = [];
+        for (let y = top; y < top + high; y++) for (let x = left; x < left + wide; x++) spot.push(y * COLS + x);
+        if (joinOf(state, spot)) spots.push(spot);
+      }
+    }
+  }
+  return spots;
+}
+
+// Why these tiles cannot be joined now, or null if they can.
+export function joinProblem(state, indexes) {
+  if (state.over) return 'The game is over.';
+  const locked = lockedReason(state, 'levelup');
+  if (locked) return locked;
+  const type = joinOf(state, indexes);
+  if (!type) return 'Pick two side by side, or a square of four: your own finished houses, apartments or markets, all the same.';
+  if (state.buildsLeft < 1) return 'No builds left. You get more next year. Roads are still fine.';
+  if (state.money[state.current] < joinPrice(state, type)) return `Joining costs $${joinPrice(state, type)}.`;
+  return null;
+}
+
+export function join(state, indexes, monthPart = 0) {
+  const reason = joinProblem(state, indexes);
+  if (reason) return { ok: false, reason };
+  const type = joinOf(state, indexes);
+  const block = Math.min(...indexes);
+  const now = monthsPlayed(state);
+  const ready = now + monthsOf(state, type);
+  const tiles = state.tiles.slice();
+  for (const index of indexes) {
+    const { type: from, owner, moved, sad, glad } = tiles[index];
+    // The old buildings keep working until the big one is ready.
+    tiles[index] = { type, from, owner, block, start: now + monthPart, ready, ...(moved && { moved }), ...(sad && { sad }), ...(glad && { glad }) };
+  }
+  const cost = joinPrice(state, type);
+  const money = state.money.slice();
+  money[state.current] -= cost;
+  return { ok: true, type, cost, builds: 1, state: { ...state, tiles, money, buildsLeft: state.buildsLeft - 1 } };
 }

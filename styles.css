@@ -957,6 +957,10 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
 [data-theme="night"] .tile .iso-building { --win: #ffb020; --lit: #ffc933; }
 
 /* Mountains are the biggest thing on the map */
+/* A building made of four is drawn once, over all its tiles. */
+[data-view="iso"] .tile .big-sprite { width: 156%; bottom: -4%; }
+.tile:has(> svg.big-flat) { z-index: 1; }
+.tile svg.big-flat { position: absolute; left: 0; top: 0; width: 200%; height: 200%; }
 [data-view="iso"] .tile .mountain-sprite { width: 100%; bottom: 14%; }
 [data-view="iso"] .tile .mountain-sprite.mountain-low { width: 62%; }
 

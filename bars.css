@@ -272,6 +272,7 @@
   display: flex; align-items: center; gap: .5rem; box-sizing: border-box; width: max-content; max-width: calc(100% - .8rem);
   padding: .35rem .5rem .35rem .8rem; border: 2px solid var(--city); border-radius: 12px; background: var(--card); box-shadow: 0 3px 10px rgb(0 0 0 / .25);
 }
+.pick-bar { flex-wrap: wrap; }
 .pick-bar p { margin: 0; min-width: 0; font-size: .85rem; line-height: 1.25; }
 .pick-bar span { display: block; font-size: .75rem; }
 .pick-bar span:empty { display: none; }

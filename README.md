@@ -44,6 +44,9 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - Tap the level on your city card to see what each level opens and how to level up a building.
 - With Level Up chosen, **Pick several** levels up a group at once: tap the buildings, drag a line over them, or press
   and hold and then drag, up to as many as you have builds left. Each pays its own price and one Undo takes all back.
+- **Pick several** also joins two matching finished buildings side by side, or four in a square (**Pick the square of 4**
+  finds it), for one build. Two or four houses make a Terrace ($100, 12 people) or Courtyard ($200, 24), apartments a
+  Twin Tower ($150, 20) or Tower ($300, 40), markets a Market Hall ($150, 18 jobs) or Mall ($300, 36).
 - Level up your finished windmills, water wheels, mines, farms, shops, and parks. Each of these has four levels: level 2 costs $100, level 3 $160
   and level 4 $240, and each step is one build. Levels 3 and 4 open at city level 4. The plate in a building's corner has one
   notch for each level. The old building keeps working until the new one is ready. Factories level up once, to a Clean Factory, for $100. Level 2:

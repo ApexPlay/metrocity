@@ -47,6 +47,24 @@ const FITS = {
   terrain: (spot) => typeof spot?.water === 'boolean',
 };
 
+// A joined building missing a part is turned back into the buildings it was made of, so the save still opens.
+function repairBlocks(tiles) {
+  const whole = (index) => {
+    const { type, owner, block, start, ready } = tiles[index];
+    const size = BUILDINGS[type].tiles;
+    if (!size || !Number.isInteger(block)) return false;
+    const fits = (n) => ['type', 'owner', 'block', 'start', 'ready'].every((key) => tiles[n]?.[key] === { type, owner, block, start, ready }[key]);
+    const right = block % COLS < COLS - 1;
+    const shapes = size === 4 ? [right ? [0, 1, COLS, COLS + 1] : []] : [right ? [0, 1] : [], [0, COLS]];
+    return shapes.some((shape) => shape.some((step) => block + step === index) && shape.every((step) => fits(block + step)));
+  };
+  const broken = tiles.flatMap((tile, index) => (tile && (tile.block !== undefined || BUILDINGS[tile.type].joins) && !whole(index) ? [index] : []));
+  for (const index of broken) {
+    const { type, owner } = tiles[index];
+    tiles[index] = { type: BUILDINGS[type].joins ?? type, owner };
+  }
+}
+
 // game: { state, monthMs, scores, seen, eventYear, yearBook, name }. scores is the score log, seen the news already told.
 export function pack({ state, ...rest }) {
   const small = { ...state };
@@ -63,6 +81,7 @@ export function unpack(text) {
     // Games saved before the named maps had their own shape don't say which map they are on: all had the straight river.
     const state = { ...small, map: small.map ?? null };
     for (const name of MAPS) state[name] = grow(small[name] ?? [], FITS[name]); // Older saves have no terrain.
+    repairBlocks(state.tiles);
     // Cities saved before the extra challenges existed have neither.
     const { extras, salt } = state;
     state.extras = extras && typeof extras === 'object' && !Array.isArray(extras) ? extras : {};

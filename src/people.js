@@ -179,10 +179,11 @@ function paintPawn(ctx, look, pose, unit, line) {
 // Where a tile's upright picture (building, trees) is drawn in 2.5D, in the map's own units. A tile at (col, row)
 // on the turned map has its top corner at isoPoint(col, row); the picture is square, 78% as wide as the tile,
 // centred on it, and sits 24% of the tile's height above the tile's bottom. See `.iso-sprite` in styles.css.
-export function spriteBox(col, row) {
+// A joined building's picture is twice as big and stands around the far corner of its nearest tile.
+export function spriteBox(col, row, big = false) {
   const { x, y } = isoPoint(col, row);
-  const size = ISO.tw * 0.78;
-  return { x: x - size / 2, y: y + ISO.th * 0.76 - size, size };
+  const size = ISO.tw * 0.78 * (big ? 2 : 1);
+  return { x: x - size / 2, y: y + ISO.th * (big ? 1.04 : 0.76) - size, size };
 }
 
 // A building's picture as a small bitmap to rub people out with. Drawing the SVG itself every time would make the
@@ -445,7 +446,7 @@ export function createPeople(layer, roadIsClear, { frame, sprites = () => '', pi
         if (!sprite) continue;
         const outline = outlineOf(sprite);
         if (!outline.mask) continue;
-        const at = spriteBox(col, row);
+        const at = spriteBox(col, row, sprite.includes('big-sprite'));
         const left = at.x * k;
         const top = at.y * k;
         const extent = at.size * k;

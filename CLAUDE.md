@@ -119,6 +119,7 @@ There is nothing to install. Node 22 or newer is enough.
 - **Buildings take time.** A building does nothing until `isBuilt` says so. Roads are instant.
   While a building levels up, the old one keeps working, so ask `working` which type counts right now.
   Upgraded types have their own names: use `kindOf` to ask what kind a building is and `levelOf` for its level.
+  Joined buildings (two or four) keep one entry per tile, sharing `block`; anything that acts on a whole building goes through `blockOf`.
   A Clean Factory is still a factory: test `kindOf(type) === 'factory'`, never `type === 'factory'`. Only its smoke differs.
 - **Rule changes need tests** in `tests/game.test.js`. If you change costs, pay, or starting
   money, check that neither player gets an edge from going first or second.

@@ -64,7 +64,7 @@ test('a house with its road behind has a different picture, with a lamp at the e
 
 const ISO_BUILDINGS = ['house', 'duplex', 'cafe', 'bandstand', 'lumbermill', 'apartment', 'shop', 'market', 'bank', 'farm', 'greenhouse', 'school', 'library', 'clinic', 'townhall', 'factory', 'cleanfactory',
   'mine', 'deepmine', 'windmill', 'megaturbine', 'waterwheel', 'hydroplant', 'arcade', 'bazaar', 'orchard', 'estate', 'twinmine', 'grandmine', 'twinturbine', 'windpark', 'twinhydro', 'powerhouse',
-  'bakery', 'fire', 'police', 'post', 'watertower', 'cinema', 'dock', 'station'];
+  'bakery', 'fire', 'police', 'post', 'watertower', 'cinema', 'dock', 'station', 'terrace', 'twintower', 'markethall'];
 const FACES = ['front', 'side', 'up', 'left'];
 
 test('in 2.5D the wall away from the light is 20 to 30% darker', () => {
@@ -100,7 +100,7 @@ test('the mines and windmills look different for a road on each side in 2.5D', (
 });
 
 test('every building that can be placed has its own 2.5D drawing, not the flat picture', () => {
-  for (const type of Object.keys(BUILDINGS).filter((t) => !['road', 'park', 'grandpark', 'fountainpark', 'botanic'].includes(t))) {
+  for (const type of Object.keys(BUILDINGS).filter((t) => !['road', 'park', 'grandpark', 'fountainpark', 'botanic'].includes(t) && !(BUILDINGS[t].tiles === 4))) {
     assert.ok(ISO_BUILDINGS.includes(type), type);
     assert.ok(isoPicture(type).sprite.includes('class="cast-shadow"'), type);
   }

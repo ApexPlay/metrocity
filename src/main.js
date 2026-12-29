@@ -5,12 +5,12 @@ import { firstRoads, layoutOf } from './maps.js';
 import {
   BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COSTS, kindOf, levelOf, levelUpCost, MAP_SEEDS, MODES, yearsOf, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
-  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, groupLevelUp, groupProblem, groupStep, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
+  act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, groupLevelUp, groupProblem, groupStep, blockOf, join, joinOf, joinPrice, joinProblem, joinSpots, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
   tallyKey, hasExtra,
 } from './game.js';
 import { LAND_TOOLS, isWaterIn } from './terrain.js';
 import {
-  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT,
+  ISO, bridgeDeck, bridgeIso, extraOf, houseCoat, isoPicture, isBig, bigPicture, isoPoint, isoSlab, lampIso, land, landIso, meadow, meadowIso, menuDiorama, mountainIso, mountainPicture, parkEdge, parkEdgeIso, facing, isoFacing, isoRiver, picture, plants, tilePicture, plantsIso, resourceBadge, sign, waterIso, waterPicture, FACES, FOR_RENT,
 } from './art.js';
 import { cityMood, faceOf, forRent, landValue, moodOf, moodTip } from './mood.js';
 import { DEMAND_NOTES, demandHint, demandMood, shortClock } from './hud.js';
@@ -240,7 +240,8 @@ function cull(hide = true) {
   sight = lookAround();
   if (!sight) return;
   tiles.forEach((tile, index) => {
-    const off = !inSight(index);
+    // A joined building is drawn from one of its tiles, so it stays while any of them is in sight.
+    const off = !(state ? blockOf(state, index) : [index]).some(inSight);
     if (off === tile.hasAttribute('data-off') || (off && !hide)) return;
     tile.toggleAttribute('data-off', off);
     // A tile that was skipped while off screen (see renderTiles) is brought up to date as it comes into view.
@@ -288,7 +289,12 @@ $('map-frame').addEventListener('pointerdown', clearPeek, true);
 // Level Up for several: tiles are picked first and nothing is built until Level up is pressed.
 let picking = false;
 let picks = []; // Tile numbers, in the order they were picked. Never saved.
-const canPick = (index) => picks.includes(index) || !groupProblem(state, picks, index);
+// Why a tile can't be picked. Level Up has its limits, but anything that can be joined may be picked up to a square of four.
+function pickProblem(list, index) {
+  const reason = groupProblem(state, list.filter((i) => groupStep(state, i)), index);
+  return reason && list.length < Math.max(4, state.buildsLeft) && joinSpots(state, index).length ? null : reason;
+}
+const canPick = (index) => picks.includes(index) || !pickProblem(picks, index);
 function endPicking() {
   picking = false;
   picks = [];
@@ -305,13 +311,18 @@ function setPicking(on) {
   $('report').hidden = true;
   say(on ? 'Pick the buildings to level up, then press Level up.' : helpFor('levelup'));
 }
-const pickedWords = () => `${picks.length} of ${state.buildsLeft}, $${groupLevelUp(state, picks).cost}.`;
+function pickedWords() {
+  const group = groupLevelUp(state, picks);
+  if (group.ok) return `${picks.length} of ${state.buildsLeft}, $${group.cost}.`;
+  const type = joinOf(state, picks);
+  return type ? `Ready to join into ${withArticle(BUILDINGS[type].name)}.` : `${picks.length} picked.`;
+}
 function addPick(index, dragged = false) {
   if (picks.includes(index)) return;
-  const reason = groupProblem(state, picks, index);
+  const reason = pickProblem(picks, index);
   if (reason) {
     // A dragged line passes over anything else without a word, and only says when it reaches a limit.
-    if (!dragged || !groupProblem(state, [], index)) say(reason);
+    if (!dragged || !pickProblem([], index)) say(reason);
     return;
   }
   picks = [...picks, index];
@@ -330,7 +341,7 @@ function levelUpPicks() {
   const kept = [];
   let reason = null;
   for (const index of picks) {
-    const problem = groupProblem(state, kept, index);
+    const problem = pickProblem(kept, index);
     if (problem) reason = problem;
     else kept.push(index);
   }
@@ -356,6 +367,42 @@ function levelUpPicks() {
   playBuild('levelup');
   render();
 }
+// The squares of four around the tile picked last.
+const squaresHere = () => (picks.length ? joinSpots(state, picks.at(-1)).filter((spot) => spot.length === 4) : []);
+const samePicks = (spot) => spot.length === picks.length && spot.every((i) => picks.includes(i));
+// Picks the whole square, and the next one there is when pressed again.
+function pickSquare() {
+  const from = picks.at(-1);
+  const squares = squaresHere();
+  if (!squares.length) return;
+  const spot = squares[(squares.findIndex(samePicks) + 1) % squares.length];
+  picks = [...spot.filter((i) => i !== from), from];
+  say(`Square of 4 picked. ${pickedWords()}`);
+}
+// What a join gives: "24 people instead of 16".
+function joinGain(type) {
+  const { joins, tiles: count, people, jobs } = BUILDINGS[type];
+  const word = people ? 'people' : 'jobs';
+  return `${(people ?? jobs) * count} ${word} instead of ${BUILDINGS[joins][word] * count}`;
+}
+function joinPicks() {
+  const move = join(state, picks, monthMs / MONTH_MS);
+  if (!move.ok) {
+    say(move.reason);
+    return;
+  }
+  history = [...history, state].slice(-UNDO_STEPS);
+  bounced = [];
+  state = move.state;
+  held = false;
+  fresh = [...picks];
+  const tile = state.tiles[picks[0]];
+  endPicking();
+  message = `Joining into ${withArticle(BUILDINGS[move.type].name)}. It will be ready in ${readyMonth(tile)}.`;
+  if (!state.buildsLeft) message += ' No builds left, but you can still lay roads.';
+  playBuild('levelup');
+  render();
+}
 function renderPickUi() {
   if (picking && (state.over || tool !== 'levelup')) endPicking();
   const button = $('pick-btn');
@@ -369,13 +416,29 @@ function renderPickUi() {
   $('pick-count').textContent = group?.ok
     ? `${count} picked, $${group.cost}, ${count} build${count === 1 ? '' : 's'}`
     : `${count} picked`;
+  const notes = [];
   const houses = group?.ok ? picks.filter((index) => groupStep(state, index) === 'house') : [];
-  const home = houses.length ? group.state.tiles[houses[0]] : null;
-  const months = home ? home.ready - home.start : 0;
-  $('pick-note').textContent = home
-    ? `${houses.length} home${houses.length === 1 ? '' : 's'} will be empty for ${months} month${months === 1 ? '' : 's'}`
-    : '';
-  $('pick-go').disabled = !count;
+  if (houses.length) {
+    const home = group.state.tiles[houses[0]];
+    const months = home.ready - home.start;
+    notes.push(`${houses.length} home${houses.length === 1 ? '' : 's'} will be empty for ${months} month${months === 1 ? '' : 's'}`);
+  } else if (group && !group.ok && picks.every((index) => groupStep(state, index))) {
+    const builds = state.buildsLeft;
+    notes.push(builds && count > builds ? `Level up takes up to ${builds}, the builds you have left` : group.reason.replace(/\.$/, ''));
+  }
+  const type = count ? joinOf(state, picks) : null;
+  const joinButton = $('pick-join');
+  joinButton.hidden = !type;
+  if (type) {
+    const trial = join(state, picks);
+    const months = monthsOf(state, type);
+    joinButton.textContent = `Join into ${withArticle(BUILDINGS[type].name)}, $${joinPrice(state, type)}, 1 build`;
+    joinButton.disabled = !trial.ok;
+    notes.push(trial.ok ? `Join: ${joinGain(type)}, ready in ${months} months` : joinProblem(state, picks).replace(/\.$/, ''));
+  }
+  $('pick-note').textContent = notes.join('. ');
+  $('pick-go').disabled = !group?.ok;
+  $('pick-square').hidden = !squaresHere().length;
 }
 
 // Holding and dragging draws a line. The Bulldozer clears a line of roads (only roads, so a slip costs no
@@ -878,7 +941,7 @@ function helpFor(id) {
   }
   if (id === 'levelup') {
     const list = Object.keys(NEXT_LEVEL).filter((type) => levelOf(type) === 1).map(nameOf);
-    return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COSTS[0]} and 1 build. Levels 3 and 4 open at city level 4 and cost more. The old one keeps working until the new one is ready. Pick several (G) does more than one at once.`;
+    return `Tap a finished ${list.slice(0, -1).join(', ')} or ${list.at(-1)} to level it up for $${LEVEL_UP_COSTS[0]} and 1 build. Levels 3 and 4 open at city level 4 and cost more. The old one keeps working until the new one is ready. Pick several (G) does more than one at once, and joins two or four of a kind.`;
   }
   if (LAND_TOOLS[id]) return LAND_TOOLS[id].help;
   if (id === 'avenue') return AVENUE.help;
@@ -1040,6 +1103,9 @@ function tapTile(index) {
 
 function build(index) {
   $('report').hidden = true;
+  const parts = tool === 'clear' ? blockOf(state, index).length : 1;
+  if (parts > 1 && !problemWith(state, tool, index)
+    && !window.confirm(`Clear the whole ${BUILDINGS[state.tiles[index].type].name} for $${priceOf(state, tool, index)}?`)) return;
   const move = act(state, tool, index, monthMs / MONTH_MS);
   if (move.ok) {
     const before = stats(state, state.current);
@@ -1498,7 +1564,7 @@ function describeOpenings(before) {
   state.money.forEach((_, player) => people.inspect(player, fresh.filter((index) => state.tiles[index].owner === player && state.tiles[index].type !== 'road')));
   return state.money.map((_, player) => {
     const names = fresh
-      .filter((index) => state.tiles[index].owner === player)
+      .filter((index) => state.tiles[index].owner === player && (state.tiles[index].block ?? index) === index)
       .map((index) => BUILDINGS[state.tiles[index].type].name.toLowerCase());
     const more = supply(state, player).supplied - supply(before, player).supplied;
     // Mines are shared, so a city can get this bonus from what the other one opened.
@@ -2343,8 +2409,9 @@ function renderTile(element, index) {
   const pickAt = picks.indexOf(index);
   // While picking, houses count too. Only what is quick to check is here: limits are told when a tile is tapped.
   const allowed = picking
-    ? pickAt >= 0 || (state.buildsLeft > 0 && Boolean(groupStep(state, index)) && state.tiles[index].owner === state.current
+    ? pickAt >= 0 || (state.buildsLeft > 0 && ((Boolean(groupStep(state, index)) && state.tiles[index].owner === state.current
       && isBuilt(state, state.tiles[index]) && (levelOf(state.tiles[index].type) < 2 || cityLevel(state, state.current) >= 4))
+      || joinSpots(state, index).length > 0))
     : !problemWith(state, tool, index);
   const hill = Boolean(state.mountains[index]?.hill);
   const showGhost = !picking && allowed && index === hovered && !LAND_TOOLS[tool];
@@ -2407,7 +2474,7 @@ function renderTile(element, index) {
   const atWork = working(state, tile);
   const waiting = tile && !atWork;
   // Same as residents(): a home counts people only once it is built.
-  const people = isHome(tile) && isBuilt(state, tile) ? size : 0;
+  const people = residents(state, index);
   const classes = ['tile'];
   if (alt) classes.push('alt');
   if (hill) classes.push('hill');
@@ -2473,9 +2540,17 @@ function renderTile(element, index) {
   // Under construction: a faint plan of the building, with the finished part drawn over it.
   const site = (plan, rising) => `<span class="site"><span class="dirt">${SITE_DIRT}</span><span class="plan">${plan}</span><span class="rising">${
     rising}</span><span class="scaffold">${SITE_SCAFFOLD}</span></span>`;
-  const count = isHome(tile) && !waiting ? `<b>${people}</b>` : '';
+  const parts = blockOf(state, index);
+  const big = Boolean(tile) && isBig(shown);
+  // The big picture is drawn from one tile: the top left one, or in 2.5D the one nearest the viewer.
+  const depth = (n) => rotateCell(Math.floor(n / COLS), n % COLS, turn, COLS).reduce((sum, at) => sum + at, 0);
+  const anchor = !big || index === (view === 'iso' ? parts.reduce((best, n) => (depth(n) > depth(best) ? n : best)) : parts[0]);
+  const allPeople = parts.length > 1 ? parts.reduce((sum, n) => sum + residents(state, n), 0) : people;
+  const count = isHome(tile) && !waiting && anchor ? `<b>${big ? allPeople : people}</b>` : '';
   // A finished home shows how its family feels, and an empty one that it is for rent.
-  const mood = isHome(tile) && !waiting ? moodOf(state, index) : null;
+  const mood = isHome(tile) && !waiting && anchor ? moodOf(state, index) : null;
+  // The old buildings stand in scaffolding while they are being joined.
+  const works = tile?.block !== undefined && !isBuilt(state, tile) ? `<span class="site"><span class="scaffold">${SITE_SCAFFOLD}</span></span>` : '';
   const rent = mood !== null && forRent(state, index);
   const feeling = mood === null ? '' : `<span class="mood mood-${faceOf(mood)}" aria-hidden="true">${FACES[faceOf(mood)]}</span>${
     rent ? `<span class="for-rent" aria-hidden="true">${FOR_RENT}</span>` : ''}`;
@@ -2484,10 +2559,11 @@ function renderTile(element, index) {
   let nextHtml;
   if (view === 'iso') {
     const ground = wet ? waterIso(index, flows, narrow, shade) : mountain ? mountainIso(index, builtBehind || hill) : kind ? landIso(kind) : tile ? '' : plant ? plantsIso(plant, index, quiet) : meadowIso(index, quiet);
-    const art = tile ? cached('iso', isoPicture, shown, isoLinks, size, isoFace, isoWater, coatOf(shown, index), lanes || extraOf(shown, state.upgrades[tile.owner])) : { ground: '', sprite: '' };
+    const art = !tile ? { ground: '', sprite: '' } : big ? { ground: '', sprite: anchor ? bigPicture(shown, true) : '' }
+      : cached('iso', isoPicture, shown, isoLinks, size, isoFace, isoWater, coatOf(shown, index), lanes || extraOf(shown, state.upgrades[tile.owner]));
     const bridge = wet && tile?.type === 'road' && !waiting ? BRIDGE_ISO[(turn + deckTurn) % 2] : null;
     const lamp = tile?.type === 'road' && !waiting && !wet && (row + col) % 4 === 0 ? lampIso(isoLinks) : '';
-    const body = waiting ? site(art.ground + art.sprite, art.sprite) : (bridge ? bridge.under : '') + art.ground + art.sprite + (bridge ? bridge.over : '') + lamp;
+    const body = waiting ? site(art.ground + art.sprite, art.sprite) : (bridge ? bridge.under : '') + art.ground + art.sprite + (bridge ? bridge.over : '') + lamp + works;
     const ghostArt = showGhost ? cached('iso', isoPicture, offered, isoLinks, 4, isoFace, isoWater, coatOf(offered, index), ghostExtra()) : null;
     const ghost = showGhost
       ? `<span class="ghost${offered === 'road' ? ' ghost-ground' : ''}" data-player="${state.current}" aria-hidden="true">${ghostArt.ground}${ghostArt.sprite}</span>`
@@ -2498,8 +2574,8 @@ function renderTile(element, index) {
     if (wet) classes.push('water');
     sprites[index] = '';
     const ground = wet ? waterPicture(index, flows, narrow, shade) : mountain ? mountainPicture(index) : kind ? land(kind) : tile ? '' : plant ? plants(plant, index, quiet) : meadow(index, quiet);
-    const art = tile ? (wet && tile.type === 'road' ? bridgeDeck(links) : cached('flat', tilePicture, shown, links, size, face, '', coatOf(shown, index), lanes || extraOf(shown, state.upgrades[tile.owner]))) : '';
-    const picked = waiting ? site(art, art) : art;
+    const art = big ? (anchor ? bigPicture(shown, false) : '') : tile ? (wet && tile.type === 'road' ? bridgeDeck(links) : cached('flat', tilePicture, shown, links, size, face, '', coatOf(shown, index), lanes || extraOf(shown, state.upgrades[tile.owner]))) : '';
+    const picked = waiting ? site(art, art) : art + works;
     const ghost = showGhost
       ? `<span class="ghost" data-player="${state.current}" aria-hidden="true">${wet && tool === 'road' ? bridgeDeck(links) : cached('ghost', ghostPicture, offered, links, 4, face, '', 0, ghostExtra())}</span>`
       : '';
@@ -2519,13 +2595,13 @@ function renderTile(element, index) {
   const labelTile = tile
     ? (wet && tile.type === 'road' ? 'Bridge' : lanes ? AVENUE.name : BUILDINGS[shown].name)
     : (wet ? (state.terrain?.[index] ? 'Pond water' : 'River water') : hill ? 'Hill' : mountain ? 'Mountain' : kind ? LAND[kind].name : plant ? (classes.includes('young') ? 'Young trees' : PLANTS[plant].name) : 'Empty land');
-  let label = labelTile;
+  let label = parts.length > 1 ? `${labelTile}, part ${parts.indexOf(index) + 1} of ${parts.length}` : labelTile;
   if (tile && kind) label += ` on ${LAND[kind].name.toLowerCase()}`;
   else if (kind && !mountain && !wet) label += `, ${landTip(kind).split(': ')[1].slice(0, -1)}`;
   if (tile && levelOf(shown) > 1) label += `, level ${levelOf(shown)} of ${kindOf(shown) === 'factory' ? 2 : 4}`;
   if (waiting) label += `, being built, ready in ${readyMonth(tile)}`;
   else if (tile && !isBuilt(state, tile)) label += `, becoming ${withArticle(nameOf(tile.type))}, ready in ${readyMonth(tile)}`;
-  else if (isHome(tile)) label += `, ${people} people`;
+  else if (isHome(tile)) label += parts.length > 1 ? `, ${allPeople} people in all` : `, ${people} people`;
   if (mood !== null) label += `, ${faceOf(mood)}, mood ${mood}${rent ? ', for rent' : ''}`;
   const withered = wither(state, index);
   if (withered > 0) label += withered < 1 ? ', withering' : ', withered';
@@ -3029,6 +3105,8 @@ $('night-toggle').addEventListener('click', toggleNight);
 $('sound-toggle').addEventListener('click', toggleSound);
 $('upgrade-btn').addEventListener('click', doUpgrade);
 $('pick-btn').addEventListener('click', () => setPicking(!picking));
+$('pick-join').addEventListener('click', joinPicks);
+$('pick-square').addEventListener('click', pickSquare);
 $('pick-go').addEventListener('click', levelUpPicks);
 $('pick-cancel').addEventListener('click', () => setPicking(false));
 $('zoom-in').addEventListener('click', () => setTilePx(tilePx * 1.25));

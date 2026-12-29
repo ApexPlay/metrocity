@@ -7,7 +7,7 @@ B) join a square of matching buildings into one large building.
 | Release | What the player gets | Version |
 | --- | --- | --- |
 | A. Level Up several | Pick up to as many buildings as you have builds left, pay once, all start together | next free y |
-| B. Join four | A 2x2 square of the same homes or markets becomes one big building | next free y after A |
+| B. Join two or four | Two side by side, or a 2x2 square, of the same homes or markets become one building | built, 1.44.0 |
 
 Ship A first. B reuses its picking. Start each from an up to date `origin/main`: land tools, scenarios
 and car turns also change `src/main.js`. Line numbers are left out on purpose; search for the function names.
@@ -105,6 +105,24 @@ keyboard only, one Undo.
 ---
 
 ## Release B: Join four
+
+**Built in 1.44.0, together with joining two**, which was asked for later:
+
+| Two of (side by side, either way) | Become | Price | Months | Two before | Joined |
+| --- | --- | --- | --- | --- | --- |
+| House | Terrace | $100 | 3 | 8 people | 12 people |
+| Apartment | Twin Tower | $150 | 4 | 16 people | 20 people |
+| Market | Market Hall | $150 | 3 | 14 jobs | 18 jobs |
+
+Pairs keep the same storage (a share per tile plus `block`), and each tile draws its own half with its own people badge.
+Where the build differs from the text below:
+
+- "Arcade" was taken by the Shopping Arcade level of a market, so the pair of markets is a Market Hall.
+- One `join(state, tiles)` covers both sizes, and `joins` and `tiles` sit on the entry in `BUILDINGS`.
+- **Pick the square of 4** goes by the last picked building only.
+- Hover and focus outlines stay on one tile. Extras such as Gardens and Rooftop are not drawn on joined buildings.
+- A joined building has no turned versions: it looks the same from every side of the map.
+- No bot comparison was run, so the balance risk below is still open.
 
 ### Rules
 

@@ -435,3 +435,5 @@ Release 1 goes first and alone. After it:
 - Multi-level land heights, hand-drawn pipes and hand-drawn bus lines
 - Showing the 2 player button again
 - Changing scores, goals or maps of games that use no extras
+
+Joined buildings (1.44.0): anything that closes or powers a building, not a tile, must go through `blockOf`, so all its tiles act together.
