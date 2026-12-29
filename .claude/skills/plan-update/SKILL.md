@@ -37,8 +37,9 @@ Work in a git worktree, as `CLAUDE.md` describes, and write `docs/plans/<short-n
 Leave out sections that have nothing to say. Split the plan into steps if it is too big for
 one pull request, with the game playable after each step.
 
-Check the plan against the guidelines in `CLAUDE.md`, above all that it suits players under
-13, collects nothing about them, and works in both modes.
+Check the plan against the guidelines in `CLAUDE.md`, above all that it suits players
+around 13 (able to handle real choices and numbers) and younger children too, collects nothing
+about them, and works in both modes.
 
 ## 4. Hand it over
 

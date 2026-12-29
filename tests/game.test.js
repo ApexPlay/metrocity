@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BUILDINGS, BUILDS_PER_TURN, CLEAR_COST, COLS, GRIND_PAY, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, ORES, ORE_ODDS, PATCH_DISTANCE, PATCH_SPACING, RIVER_COL, ROWS, SECONDS_PER_MONTH, STAR_GOALS, SUPPLY_BONUS, UPGRADES,
-  START_MONEY, START_YEAR, UPGRADE_COST, act, advanceMonth, buyUpgrade, canAfford, costOf, currentEvent, demand, incomeBreakdown, endTurn, grinding, homeSize, isBuilt, isWater, makeLand, makeMountains, landTip, nextFactorySupplied,
+  BRIDGE_CLEAR_COST, ROAD_CLEAR_COST, chance, hasExtra, priceOf, START_MONEY, START_YEAR, UPGRADE_COST, act, advanceMonth, buyUpgrade, canAfford, costOf, currentEvent, demand, incomeBreakdown, endTurn, grinding, homeSize, isBuilt, isWater, makeLand, makeMountains, landTip, nextFactorySupplied,
   CITY_LEVELS, PLANTS, WITHER_MONTHS, cityLevel, lockedReason, moneyShort, refreshLevels, harmsGreenery, makePlants, milestones, statusTip, monthsLeft, neighbors, newGame, plantAt, problemWith, progress, reach, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working,
 } from '../src/game.js';
 
@@ -68,11 +68,10 @@ test('a new road opens up land beside it', () => {
   assert.equal(problemWith(state, 'house', at(ROAD_ROW - 2, 3)), null);
 });
 
-test('players can clear their own buildings but not roads or the other city', () => {
+test('players can clear their own buildings but not the other city', () => {
   const state = withTiles(newGame('duo'), [[ROAD_ROW - 1, 0, 'house', 0], [ROAD_ROW - 1, 1, 'house', 1]]);
   assert.equal(must(act(state, 'clear', at(ROAD_ROW - 1, 0))).tiles[at(ROAD_ROW - 1, 0)], null);
   assert.match(problemWith(state, 'clear', at(ROAD_ROW - 1, 1)), /other player/);
-  assert.match(problemWith(state, 'clear', at(ROAD_ROW, 0)), /shared/);
 });
 
 test('parks and factories change nearby homes, up to a limit, whoever owns them', () => {
@@ -887,7 +886,7 @@ test('the dock numbers the tools of each tab from 1, and no number is a zoom key
   assert.ok(src.includes('const toolNumber ='), 'the dock labels come from the tab position');
   assert.ok(!src.includes('TOOL_KEYS'), 'the old global key list is gone');
   const tabs = [...src.matchAll(/\{ id: '(\w+)', label: '\w+', tools: \[([^\]]*)\]/g)];
-  assert.equal(tabs.length, 5);
+  assert.equal(tabs.length, 6);
   for (const [, , list] of tabs) assert.ok(list.split(',').filter(Boolean).length <= 9);
   assert.ok(src.includes('const TOOLS = TOOL_TABS.flatMap('), 'the cards stand in tab order');
   const listed = tabs.flatMap(([, , list]) => list.split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean));
@@ -965,4 +964,51 @@ test('a duplex, cafe, bandstand and lumber mill follow their own rules', () => {
   for (const tool of ['duplex', 'bandstand', 'lumbermill']) {
     assert.match(problemWith({ ...wood(4), levels: [1] }, tool, spot), /unlocks at city level 2/);
   }
+});
+
+test('the bulldozer uses no build', () => {
+  const state = { ...withTiles(newGame('solo'), [[ROAD_ROW - 1, 0, 'house']]), buildsLeft: 0 };
+  const after = must(act(state, 'clear', at(ROAD_ROW - 1, 0)));
+  assert.equal(after.buildsLeft, 0);
+  assert.equal(after.money[0], state.money[0] - CLEAR_COST);
+});
+
+test('a road or bridge can be cleared, and costs its own price', () => {
+  const state = newGame('solo');
+  const after = must(act(state, 'clear', at(ROAD_ROW, 0)));
+  assert.equal(after.tiles[at(ROAD_ROW, 0)], null);
+  assert.equal(after.money[0], state.money[0] - ROAD_CLEAR_COST);
+  assert.equal(priceOf(state, 'clear', at(ROAD_ROW, RIVER_COL)), BRIDGE_CLEAR_COST);
+  assert.equal(must(act(state, 'clear', at(ROAD_ROW, RIVER_COL))).money[0], state.money[0] - BRIDGE_CLEAR_COST);
+});
+
+test('the only road of a building, of either city, stays, and so does the last road', () => {
+  for (const owner of [0, 1]) {
+    const state = withTiles(newGame('duo'), [[ROAD_ROW - 1, 3, 'house', owner]]);
+    assert.match(problemWith(state, 'clear', at(ROAD_ROW, 3)), /house needs this road\. Build another road beside it first\./i);
+    const second = withTiles(state, [[ROAD_ROW - 2, 3, 'road']]);
+    assert.equal(problemWith(second, 'clear', at(ROAD_ROW, 3)), null);
+  }
+  const bare = newGame('solo');
+  const lone = { ...bare, tiles: bare.tiles.map((tile, i) => (i === at(ROAD_ROW, 0) ? tile : null)) };
+  assert.match(problemWith(lone, 'clear', at(ROAD_ROW, 0)), /last road/);
+});
+
+test('building and then clearing never earns money, and leaves the old state for Undo', () => {
+  const start = newGame('solo');
+  const built = must(act(start, 'house', at(ROAD_ROW - 1, 0)));
+  const copy = structuredClone(built);
+  const cleared = must(act(built, 'clear', at(ROAD_ROW - 1, 0)));
+  assert.ok(cleared.money[0] < built.money[0] && built.money[0] < start.money[0]);
+  assert.deepEqual(built, copy);
+});
+
+test('chance is repeatable, and extras are off unless chosen', () => {
+  const state = newGame('solo', 7, { salt: 99 });
+  assert.equal(chance(state, 5), chance(newGame('solo', 7, { salt: 99 }), 5));
+  assert.notEqual(chance(state, 5), chance({ ...state, salt: 100 }, 5));
+  assert.notEqual(chance(state, 5), chance(state, 5, 1));
+  assert.ok(chance(state, 5) >= 0 && chance(state, 5) < 1);
+  assert.equal(hasExtra(state, 'anything'), false);
+  assert.equal(hasExtra(newGame('solo', 7, { extras: { anything: true } }), 'anything'), true);
 });

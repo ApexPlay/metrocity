@@ -2377,7 +2377,7 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
   .hud-open > .panel .message { -webkit-line-clamp: none; height: auto; min-height: 46px; }
   .game > .panel .upgrade-btn { height: 46px; }
 
-  .game > .panel .tool-tabs { grid-template-columns: repeat(5, auto); gap: .3rem; }
+  .game > .panel .tool-tabs { grid-template-columns: repeat(6, auto); gap: .2rem; }
   .game > .panel .tool-tab { min-height: 0; height: 41px; padding: 0 .2rem; font-size: .84rem; position: relative; }
   .game > .panel .tool-tab::after { content: ""; position: absolute; inset: -2px -2px -5px; }
 

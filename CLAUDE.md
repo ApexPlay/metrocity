@@ -84,12 +84,13 @@ There is nothing to install. Node 22 or newer is enough.
 - `src/streets.js` works out who works where and how they walk there, as pure functions.
 - `src/people.js` moves and draws the people on the sidewalks. They never change the rules.
 - `src/art.js` holds the tile pictures, as inline SVG: buildings, terrain, trees, mountains and small props.
-- `tests/` covers the rules. `scripts/` holds the local server and the file checks.
+- `tests/` covers the rules; `tests/balance.test.js` checks that scripted towns still score the same, and `tests/fixtures/` holds old saves that must keep opening. `scripts/` holds the local server and the file checks.
 - `docs/plans/` holds update plans written by `/plan-update`.
 
 ## Guidelines
 
-- **Players are under 13.** No violence, scary or adult content, profanity, gambling, or ads.
+- **Players are around 13.** Treat them as able to handle real choices and numbers, and keep it
+  suitable for younger children too. No violence, scary or adult content, profanity, gambling, or ads.
   Messages are kind, also when a player loses or makes a mistake.
 - **Players stay private.** No accounts, names, chat, tracking, or requests to other sites.
 - **Both modes always work.** Test every change in 1 player and 2 player games.

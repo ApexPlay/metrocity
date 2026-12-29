@@ -78,9 +78,13 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
   Only a farm fits on crops, and only a mine on coal or iron. Both need a road next to them, and roads go around patches.
 - A coal mine and an iron mine together earn a factory $60 a year extra. Two factories need two of each mine.
   With 2 players the cities share: every pair of mines supplies one factory in each city, whoever built them.
-- A random map also has 42 mountains; named maps have their own number and places. Nothing can be built on them, not even a road, until someone picks Clear and
+- A random map also has 42 mountains; named maps have their own number and places. Nothing can be built on them, not even a road, until someone picks the Bulldozer and
   demolishes them for $40. That works without a road, doesn't use up a build, and can't be undone. About 1 in 4 has
   copper ($10), silver ($20), or gold ($30) inside. Every patch can be reached without demolishing.
+- The **Bulldozer** is in the **Land** tab. It never uses up a build and gives no money back. It clears your own
+  building for $10, a road for $5 or a bridge for $10. It won't clear a road that some building needs (the other
+  city's too), or the last road on the map. Hold and drag to clear a line of roads. A building that took 4 months or more asks
+  first. On a phone, the first tap marks and the second tap clears.
 - A demand meter shows whether your town wants more homes, shops, or factories. It counts what is still being built.
 - The view starts close up on your town. With a building picked, the spots it fits are bright. Point at one (on a phone, press and hold it) to see what it costs and gives. The demand meter also says in words what your town wants.
 - Build cards show a picture, a short name, and a price or a lock and a level. Point at a card, a number or a demand bar (on a phone, press and hold it) to read its name and what it does.
@@ -101,7 +105,7 @@ Run `npm start` (Node 22 or newer, nothing to install) and open http://localhost
 - When a timed game ends, **Keep playing** carries on with the same city. The stars or the winner stay.
 - The city is saved on this device at the end of every turn and when you leave the page. **Continue** on the start screen opens it again, and a new game asks before replacing it.
 
-Keys: arrows move around the map, Enter builds, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up, and `Backspace` picks Clear. Use the **Town / Work / Civic / Fun** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
+Keys: arrows move around the map, Enter builds, `Z` (or `Ctrl+Z`) undoes, and `1` to `9` pick the tool with that number in the open tab, `U` picks Level Up, and `Backspace` picks the Bulldozer. Use the **Town / Work / Civic / Fun / Land** tabs to switch tool groups and **Upgrades** for the skill tree, **End year / End turn** to finish early, and the toggles under **Menu** for `Flat` / `2.5D` or `SFX` / `Muted`. Tap any existing building to inspect it.
 
 ## Work on it
 

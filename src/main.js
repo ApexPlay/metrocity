@@ -3,7 +3,7 @@
 
 import { firstRoads, layoutOf } from './maps.js';
 import {
-  BUILDINGS, CITY_LEVELS, CLEAR_COST, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
+  BUILDINGS, CITY_LEVELS, COLS, LAND, LEVEL_UP_COST, MAP_SEEDS, MODES, MONTHS, MOUNTAINS, NEXT_LEVEL, PLANTS, RIVER_COL, ROAD_CLEAR_COST, ROWS, SECONDS_PER_MONTH, STAR_GOALS, START_YEAR, UNLOCKS, UPGRADES, usesBuild,
   buildsPerTurn, monthsOf, reachOf, supplyBonus, houseUpgradePrice, isPark, jobsOf, priceOf, stepsOf, upgradeOwned, upgradePrice, upgradeRival,
   act, advanceMonth, buyUpgrade, finishGame, keepPlaying, canAfford, cityLevel, costOf, currentEvent, demand, grinding, incomeBreakdown, harmsGreenery, homeSize, isBuilt, isHome, isWater, lockedReason, milestones, monthsLeft, newGame, plantAt, problemWith, progress, residents, result, stats, supply, upgradeHouse, whenFinished, wither, working, moneyShort, statusTip, unlockLevel, landTip, nextFactorySupplied,
 } from './game.js';
@@ -34,16 +34,17 @@ const SAVE_KEY = 'metrocity-save';
 const UNDO_STEPS = 30;
 const LENGTH_KEY = 'metrocity-length';
 const EXTRA_KEYS = { u: 'levelup', Backspace: 'clear' }; // Level Up and Clear also keep their own keys.
-const TOOL_NAMES = { clear: 'Clear', levelup: 'Level Up' };
+const TOOL_NAMES = { clear: 'Bulldozer', levelup: 'Level Up' };
 const toolName = (id) => TOOL_NAMES[id] ?? BUILDINGS[id].name;
 // One word under each build card. A card without an entry uses its own name.
-const CARD_NAMES = { townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station' };
+const CARD_NAMES = { clear: 'Dozer', townhall: 'Hall', levelup: 'Upgrade', waterwheel: 'Wheel', lumbermill: 'Lumber', fire: 'Fire', police: 'Police', post: 'Post', watertower: 'Tower', cinema: 'Movies', dock: 'Dock', station: 'Station' };
 const cardName = (id) => CARD_NAMES[id] ?? toolName(id);
 const TOOL_TABS = [
   { id: 'town', label: 'Town', tools: ['road', 'house', 'duplex', 'apartment', 'shop', 'cafe', 'bakery', 'bank'] },
   { id: 'work', label: 'Work', tools: ['factory', 'farm', 'mine', 'windmill', 'waterwheel', 'lumbermill', 'levelup'] },
-  { id: 'civic', label: 'Civic', tools: ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower', 'clear'] },
+  { id: 'civic', label: 'Civic', tools: ['school', 'library', 'clinic', 'townhall', 'fire', 'police', 'post', 'watertower'] },
   { id: 'fun', label: 'Fun', tools: ['park', 'bandstand', 'cinema', 'dock', 'station'] },
+  { id: 'land', label: 'Land', tools: ['clear'] },
   { id: 'upgrades', label: 'Upgrades', tools: [] }, // Shows the skill tree instead.
 ];
 // Upgraded buildings have no button of their own: the Level Up tool makes them.
@@ -84,6 +85,8 @@ let turn = 0; // Quarter turns the 2.5D camera has moved. Only the drawing turns
 let focused = 0;
 let hovered = null;
 let peeked = null; // The spot a press and hold is previewing on a touch screen.
+let marked = null; // The spot the Bulldozer will clear on the next tap.
+let lastPointer = 'mouse';
 let fresh = []; // Tiles that just changed, which pop into view.
 let bounced = [];
 let carsKey = '';
@@ -157,7 +160,7 @@ const tiles = Array.from({ length: COLS * ROWS }, (_, index) => {
   tile.type = 'button';
   tile.addEventListener('click', () => {
     if (hold.swallowClick() || justDragged) return;
-    build(index);
+    tapTile(index);
   });
   tile.addEventListener('focus', () => {
     moveFocus(index);
@@ -168,7 +171,9 @@ const tiles = Array.from({ length: COLS * ROWS }, (_, index) => {
     if (hovered === index && peeked !== index) setHovered(null);
   });
   tile.addEventListener('pointerdown', (event) => {
+    lastPointer = event.pointerType;
     if (event.pointerType === 'touch') hold.down(index, event.clientX, event.clientY);
+    else if (event.button === 0) startLine(index);
   });
   $('map').append(tile);
   return tile;
@@ -240,6 +245,10 @@ const hold = createHold({
   onHold(index) {
     if (!state || !buildPreview(state, tool, index)) return false;
     peeked = index;
+    if (tool === 'clear') {
+      marked = index;
+      startLine(index, true);
+    }
     setHovered(index);
     renderTile(tiles[index], index);
     updateRangeHighlight();
@@ -254,6 +263,73 @@ function clearPeek() {
   if (hovered === index) setHovered(null);
 }
 $('map-frame').addEventListener('pointerdown', clearPeek, true);
+
+// Holding and dragging with the Bulldozer clears a line of roads. Only roads, so a slip costs no building.
+let line = null;
+function startLine(index, touch = false) {
+  line = state && !state.over && tool === 'clear' && state.tiles[index]?.type === 'road'
+    ? { last: index, used: false, saved: false, touch }
+    : null;
+}
+function dragLine(index) {
+  let [row, col] = [Math.floor(line.last / COLS), line.last % COLS];
+  const [toRow, toCol] = [Math.floor(index / COLS), index % COLS];
+  if (!line.used) clearRoad(line.last);
+  line.used = true;
+  // One step at a time, so a quick drag leaves no gaps.
+  while (row !== toRow || col !== toCol) {
+    if (Math.abs(toRow - row) >= Math.abs(toCol - col)) row += Math.sign(toRow - row);
+    else col += Math.sign(toCol - col);
+    clearRoad(row * COLS + col);
+  }
+  line.last = index;
+}
+function clearRoad(index) {
+  if (state.tiles[index]?.type !== 'road') return;
+  const move = act(state, 'clear', index, monthMs / MONTH_MS);
+  if (!move.ok) {
+    if (message === move.reason) return;
+    message = move.reason;
+    render();
+    return;
+  }
+  // One Undo brings the whole line back.
+  if (!line.saved) history = [...history, state].slice(-UNDO_STEPS);
+  line.saved = true;
+  bounced = changedHomes(state, move.state);
+  state = move.state;
+  held = false;
+  fresh = [index];
+  marked = null;
+  message = 'Road cleared.';
+  playBuild('clear');
+  render();
+}
+window.addEventListener('pointermove', (event) => {
+  if (!line) return;
+  const under = document.elementFromPoint(event.clientX, event.clientY)?.closest('.tile');
+  const index = under ? tiles.indexOf(under) : -1;
+  if (index >= 0 && index !== line.last) dragLine(index);
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  window.addEventListener(type, () => {
+    if (line?.used) {
+      justDragged = true;
+      setTimeout(() => { justDragged = false; }, 0);
+    }
+    line = null;
+  });
+}
+// A held finger that draws a line must not scroll the map too. A touch keeps aiming at the piece it started on,
+// and the preview redraws that piece, so listen on the piece itself and not on the map around it.
+function stopScroll(event) {
+  if (line?.touch) event.preventDefault();
+}
+// Also on the map, so that the browser knows from the start that a move here may be stopped.
+$('map-frame').addEventListener('touchmove', stopScroll, { passive: false });
+$('map-frame').addEventListener('touchstart', (event) => {
+  event.target.addEventListener('touchmove', stopScroll, { passive: false });
+}, { passive: true });
 $('map-frame').addEventListener('pointermove', (event) => hold.move(event.clientX, event.clientY));
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, hold.cancel);
 $('map-frame').addEventListener('scroll', hold.cancel, { passive: true });
@@ -409,7 +485,7 @@ const mapButtons = MAP_SEEDS.map((m) => {
 
 function start(mode, noEnd = endless, name = $('town-name').value) {
   const seed = selectedMap.seed ?? Math.floor(Math.random() * 2 ** 32);
-  const game = newGame(mode, seed, { endless: noEnd, map: selectedMap.seed === null ? null : selectedMap.id });
+  const game = newGame(mode, seed, { endless: noEnd, map: selectedMap.seed === null ? null : selectedMap.id, salt: Math.floor(Math.random() * 2 ** 32) });
   open({ state: game, monthMs: 0, scores: newScoreLog(game.money.length), seen: [], eventYear: null, name: cleanName(name) });
 }
 
@@ -428,6 +504,7 @@ function open(game, saved = false) {
   activeTab = 'town';
   hovered = null;
   peeked = null;
+  marked = null;
   selectedHouse = null;
   fresh = [];
   bounced = [];
@@ -579,7 +656,7 @@ function showMenu() {
 }
 
 // What the info box says after switching tabs. It only talks about the cards in view.
-const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun and travel: parks, music, movies, boats and trains.', upgrades: 'Pick an upgrade for your city.' };
+const TAB_PROMPT = { town: 'Pick a road, home, shop or bank to place.', work: 'Pick a workplace to build.', civic: 'Pick a civic building to place.', fun: 'Fun and travel: parks, music, movies, boats and trains.', land: 'Pick the bulldozer to clear buildings, roads and mountains.', upgrades: 'Pick an upgrade for your city.' };
 function tabMessage(tab) {
   if (!state || state.over) return message;
   if (TAB_OF[tool] === tab) return helpFor(tool);
@@ -592,7 +669,7 @@ function nameOf(type) {
 
 function helpFor(id) {
   if (id === 'clear') {
-    return `Removes one of your own buildings for $${CLEAR_COST}, or a mountain for $${MOUNTAINS.cost}. A mountain doesn't use up a build, but can't be undone.`;
+    return `Clears your own building for $10, a road for $${ROAD_CLEAR_COST}, a bridge for $10 or a mountain for $${MOUNTAINS.cost}. It does not use up a build, and no money comes back.`;
   }
   if (id === 'levelup') {
     const list = Object.keys(NEXT_LEVEL).map(nameOf);
@@ -605,6 +682,7 @@ function helpFor(id) {
 
 function pickTool(id) {
   clearPeek();
+  marked = null;
   tool = id;
   activeTab = TAB_OF[id] ?? activeTab;
   const locked = id !== 'clear' && !state.over && lockedReason(state, id);
@@ -673,11 +751,16 @@ let highlighted = [];
 
 function updateRangeHighlight() {
   highlighted.forEach((el) => {
-    el.classList.remove('range-good', 'range-bad', 'gain-glow', 'harm-glow');
+    el.classList.remove('range-good', 'range-bad', 'gain-glow', 'harm-glow', 'doomed');
     el.querySelectorAll('.delta-badge').forEach((b) => b.remove());
   });
   highlighted = [];
   if (!state || state.over || hovered == null) return;
+  // Stripes mark what the Bulldozer would take away.
+  if (tool === 'clear' && act(state, tool, hovered).ok) {
+    tiles[hovered].classList.add('doomed');
+    highlighted.push(tiles[hovered]);
+  }
   const type = tool === 'levelup' ? NEXT_LEVEL[state.tiles[hovered]?.type] : tool;
   if (!reachOf(state, type, hovered, state.current).length) return;
   const preview = act(state, tool, hovered);
@@ -709,6 +792,38 @@ function updateRangeHighlight() {
     tiles[idx].classList.add(diff > 0 ? 'gain-glow' : 'harm-glow');
     tiles[idx].append(badge);
   }
+}
+
+// The Bulldozer is careful: on a touch screen the first tap only marks the spot, and big buildings ask first.
+function tapTile(index) {
+  const preview = tool === 'clear' && !state.over ? buildPreview(state, tool, index) : null;
+  if (!preview) {
+    marked = null;
+    build(index);
+    return;
+  }
+  if (lastPointer === 'touch' && marked !== index) {
+    marked = index;
+    peeked = index;
+    setHovered(index);
+    message = `${preview.title}. Tap again to clear it.`;
+    render();
+    return;
+  }
+  marked = null;
+  const type = state.tiles[index]?.type;
+  if (!state.mountains[index] && BUILDINGS[type].months >= 4) {
+    const name = BUILDINGS[type].name;
+    ask({
+      title: `Clear the ${name}?`,
+      body: `It took ${monthsOf(state, type)} months to build. Clearing it costs $${priceOf(state, 'clear', index)}, and no money comes back.`,
+      ok: 'Clear it',
+      cancel: 'Keep it',
+      onOk: () => build(index),
+    });
+    return;
+  }
+  build(index);
 }
 
 function build(index) {
@@ -750,7 +865,7 @@ function build(index) {
     const existing = state.tiles[index];
     selectedHouse = existing && existing.type === 'house' && existing.owner === state.current && isBuilt(state, existing) ? index : null;
     message = existing && !['clear', 'levelup'].includes(tool) ? inspectTile(index) : move.reason;
-    if (state.mountains[index] && tool !== 'clear') message += ' It is under Civic.';
+    if (state.mountains[index] && tool !== 'clear') message += ' It is under Land.';
   }
   render();
 }
@@ -827,6 +942,8 @@ function describeChange(before, after) {
 function undo() {
   if (!history.length) return;
   state = history.pop();
+  clearPeek(); // A road that is back must not come back marked for the Bulldozer.
+  marked = null;
   fresh = [];
   bounced = [];
   message = 'Took that back.';
@@ -1565,7 +1682,7 @@ function checkNews() {
 }
 
 // Upgrades can change what a city pays.
-const toolPrice = (id) => (id === 'clear' ? `$${priceOf(state, id)} or $${MOUNTAINS.cost}` : `$${priceOf(state, id)}`);
+const toolPrice = (id) => (id === 'clear' ? `$${ROAD_CLEAR_COST} to $${MOUNTAINS.cost}` : `$${priceOf(state, id)}`);
 
 // A build card is a picture and its price, or a lock and the level it needs. All its words are in the hover text.
 function renderTool(button, id, { built = 0, coming = 0 } = {}) {
@@ -1573,11 +1690,12 @@ function renderTool(button, id, { built = 0, coming = 0 } = {}) {
   button.disabled = state.over;
   // Still pickable, so players can read what it does while they save up.
   const locked = !state.over && id !== 'clear' && Boolean(lockedReason(state, id));
-  const tooCostly = !state.over && !locked && !canAfford(state, id);
+  const short = id === 'clear' ? Math.max(0, ROAD_CLEAR_COST - state.money[state.current]) : moneyShort(state, id);
+  const tooCostly = !state.over && !locked && short > 0;
   button.classList.toggle('locked', locked);
   button.classList.toggle('too-costly', tooCostly);
   const face = locked ? `\u{1F512} <i class="wide-only">Level </i>${unlockLevel(id)}`
-    : id === 'clear' ? `$${priceOf(state, id)}+` : toolPrice(id);
+    : id === 'clear' ? `$${ROAD_CLEAR_COST}+` : toolPrice(id);
   const small = button.querySelector('small');
   if (small.innerHTML !== face) small.innerHTML = face;
 
@@ -1591,7 +1709,7 @@ function renderTool(button, id, { built = 0, coming = 0 } = {}) {
     : id === 'road' ? `${built} added to the map.`
       : id === 'levelup' ? `${built} levelled up${coming ? `, ${coming} on the way` : ''}.`
         : `You have ${built}${coming ? `, and ${coming} being built` : ''}.`;
-  const need = locked ? `Needs city level ${unlockLevel(id)}.` : tooCostly ? `You need $${moneyShort(state, id)} more.` : '';
+  const need = locked ? `Needs city level ${unlockLevel(id)}.` : tooCostly ? `You need $${short} more.` : '';
   const title = `${toolName(id)}, ${toolPrice(id)}`;
   button.dataset.hint = [title, need, helpFor(id), count, HAS_KEYS ? `Key ${toolNumber(id)}` : ''].filter(Boolean).join('\n');
   button.setAttribute('aria-label', title);
@@ -2268,6 +2386,7 @@ function centerOnHome() {
     if (e.button !== 0 || e.pointerType === 'touch') return;
     down = true;
     moved = false;
+    if (line) { down = false; return; } // The Bulldozer is drawing a line, so the map stays put.
     sx = e.clientX;
     sy = e.clientY;
     sl = frame.scrollLeft;
