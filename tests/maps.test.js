@@ -10,6 +10,7 @@ import { waterIso, waterPicture } from '../src/art.js';
 import { newScoreLog } from '../src/chart.js';
 import { LAYOUTS, MAIN_ROAD, firstRoads } from '../src/maps.js';
 import { pack, unpack } from '../src/save.js';
+import { SCENARIOS } from '../src/scenarios.js';
 
 const at = (row, col) => row * COLS + col;
 const col = (index) => index % COLS;
@@ -36,7 +37,8 @@ test('random maps are exactly as they were before the named maps got their own s
 });
 
 test('every named map has a layout, is repeatable, and is the same for 1 and 2 players', () => {
-  assert.deepEqual(named.map(({ id }) => id).sort(), Object.keys(LAYOUTS).sort());
+  // Scenario towns have layouts too, but are not in the map list.
+  assert.deepEqual([...named.map(({ id }) => id), ...Object.values(SCENARIOS).map(({ map }) => map)].sort(), Object.keys(LAYOUTS).sort());
   for (const map of named) {
     assert.deepEqual(open(map), open(map));
     for (const part of ['tiles', 'land', 'mountains', 'plants']) assert.deepEqual(open(map)[part], open(map, 'duo')[part]);
@@ -150,7 +152,7 @@ test('water is drawn for each way it can run', () => {
 test('the drawing and the walkers always say which map they mean', () => {
   for (const file of ['main.js', 'streets.js']) {
     const code = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
-    const calls = code.match(/isWater\([^)]*\)/g);
-    assert.ok(calls.length && calls.every((call) => call.endsWith(', state.map)')), `${file}: ${calls}`);
+    const calls = code.match(/isWater(In)?\([^)]*\)/g);
+    assert.ok(calls.length && calls.every((call) => call.startsWith('isWaterIn(state, ') || call.endsWith(', state.map)')), `${file}: ${calls}`);
   }
 });

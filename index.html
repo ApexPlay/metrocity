@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="help.css">
   <link rel="stylesheet" href="views.css">
   <link rel="stylesheet" href="bars.css">
+  <link rel="stylesheet" href="scenarios.css">
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
@@ -41,6 +42,10 @@
         <button type="button" class="mode play" data-mode="solo" id="play">
           <span class="play-icon" aria-hidden="true">&#9654;</span>
           <strong>Play</strong>
+        </button>
+        <button type="button" class="mode scenario-open" id="scenarios" aria-haspopup="dialog">
+          <strong>Scenarios</strong>
+          <span>Towns with their own goals</span>
         </button>
         <button type="button" class="mode mode-duo" data-mode="duo" id="mode-duo" hidden>
           <strong>2 players</strong>
@@ -76,6 +81,7 @@
         <p><strong>Homes</strong> bring people, and apartments cost more but fit more. <strong>Shops</strong> and <strong>factories</strong> give them jobs. Your city earns money every month.</p>
         <p><strong>Farms</strong> go on crops and <strong>mines</strong> on coal or iron, once a road gets there. Mine both coal and iron, and a factory earns extra.</p>
         <p><strong>Mountains</strong> block building. Pick the Bulldozer, under Land, to demolish one for $40. Some have ore inside!</p>
+        <p><strong>Shape the land</strong> with the other Land tools. None of them uses a build. Plant trees ($5 a tile, 10 a year, grown in 6 months), dig a pond ($30, 3 a year), fill a shallow edge of water ($40, but never where boats sail) or raise a hill ($30). A hill stops factory smoke from spreading past it, and the Bulldozer levels it for $40.</p>
         <p><strong>Parks</strong> grow every home nearby into a bigger house. <strong>Factories</strong> shrink them, even across city lines, and make parks, trees and flowers next to them wither.</p>
         <p><strong>Water wheels</strong> go beside the river. They make hydro power and give every home right next to them 2 more people. <strong>Windmills</strong> and water wheels also grind wheat, and earn a little extra for every farm.</p>
         <p><strong>Town services</strong>, under Civic, help nearby homes grow: fire station, police station, post office and water tower. Two different kinds are enough for a home. Parks and other treats are under <strong>Fun</strong>.</p>
@@ -201,6 +207,14 @@
       </div>
     </div>
   </main>
+
+  <dialog id="scenario-list" aria-labelledby="scenario-title">
+    <div class="scenario-head">
+      <h2 id="scenario-title">Scenarios</h2>
+      <button type="button" id="scenario-close" class="quiet">Close</button>
+    </div>
+    <div id="scenario-cards" class="scenario-cards"></div>
+  </dialog>
 
   <dialog id="dialog" aria-labelledby="dialog-title">
     <h2 id="dialog-title"></h2>

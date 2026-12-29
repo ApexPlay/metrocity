@@ -71,8 +71,13 @@ There is nothing to install. Node 22 or newer is enough.
 ## Where things go
 
 - `src/game.js` holds all rules and numbers, as pure functions. No DOM, timers, or randomness.
+- `src/terrain.js` holds the Land tools and the changes they make to the ground, as pure functions. Ask `isWaterIn(state, index)`, not `isWater`, when a state is at hand.
 - `src/maps.js` holds the size of the land, the water, the first roads, and what differs on each named map, as pure data.
   Never change the water, ridges or seed of a released map: saved cities keep only its id. Add a new id instead.
+- `src/scenarios.js` holds the scenario towns (land, start, money, years, goals) as pure data plus `goalsOf(state)`.
+  Their layouts are in `src/maps.js` and follow the same "new id only" rule. `src/scenario-menu.js` builds their cards and
+  goal lists; its styles are in `scenarios.css`. Best stars are kept under their own storage key (`src/save.js`).
+  Use `yearsOf(state)` for how long a game lasts, never the mode's years directly.
 - `src/main.js` draws the state and turns input into moves. It holds no rules.
 - `src/hud.js` holds the short texts of the phone HUD (demand hint, small clock), as pure functions. The phone layout itself is the last section of `styles.css`.
 - `src/views.js` holds the data views (who reaches which tile, and the legend words), as pure functions; `views.css` is their patterns and the legend card. A new view is one more entry in `VIEWS`.
@@ -83,6 +88,7 @@ There is nothing to install. Node 22 or newer is enough.
 - `src/save.js` turns a game into the text kept on the device and back, as pure functions. Change `SAVE_VERSION` when the
   shape of the state changes. `src/chart.js` draws the end chart and keeps its points few.
 - `src/streets.js` works out who works where and how they walk there, as pure functions.
+- `src/traffic.js` plans the loops the cars drive (corners, U-turns, slower on short roads) and who waits at a junction, as pure functions. Cars are only for show.
 - `src/people.js` moves and draws the people on the sidewalks. They never change the rules.
 - `src/art.js` holds the tile pictures, as inline SVG: buildings, terrain, trees, mountains and small props.
 - `tests/` covers the rules; `tests/balance.test.js` checks that scripted towns still score the same, and `tests/fixtures/` holds old saves that must keep opening. `scripts/` holds the local server and the file checks.
