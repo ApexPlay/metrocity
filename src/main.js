@@ -1209,6 +1209,7 @@ function build(index) {
     if (ZONE_TOOLS[tool]) message = `${toolName(tool)} marked. ${emptyWords()}`;
     playBuild(tool === 'avenue' || tool === 'powerline' || ZONE_TOOLS[tool] ? 'road' : tool);
     hideTileCard();
+    save(); // A tab that is closed for using too much memory gets no chance to save.
   } else {
     fresh = [];
     bounced = [];
@@ -1780,6 +1781,7 @@ function runCar(car) {
   } else {
     // Setting the start time again picks up where the car would be by now, so cars keep their spacing.
     car.drive.startTime = car.start;
+    if ('paused' in car.drive) car.drive.paused = false;
   }
 }
 
@@ -1821,6 +1823,38 @@ function driveFrames({ points, times, seconds }) {
   });
 }
 
+// On a touch screen, cars are moved in steps by code, not by an animation: every animated car makes the browser
+// keep more of the map in graphics memory, and an iPad closes a tab that asks for too much.
+const stepCars = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+// Stands in for an element's animation, with the same three controls that runCar uses.
+function steppedDrive(element, frames, duration) {
+  const xy = (frame) => frame.translate.split(' ').map(parseFloat);
+  return {
+    startTime: 0,
+    currentTime: 0,
+    paused: false,
+    pause() { this.paused = true; },
+    step() {
+      const at = this.paused ? this.currentTime : now() - this.startTime;
+      const offset = ((((at % duration) + duration) % duration) / duration) || 0;
+      let i = 1;
+      while (i < frames.length - 1 && frames[i].offset < offset) i++;
+      const [a, b] = [frames[i - 1], frames[i]];
+      const f = Math.min(1, Math.max(0, (offset - a.offset) / (b.offset - a.offset || 1)));
+      const [[ax, ay], [bx, by]] = [xy(a), xy(b)];
+      element.style.translate = `${ax + (bx - ax) * f}cqw ${ay + (by - ay) * f}cqw`;
+      element.style.rotate = `${parseFloat(a.rotate) + (parseFloat(b.rotate) - parseFloat(a.rotate)) * f}deg`;
+    },
+  };
+}
+if (stepCars) {
+  setInterval(() => {
+    if (document.hidden || $('game').hidden) return;
+    for (const car of traffic) if (!car.element.hasAttribute('data-off')) car.drive.step();
+  }, TICK);
+}
+
 function renderCars() {
   const lines = linesOf(state);
   const nextKey = `${view}${turn}:${lines.map((l) => l.stops).join(';')}:${state.tiles.map((t, i) => (hasTrack(t) ? `r${trafficLevel(state, i)}` : isPaved(t) ? trafficLevel(state, i) : '.')).join('')}`;
@@ -1849,9 +1883,12 @@ function renderCars() {
     element.className = `car cab-right${view === 'iso' ? ' car-iso' : ''}${semi ? ' semi' : ''}${bus ? ' bus' : ''}`;
     element.style.setProperty('--car-color', color);
     layer.append(element);
-    const drive = element.animate(driveFrames(routes[route]), { duration: routes[route].seconds * 1000, iterations: Infinity });
+    const frames = driveFrames(routes[route]);
+    const duration = routes[route].seconds * 1000;
+    const drive = stepCars ? steppedDrive(element, frames, duration) : element.animate(frames, { duration, iterations: Infinity });
     const start = now() - time * 1000;
     drive.startTime = start;
+    drive.step?.();
     const half = bus ? BUS_HALF : semi ? SEMI_HALF : CAR_HALF;
     return { id, color, semi, half, route, start, stopped: null, waited: car?.waited, element, drive };
   });
