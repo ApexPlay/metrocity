@@ -119,6 +119,8 @@ There is nothing to install. Node 22 or newer is enough.
   Messages are kind, also when a player loses or makes a mistake.
 - **Players stay private.** No accounts, names, chat, tracking, or requests to other sites.
 - **Both modes always work.** Test every change in 1 player and 2 player games.
+- **Spare the iPad.** Safari closes a tab that uses too much graphics memory. Don't animate anything on the map for
+  touch screens (`(hover: hover) and (pointer: fine)` marks a mouse), and never animate a sheet as big as the map.
 - **Keep it simple.** Plain HTML, CSS, and JavaScript with no build step. Ask the user before
   adding a dependency.
 - **Use relative paths.** The game is served from `/metrocity/`, so `/src/...` would break.

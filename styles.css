@@ -660,7 +660,12 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
 .cloud-layer {
   z-index: 5;
   background: radial-gradient(ellipse 26% 18% at 20% 30%, rgb(40 55 30 / .13), transparent 70%);
-  animation: cloud-shadow 26s linear infinite;
+}
+/* The cloud shadow drifts, and ponds sparkle, only with a mouse. An animation on the map makes the browser keep
+   what moves, and everything drawn over it, in graphics memory: the shadow alone is as big as the whole map,
+   enough to make Safari on an iPad close the game. Cars are moved by code on touch screens, see main.js. */
+@media (hover: hover) and (pointer: fine) {
+  .cloud-layer { animation: cloud-shadow 26s linear infinite; }
 }
 .pops-layer { z-index: 6; }
 
@@ -700,7 +705,10 @@ dialog::backdrop { background: rgb(39 48 34 / .48); }
 .semi.cab-right::after { left: 72%; border-left-width: 1.5px; }
 /* Cars move with translate (not left/top), so each frame skips layout. Positions are in cqw, the map's width.
    main.js drives them along their routes, turning them with `rotate`. */
-.car { left: 0; top: 0; will-change: translate; }
+.car { left: 0; top: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .car { will-change: translate; }
+}
 /* People on the sidewalks: one canvas (see people.js) over the map. In 2.5D it rubs out the people that
    buildings in front would cover, so it can sit above all the tiles. */
 .people-layer { position: absolute; inset: 0; pointer-events: none; }
@@ -2641,6 +2649,9 @@ button:focus-visible, summary:focus-visible, .mode:focus-visible {
 .map .rotor-sails, .map .blades { animation-timing-function: steps(48); }
 .map .rotor-wheel, .map .wheel { animation-timing-function: steps(72); }
 .map .pond-glint { animation-duration: 3s; animation-timing-function: steps(6); }
+@media not all and (hover: hover) and (pointer: fine) {
+  .map .pond-glint { animation: none; }
+}
 /* Chimney smoke is drawn on a canvas (motion.js). The circles stay, unseen, to say where it starts. */
 .smoke-canvas { position: absolute; left: 0; top: 0; z-index: 199; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
